@@ -222,4 +222,4 @@ class AssetLibraryPanel(QWidget):
             )
             return
         self.composition_changed.emit()
-        set_ui_text(self.detail_label, f"Added {layer.name} as a composition overlay.")
+        set_ui_text(self.detail_label, f"Added {layer.name} as an overlay.")
