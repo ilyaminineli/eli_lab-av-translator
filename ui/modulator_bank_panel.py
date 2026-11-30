@@ -63,8 +63,10 @@ class ModulatorBankPanel(QWidget):
         root.setContentsMargins(8, 8, 8, 8)
         root.setSpacing(8)
 
-        bank_group = QGroupBox("MOD BANK")
-        bank_group.setToolTip("MOD BANK · REUSABLE SOURCES")
+        bank_group = QGroupBox("MODULATOR BANK")
+        bank_group.setToolTip(
+            "Create and reuse LFOs, envelopes, step sequences, rhythm patterns and audio followers."
+        )
         bank_layout = QVBoxLayout(bank_group)
         self.modulator_list = QListWidget()
         self.modulator_list.setMinimumHeight(112)
