@@ -884,7 +884,7 @@ _JA_FORMATS: tuple[tuple[str, str], ...] = (
     ("Assigned {count} video deck(s).", "動画を{count}個のデッキに割り当てました。"),
     (
         "Updated the layout of {count} visual layer(s).",
-        "{count}個のレイヤーでコラージュを作成しました。",
+        "{count}個のレイヤーのレイアウトを更新しました。",
     ),
     (
         "Text committed · {count} characters. Rasterization continues in the background.",
