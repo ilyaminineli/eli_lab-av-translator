@@ -201,24 +201,24 @@ class GeneratorsPanel(QWidget):
             "Newer pending snapshots replace older ones."
         )
         raster_form.addRow("MAX RASTER RATE", self.text_update_rate_spin)
-        self.text_freeze_check = QCheckBox("Freeze current text texture")
+        self.text_freeze_check = QCheckBox("Freeze the current text image")
         self.text_freeze_check.setToolTip(
             "Hold the last uploaded text texture. Edits are coalesced and rasterized when unfrozen."
         )
         raster_form.addRow("TEXTURE", self.text_freeze_check)
         self.text_fallback_check = QCheckBox(
-            "Keep last valid texture if rasterization fails"
+            "Keep the previous text image if a render fails"
         )
         self.text_fallback_check.setChecked(True)
         self.text_fallback_check.setToolTip(
             "When enabled, renderers retain their last successful texture after a raster error."
         )
         raster_form.addRow("RECOVERY", self.text_fallback_check)
-        self.text_raster_status = QLabel("TEXT PIPELINE · READY")
+        self.text_raster_status = QLabel("TEXT RENDER · READY")
         self.text_raster_status.setObjectName("mutedLabel")
         self.text_raster_status.setToolTip(
-            "EDITING → RASTERIZING → READY. "
-            "A failed render preserves the last valid texture when recovery is enabled."
+            "Text is rendered to an image in the background. If a render fails and recovery "
+            "is enabled, the previous image stays on screen."
         )
         raster_form.addRow("STATUS", self.text_raster_status)
         self.apply_text_now_button = icon_button(
@@ -1114,11 +1114,11 @@ class GeneratorsPanel(QWidget):
             "rasterizing": "RASTERIZING",
             "ready": "READY",
             "failed": "FAILED",
-            "frozen": "FROZEN · LAST VALID TEXTURE",
+            "frozen": "FROZEN",
         }
         label = labels.get(phase, "READY")
         suffix = f" · {detail}" if detail else ""
-        set_ui_text(self.text_raster_status, f"TEXT PIPELINE · {label}{suffix}")
+        set_ui_text(self.text_raster_status, f"TEXT RENDER · {label}{suffix}")
 
     def _sync_text_raster_status(self) -> None:
         layer = self._selected_layer()
@@ -1296,7 +1296,7 @@ class GeneratorsPanel(QWidget):
             self.refresh(select_id=layer.id)
             set_ui_text(
                 self.hint_label,
-                f"Added {layer.name}. Edit opacity, blend mode and playback below.",
+                f"Added {layer.name}. You can adjust opacity, blend mode and playback below.",
             )
             self.composition_changed.emit()
         except Exception as exc:
@@ -1476,7 +1476,7 @@ class GeneratorsPanel(QWidget):
             self.overlay_loop_check.setToolTip(ui_text(overlay_help))
             set_ui_text(
                 self.hint_label,
-                f"Editing {layer.name} · opacity and blend mode update live.",
+                f"Editing {layer.name}. Opacity and blend mode changes apply immediately.",
             )
             self._loading = False
             self.selected_layer_changed.emit(layer.id)
@@ -2092,7 +2092,7 @@ class GeneratorsPanel(QWidget):
             self._apply_layer_appearance()
             set_ui_text(
                 self.hint_label,
-                f"Applied overlay playback and appearance settings to {layer.name}.",
+                f"Updated playback and appearance settings for {layer.name}.",
             )
             return
         if layer.source_type != "generator":
@@ -2126,7 +2126,7 @@ class GeneratorsPanel(QWidget):
             try:
                 text_runs = self._read_text_runs()
             except ValueError as exc:
-                set_ui_text(self.hint_label, f"Rich text runs not applied · {exc}")
+                set_ui_text(self.hint_label, f"Rich-text changes were not applied: {exc}")
                 return
             settings.update(
                 {
@@ -2266,7 +2266,7 @@ class GeneratorsPanel(QWidget):
         self.composition_changed.emit()
         set_ui_text(
             self.hint_label,
-            f"Applied {layer.name}. Static content updates once; animation remains GPU-side.",
+            f"Applied settings to {layer.name}.",
         )
 
     def remove_selected(self) -> None:
