@@ -445,7 +445,8 @@ class PerformanceTimelinePanel(QWidget):
         self.refresh(force=True)
         set_ui_text(
             self.state_label,
-            "Added 8 example markers. They are labels only; add separate events to trigger actions.",
+            "Added 8 example markers. They are labels only; "
+            "add separate events to trigger actions.",
         )
 
     def _clear_events(self) -> None:
