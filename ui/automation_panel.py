@@ -63,13 +63,17 @@ class AutomationPanel(QWidget):
 
         self.performance_style_combo = QComboBox()
         self.performance_style_combo.addItem(
-            "Unified · Chaotic / Generative / Structured",
+            "Higher variation · Generative",
             "generative",
         )
-        self.performance_style_combo.addItem("More exploratory", "random")
-        self.performance_style_combo.addItem("More composed", "structured")
+        self.performance_style_combo.addItem("Medium variation · Random", "random")
+        self.performance_style_combo.addItem("Lower variation · Structured", "structured")
+        self.performance_style_combo.setToolTip(
+            "Controls how strongly AUTO PERF changes clips, layers and effects. "
+            "Generative uses the highest variation level; Structured uses the lowest."
+        )
         self.performance_style_combo.setCurrentIndex(0)
-        form.addRow("DIRECTOR CHARACTER", self.performance_style_combo)
+        form.addRow("VARIATION INTENSITY", self.performance_style_combo)
 
         self.musical_sync_combo = QComboBox()
         self.musical_sync_combo.addItem("Time-based", "time")
@@ -77,41 +81,49 @@ class AutomationPanel(QWidget):
         self.musical_sync_combo.addItem("Phrase-synchronised", "phrase")
         self.musical_sync_combo.addItem("Hybrid", "hybrid")
         self.musical_sync_combo.setCurrentIndex(2)
+        self.musical_sync_combo.setToolTip(
+            "Choose whether AUTO PERF schedules changes by elapsed time, bar, phrase or both."
+        )
         form.addRow("MUSICAL SYNC", self.musical_sync_combo)
 
         self.cut_combo = QComboBox()
-        self.cut_combo.addItem("Slow cuts · 18–38 sec", "slow")
-        self.cut_combo.addItem("Balanced · 8–24 sec", "balanced")
-        self.cut_combo.addItem("Fast cuts · 3–10 sec", "fast")
+        self.cut_combo.addItem("Longer gaps · 18–38 s", "slow")
+        self.cut_combo.addItem("Medium gaps · 8–24 s", "balanced")
+        self.cut_combo.addItem("Shorter gaps · 3–10 s", "fast")
         self.cut_combo.setCurrentIndex(1)
-        form.addRow("CUT RHYTHM", self.cut_combo)
+        form.addRow("CLIP CHANGE INTERVAL", self.cut_combo)
 
         self.segment_combo = QComboBox()
-        self.segment_combo.addItem("Short fragments · 2–6 sec", "short")
-        self.segment_combo.addItem("Mixed fragments · 4–16 sec", "mixed")
-        self.segment_combo.addItem("Long fragments · 12–30 sec", "long")
+        self.segment_combo.addItem("Short · 2–6 s", "short")
+        self.segment_combo.addItem("Medium · 4–16 s", "mixed")
+        self.segment_combo.addItem("Long · 12–30 s", "long")
         self.segment_combo.setCurrentIndex(1)
-        form.addRow("IN / OUT LENGTH", self.segment_combo)
+        form.addRow("SEGMENT LENGTH", self.segment_combo)
 
         self.loop_combo = QComboBox()
-        self.loop_combo.addItem("Occasional loops · 25%", 0.25)
-        self.loop_combo.addItem("Mixed loops · 58%", 0.58)
-        self.loop_combo.addItem("Frequent loops · 85%", 0.85)
+        self.loop_combo.addItem("Low · 25%", 0.25)
+        self.loop_combo.addItem("Medium · 58%", 0.58)
+        self.loop_combo.addItem("High · 85%", 0.85)
         self.loop_combo.setCurrentIndex(1)
-        form.addRow("SEGMENT LOOP CHANCE", self.loop_combo)
+        self.loop_combo.setToolTip("Chance that AUTO PERF will loop a selected clip segment.")
+        form.addRow("LOOP PROBABILITY", self.loop_combo)
 
         layout.addLayout(form)
-        self.layout_check = QCheckBox("Periodically change collage layout")
+        self.layout_check = QCheckBox("Change layer layout periodically")
         self.layout_check.setChecked(True)
-        self.effects_check = QCheckBox("Periodically change overlay / filter look")
+        self.effects_check = QCheckBox("Change master effects periodically")
         self.effects_check.setChecked(True)
-        self.generator_check = QCheckBox("Periodically vary generators + text")
+        self.generator_check = QCheckBox("Change generator and text settings periodically")
         self.generator_check.setChecked(True)
-        self.layer_fx_check = QCheckBox("Vary enabled per-layer FX")
+        self.layer_fx_check = QCheckBox("Change enabled layer effects periodically")
         self.layer_fx_check.setChecked(True)
-        self.overlay_check = QCheckBox("Vary overlay transforms + blend")
+        self.overlay_check = QCheckBox(
+            "Change overlay opacity, scale, rotation and blend mode"
+        )
         self.overlay_check.setChecked(True)
-        self.palette_check = QCheckBox("Vary colours · Japanese palette looks")
+        self.palette_check = QCheckBox(
+            "Change palettes periodically (Japanese colour sets)"
+        )
         self.palette_check.setChecked(True)
         layout.addWidget(self.layout_check)
         layout.addWidget(self.effects_check)
@@ -121,7 +133,9 @@ class AutomationPanel(QWidget):
         layout.addWidget(self.palette_check)
 
         self.director_group = QGroupBox("AUTO DIRECTOR")
-        self.director_group.setToolTip("UNIFIED MUSICAL / GENERATIVE DIRECTOR")
+        self.director_group.setToolTip(
+            "Controls which layers and visual settings AUTO PERF may change."
+        )
         director_form = QFormLayout(self.director_group)
         configure_inspector_form(director_form)
         director_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
@@ -130,14 +144,17 @@ class AutomationPanel(QWidget):
         )
         self.director_active_label = QLabel("ACTIVE")
         self.variation_scope_label = QLabel("")
-        self.keep_anchor_check = QCheckBox("Prefer a recognizable visual anchor")
+        self.keep_anchor_check = QCheckBox("Leave one layer unchanged")
+        self.keep_anchor_check.setToolTip(
+            "AUTO PERF selects one visible layer and excludes it from most automatic changes."
+        )
         self.keep_anchor_check.setChecked(False)
         self.preserve_background_check = QCheckBox(
-            "Protect background source from clip switching"
+            "Keep the background video clip unchanged"
         )
         self.preserve_background_check.setChecked(False)
         self.effect_after_transition_check = QCheckBox(
-            "Introduce master / layer FX only after a transition"
+            "Wait for a clip change before changing effects"
         )
         self.effect_after_transition_check.setChecked(True)
         self.palette_memory_spin = QSpinBox()
@@ -175,16 +192,22 @@ class AutomationPanel(QWidget):
         director_form.addRow(self.keep_anchor_check)
         director_form.addRow(self.preserve_background_check)
         director_form.addRow(self.effect_after_transition_check)
-        director_form.addRow("PALETTE MEMORY · PHRASES", self.palette_memory_spin)
+        self.palette_memory_spin.setToolTip(
+            "How many musical phrases a used palette stays out of the random selection."
+        )
+        director_form.addRow("AVOID RECENT PALETTES · PHRASES", self.palette_memory_spin)
         director_form.addRow("PEAK PARTICLE BOOST · 0–1", self.peak_particle_boost_spin)
-        director_form.addRow("PER-LAYER AUTOMATION COOLDOWN", self.layer_cooldown_spin)
+        self.layer_cooldown_spin.setToolTip(
+            "Minimum time before AUTO PERF may change the same layer again."
+        )
+        director_form.addRow("LAYER CHANGE COOLDOWN", self.layer_cooldown_spin)
         director_form.addRow(self.slow_breakdown_check)
         director_form.addRow("BREAKDOWN TRANSITION MIN", self.breakdown_min_spin)
         director_form.addRow("BREAKDOWN TRANSITION MAX", self.breakdown_max_spin)
         layout.addWidget(self.director_group)
 
-        self.start_button = QPushButton("START AUTOMATIC SESSION")
-        self.stop_button = QPushButton("STOP AUTOMATION")
+        self.start_button = QPushButton("START AUTO PERF")
+        self.stop_button = QPushButton("STOP AUTO PERF")
         self.stop_button.setEnabled(False)
         layout.addWidget(self.start_button)
         layout.addWidget(self.stop_button)
