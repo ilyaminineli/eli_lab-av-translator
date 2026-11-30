@@ -262,8 +262,8 @@ class MainWindow(QMainWindow):
         self.performance_mode_button = QPushButton("▶ PERF MODE")
         self.performance_mode_button.setCheckable(True)
         self.performance_mode_button.setToolTip(
-            "Arm Sonic Pi OSC, system-loopback audio, AUTO PERF and "
-            "the saved modulation curves. Then run SONATA Expanded in Sonic Pi."
+            "Start the OSC receiver, try system-loopback audio capture, and arm "
+            "AUTO PERF and the default modulation routes. Then run SONATA Expanded in Sonic Pi."
         )
         self.performance_mode_button.toggled.connect(self._toggle_performance_mode)
         toolbar.addWidget(self.performance_mode_button)
@@ -918,13 +918,13 @@ class MainWindow(QMainWindow):
             )
             self.performance_control_panel.refresh_monitor()
             self._show_status_message(
-                "Performance Mode armed · run SONATA Expanded in Sonic Pi. "
-                "AUTO PERF starts on transport/start or the first clock/bar.",
+                "PERF MODE is armed. Run SONATA Expanded in Sonic Pi. "
+                "AUTO PERF starts when a transport/start or clock/bar message arrives.",
                 9000,
             )
             if state["phase"] == "degraded":
                 self._show_status_message(
-                    f"Performance Mode degraded · {state['error']}",
+                    f"Performance Mode has limited functionality · {state['error']}",
                     10000,
                 )
         except Exception as exc:
@@ -1285,7 +1285,7 @@ class MainWindow(QMainWindow):
         self.application.stop_automation()
         self.automation_panel.set_running(
             False,
-            "Stopped · video decks keep their current playback.",
+            "AUTO PERF stopped. Video playback continues.",
         )
 
     def _runtime_tick(self) -> None:
@@ -1339,7 +1339,7 @@ class MainWindow(QMainWindow):
         if not was_running and running:
             self.automation_panel.set_running(
                 True,
-                "Running · Sonic Pi has started the autonomous performance.",
+                "AUTO PERF started from Sonic Pi transport or bar clock.",
             )
         elif was_running and not running:
             self.automation_panel.set_running(
