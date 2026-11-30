@@ -2,78 +2,74 @@
 
 **A live audiovisual instrument for building video collages, generative graphics and typographic scenes that move with music.**
 
-eli_lab AVTranslator is a Windows desktop environment for making visuals behave like part of a live performance. It brings video footage, text, procedural graphics, image overlays and visual effects into one composition. That composition can react to audio, follow musical time, receive control messages from Sonic Pi or MIDI, and be sent to a local preview or an external projector.
+eli_lab AVTranslator is a Windows desktop application for live visual performance. It combines up to four video decks with text, procedural graphics, image and video overlays, and visual effects. The composition can respond to audio input or system loopback, follow musical time, receive MIDI or OSC control, and appear in a local preview or fullscreen projector output.
 
-It is closer to a visual performance instrument than to a conventional video editor. The goal is not to assemble a finished film on a timeline. The goal is to create a visual system that can be played, changed and shaped while music is happening.
+The application is intended for operating visuals during a performance. It is not a conventional video editor with a clip timeline, a DAW, or a full 3D authoring tool. Sonic Pi handles its own audio playback; AVTranslator receives control messages from it.
 
 ## What can it do?
 
 ### Build a live collage from footage
 
-Load up to four independent video decks and arrange them as a live collage. Each deck has its own playback position, segment, loop, hold and lock controls. The media library indexes local footage and keeps source files outside the project.
+Load up to four independent video decks. Each deck has its own playback position, segment, loop, hold and lock controls. The media library indexes local footage; project files store media paths rather than copies of the source files.
 
-### Mix footage with generated material
+### Add generated material and effects
 
-A composition can contain video, image overlays, animated images, geometry, waveforms, text and GPU particle layers. Layers can be moved, scaled, blended and reordered. Master effects and per-layer effect stacks let the same composition move between clean, degraded, printed, displaced or feedback-heavy looks.
+A composition can contain video, image overlays, animated images, geometry, waveforms, text and GPU particle layers. Move, scale, blend and reorder layers. Apply master effects or effects to individual layers.
 
-### Make typography part of the image
+### Use typography as image material
 
-Text Art supports multiline text, styled text runs, different writing directions, path layouts and animated treatments. A bilingual text pool can draw from English and Japanese material. Text is rasterized in the background while motion is handled by the compositor, so editing text does not have to rebuild the entire visual scene.
+Text Art supports multiline text, styled text runs, different writing directions, path layouts and animated treatments. The text pool can use English and Japanese material. Text is rasterized in the background; the compositor handles text motion.
 
-### Let visuals respond to sound and time
+### Control visuals with sound and time
 
-The application can analyse an audio input or system loopback and expose features such as level, peaks, frequency bands, onsets and tempo estimates. Its six normalized Performance Macros can control multiple visual parameters at once. Reusable LFOs, envelopes, step sequences and followers provide more deliberate modulation.
+AVTranslator can analyse an audio input or system loopback and expose level, peaks, frequency bands, onsets and tempo estimates. Six normalized Performance Macros can control several visual parameters. LFOs, envelopes, step sequences and followers provide additional modulation sources.
 
-### Perform with Sonic Pi, MIDI and scenes
+### Connect Sonic Pi, MIDI and scenes
 
-The OSC receiver accepts the versioned `/eli_lab/v1` control protocol. Sonic Pi can send transport, cue and macro information while remaining responsible for music playback. MIDI input and keyboard mappings can also control the performance. VJ scenes, transitions and a bar/beat timeline help structure a set without turning it into a fixed video edit.
+The OSC receiver accepts the versioned `/eli_lab/v1` control protocol. Sonic Pi can send transport, cue and macro messages while remaining responsible for music playback. MIDI input and keyboard mappings can also control the performance. VJ scenes and the bar/beat timeline help organise a set.
 
-### Send the composition to a screen or projector
+### Use a separate projector output
 
-The local preview and fullscreen projector output use the same composition state while maintaining separate graphics resources. This makes the application useful for performances where the operator needs a working view and an audience-facing display.
+The local preview and fullscreen projector output use the same composition state but have separate graphics resources. This lets the operator keep a preview on one display while sending the composition to another.
 
-## Three ways to work
+## Workspaces
 
-**PREPARE — gather the material.** Import footage, organise the media library and browse visual assets.
+**PREPARE** — Add footage folders to the media library and browse visual assets.
 
-**COMPOSE — build the visual system.** Add layers, text, generators, overlays, blends and effects. Adjust how the elements relate to one another.
+**COMPOSE** — Add and edit layers, text, generators, overlays, blend modes and effects.
 
-**PERF — operate the composition live.** Run the decks, use the macros, connect audio or Sonic Pi, change scenes and send the output to a projector.
+**PERF** — Run the decks, change scenes, use the macros and connect audio or Sonic Pi during a performance.
 
-The workspaces are different views of one composition, not separate projects.
+All three workspaces operate on the same composition.
 
 ## Who is it for?
 
 ### VJs and live visual performers
 
-This is the clearest match. The four-deck collage, live layer controls, visual effects, scene recall, performance macros and projector output are all designed around visuals that change during a set.
+The four-deck collage, layer controls, effects, scene recall, performance macros and projector output are designed for visuals that change during a set.
 
 ### Electronic musicians and Sonic Pi performers
 
-Performers who already build music or generative scores in Sonic Pi can use its OSC messages to steer visual energy, transitions, scenes and parameters. The application complements a music setup; it does not replace a DAW or Sonic Pi as the audio playback engine.
+Sonic Pi can send OSC messages that control visual scenes and parameters. AVTranslator complements a music setup; it does not replace a DAW or an audio playback engine.
 
 ### Audiovisual and media artists
 
-Artists working with sound, moving image, projection and live systems can combine prepared footage with procedural layers and real-time control. It is especially relevant when the visual result is meant to remain open to variation rather than play identically every time.
+Combine prepared footage with procedural layers, projection and real-time control.
 
 ### Generative artists and creative coders
 
-The generator, modulation and composition systems offer a way to explore visual behaviour without building a complete renderer or patching environment from scratch. The application is useful as a performance surface for procedural work, though it is not a general-purpose node-based programming environment.
+Use the generators, modulation sources and composition controls without building a renderer or patching environment from scratch. AVTranslator is not a general-purpose node-based programming environment.
 
 ### Typography-led and bilingual visual artists
 
-Text Art, animated typography, vertical writing options and the English/Japanese text pool make the software relevant to artists using language as an image: lyric visuals, title sequences, experimental captions, visual poetry and typographic performance.
-
-### Workshops, studios and teaching spaces
-
-It may also suit workshops or small studios that want to demonstrate the relationship between sound, rhythm and moving image. This is a secondary use case: the current application is an evolving creative tool, not a packaged curriculum or classroom-management product.
+Text Art includes animated typography, vertical writing and an English/Japanese text pool. It can be used for titles, captions and other text-led visuals.
 
 ## When it is probably the wrong tool
 
-- **Traditional film and video editing:** it does not offer the full editorial workflow of a non-linear editor, with a conventional clip timeline, detailed trimming tools, editorial metadata and finishing pipeline.
-- **Audio production:** it does not replace a DAW, instrument, mixer or audio mastering system. Sonic Pi or another application remains responsible for sound playback.
+- **Traditional film and video editing:** there is no conventional clip timeline or full finishing workflow.
+- **Audio production:** AVTranslator does not replace a DAW, instrument, mixer or mastering system. Sonic Pi or another application handles sound playback.
 - **Final master recording:** master-output recording and audio/video muxing are not implemented.
-- **3D scene production:** the current visual system is built around 2D composition, generators, effects and particles rather than a full 3D authoring environment.
+- **3D scene production:** the visual system uses 2D composition, generators, effects and particles rather than a full 3D authoring environment.
 - **Unvalidated high-load installations:** projector hot-plug, long-duration stability and high-bitrate multi-stream performance still need to be checked on the target computer and GPU before a production-critical installation.
 
 ## System requirements
@@ -107,4 +103,3 @@ For implementation status and limitations, see the [Roadmap](ROADMAP.md), [M7 wo
 - [Sonic Pi / SONATA integration](SONIC_PI_SONATA_INTEGRATION.md)
 - [Project file format](PROJECT_FORMAT.md)
 - [Downloads and releases](https://github.com/ilyaminineli/eli_lab-av-translator/releases)
-
