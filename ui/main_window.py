@@ -1250,8 +1250,7 @@ class MainWindow(QMainWindow):
             self.automation_panel.set_running(
                 True,
                 (
-                    f"Running · {count} deck(s) automated. Layouts, generator text "
-                    "and layer FX will evolve automatically."
+                    f"AUTO PERF is controlling {count} deck(s)."
                 ),
             )
             self._refresh_automation_status()
