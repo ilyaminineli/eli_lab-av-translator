@@ -157,7 +157,7 @@ class DeckCard(QGroupBox):
         )
         self.lock_checkbox = QCheckBox("Lock")
         self.lock_checkbox.setToolTip(
-            "Protect this deck from autonomous source replacement"
+            "Keep AUTO PERF from loading another clip into this deck."
         )
         self.lock_checkbox.toggled.connect(
             lambda checked: self.lock_changed.emit(deck_id, checked)
@@ -223,7 +223,7 @@ class DeckCard(QGroupBox):
         elif paused:
             state = "PAUSED"
         elif path:
-            state = "STOPPED / READY"
+            state = "STOPPED"
         else:
             state = "EMPTY"
         set_ui_text(self.state_label, state)
