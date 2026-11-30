@@ -1210,7 +1210,7 @@ class MainWindow(QMainWindow):
         self.layer_panel.refresh()
         self.generators_panel.refresh()
         self._show_status_message(
-            f"Generated a new freeform collage · {count} visual layer(s).",
+            f"Updated the layout of {count} visual layer(s).",
             3500,
         )
 
