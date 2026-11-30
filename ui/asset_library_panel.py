@@ -57,7 +57,10 @@ class AssetLibraryPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Search textures, materials, masks…")
+        self.search_edit.setPlaceholderText("Search visual assets…")
+        self.search_edit.setToolTip(
+            "Searches asset names, categories, tags and purposes."
+        )
         layout.addWidget(self.search_edit)
         self.add_folder_button = QPushButton("ADD ASSET FOLDER…")
         layout.addWidget(self.add_folder_button)
@@ -188,7 +191,10 @@ class AssetLibraryPanel(QWidget):
             if asset.id == selected_id:
                 self.asset_list.setCurrentItem(item)
         if self.asset_list.count() == 0:
-            set_ui_text(self.detail_label, "No indexed assets match this search.")
+            set_ui_text(
+                self.detail_label,
+                "No assets match the current search and filters.",
+            )
         elif self.asset_list.currentItem() is None:
             self.asset_list.setCurrentRow(0)
 
