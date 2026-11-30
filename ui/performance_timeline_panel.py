@@ -189,9 +189,11 @@ class PerformanceTimelinePanel(QWidget):
         root.addLayout(buttons)
 
         structure_row = QHBoxLayout()
-        self.structure_button = QPushButton("EXAMPLE")
+        self.structure_button = QPushButton("INSERT EXAMPLE")
         self.clear_button = QPushButton("CLEAR")
-        self.structure_button.setToolTip("Insert a sample show structure")
+        self.structure_button.setToolTip(
+            "Add eight example section and phrase markers. They do not trigger actions."
+        )
         self.clear_button.setToolTip("Remove all timeline events")
         structure_row.addWidget(self.structure_button, 1)
         structure_row.addWidget(self.clear_button)
@@ -443,7 +445,7 @@ class PerformanceTimelinePanel(QWidget):
         self.refresh(force=True)
         set_ui_text(
             self.state_label,
-            "INSERTED · 8 structure markers · add action events on the same bars",
+            "Added 8 example markers. They are labels only; add separate events to trigger actions.",
         )
 
     def _clear_events(self) -> None:
