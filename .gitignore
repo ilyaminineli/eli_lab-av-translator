@@ -15,3 +15,5 @@ test-footage/
 pysidedeploy.spec
 
 .venv-release/
+repo_maintenance.sh
+reset_github_history.sh
