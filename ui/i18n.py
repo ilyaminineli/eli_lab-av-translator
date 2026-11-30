@@ -502,7 +502,7 @@ _JA_TEXT: dict[str, str] = {
     "LAYER · {name}": "レイヤー · {name}",
     "Display configuration changed · {count} display(s) detected": "ディスプレイ設定が変更されました · {count}台を検出",
     "Assigned {count} video deck(s).": "動画を{count}個のデッキに割り当てました。",
-    "Created a collage with {count} visual layer(s).": "{count}個のレイヤーでコラージュを作成しました。",
+    "Updated the layout of {count} visual layer(s).": "{count}個のレイヤーのレイアウトを更新しました。",
     "Text committed · {count} characters. Rasterization continues in the background.": "テキストを確定しました · {count}文字。ラスタライズはバックグラウンドで続行します。",
     "Editing {name} · opacity and blend mode update live.": "{name}を編集中 · 不透明度と合成モードは即時反映されます。",
     "Applied overlay playback and appearance settings to {name}.": "{name}にオーバーレイの再生・外観設定を適用しました。",
@@ -883,7 +883,7 @@ _JA_FORMATS: tuple[tuple[str, str], ...] = (
     ),
     ("Assigned {count} video deck(s).", "動画を{count}個のデッキに割り当てました。"),
     (
-        "Created a collage with {count} visual layer(s).",
+        "Updated the layout of {count} visual layer(s).",
         "{count}個のレイヤーでコラージュを作成しました。",
     ),
     (
