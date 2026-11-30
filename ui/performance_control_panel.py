@@ -182,7 +182,7 @@ class PerformanceControlPanel(QWidget):
         midi_mapping_buttons.addWidget(self.midi_remove_button)
         midi_form.addRow(midi_mapping_buttons)
         self.midi_status_label = QLabel(
-            "MIDI optional · install the [midi] extra to enable hardware input."
+            "MIDI is optional. The MIDI support package is required for hardware input."
         )
         self.midi_status_label.setWordWrap(True)
         midi_form.addRow("STATUS", self.midi_status_label)
@@ -320,8 +320,8 @@ class PerformanceControlPanel(QWidget):
         self.performance_scene_morph.setSuffix(" s")
         self.performance_scene_morph.setValue(0.0)
         self.performance_scene_morph.setToolTip(
-            "Duration for compatible numeric parameters. Discrete media/text changes "
-            "still use the scene's explicit cut policy in this first increment."
+            "This duration applies to numeric settings. Video and text changes use the "
+            "scene's cut policy."
         )
         self.performance_scene_curve = QComboBox()
         for label, value in (
@@ -345,8 +345,14 @@ class PerformanceControlPanel(QWidget):
         scene_form.addRow("SCENES", self.performance_scene_list)
         scene_buttons = QGridLayout()
         self.performance_scene_capture = QPushButton("CAPTURE SCENE")
-        self.performance_scene_recall = QPushButton("RECALL / MORPH")
-        self.performance_scene_random = QPushButton("RANDOM COMPATIBLE")
+        self.performance_scene_recall = QPushButton("RECALL SCENE")
+        self.performance_scene_recall.setToolTip(
+            "Apply the selected scene. Numeric settings transition over the duration above."
+        )
+        self.performance_scene_random = QPushButton("RANDOM SCENE")
+        self.performance_scene_random.setToolTip(
+            "Choose and recall a saved scene that matches the current layer setup."
+        )
         self.performance_scene_remove = QPushButton("REMOVE")
         scene_buttons.addWidget(self.performance_scene_capture, 0, 0)
         scene_buttons.addWidget(self.performance_scene_recall, 0, 1)
@@ -1656,7 +1662,7 @@ class PerformanceControlPanel(QWidget):
         if not mode["enabled"]:
             set_ui_text(
                 self.performance_mode_status_label,
-                "OFF · press PERF MODE in the main toolbar to arm the show.",
+                "OFF · press PERF MODE in the main toolbar to enable this mode.",
             )
         elif mode["phase"] == "live":
             automation = "RUNNING" if mode["automation_running"] else "ARMED"
@@ -1667,13 +1673,13 @@ class PerformanceControlPanel(QWidget):
         elif mode["phase"] == "degraded":
             set_ui_text(
                 self.performance_mode_status_label,
-                f"DEGRADED · {mode['error'] or 'check receiver and audio status'}",
+                f"LIMITED · {mode['error'] or 'check receiver and audio status'}",
             )
         else:
             automation = "ARMED" if mode["automation_armed"] else "READY"
             set_ui_text(
                 self.performance_mode_status_label,
-                f"ARMED · waiting for SONATA · AUTO {automation} · "
+                f"ARMED · waiting for SONATA Expanded · AUTO {automation} · "
                 f"{mode['audio_status']}",
             )
         diagnostics = self.application.performance_diagnostics()
