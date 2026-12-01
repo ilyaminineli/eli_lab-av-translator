@@ -3,6 +3,7 @@ title: ソフトウェアについて
 section: 01 / INTRODUCTION
 lang: ja
 ---
+
 # eli_lab AVTranslator について
 
 **映像素材、生成グラフィックス、タイポグラフィを音楽とともに動かす、ライブ映像制作ツール。**

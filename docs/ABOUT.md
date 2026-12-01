@@ -2,6 +2,7 @@
 title: About
 section: 04 / PROJECT
 ---
+
 # About eli_lab AVTranslator
 
 eli_lab AVTranslator is a Windows desktop environment for live audiovisual composition and performance. It brings footage, typography, procedural graphics and visual effects into one system that can respond to sound, musical time, MIDI and OSC.

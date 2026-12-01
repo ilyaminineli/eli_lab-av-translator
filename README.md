@@ -36,19 +36,19 @@ The supported local one-file build uses **PyInstaller** through the same cross-p
 
 Windows x64 (64-bit CPython 3.12–3.14):
 
-~~~powershell
+```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe .\scripts\build_pyinstaller.py
-~~~
+```
 
 Linux x86_64 (64-bit CPython 3.12–3.14):
 
-~~~bash
+```bash
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python scripts/build_pyinstaller.py
-~~~
+```
 
 The script uses the repository-local .venv and installs the pinned runtime/build requirements. Native MIDI input remains optional; Sonic Pi OSC integration does not require python-rtmidi.
 
@@ -56,15 +56,15 @@ A single GitHub Actions run can build both platforms in parallel: open **Actions
 
 The release packager supports Stored, Deflate, BZIP2 and LZMA ZIP compression. Deflate level 6 is the default. Example Windows packaging command:
 
-~~~powershell
+```powershell
 .\.venv\Scripts\python.exe .\scripts\package_release.py --binary ".\dist\eli_lab AVTranslator.exe" --platform windows-x64 --compression deflate --level 6
-~~~
+```
 
 Example Linux packaging command:
 
-~~~bash
+```bash
 .venv/bin/python scripts/package_release.py --binary "dist/eli_lab AVTranslator" --platform linux-x86_64 --compression deflate --level 6
-~~~
+```
 
 Full guide: [Cross-platform versioned builds](docs/BUILD_CROSS_PLATFORM.md). The [Windows PyInstaller guide](docs/BUILD_PYINSTALLER_WINDOWS.md) retains Windows-specific troubleshooting, and the [Windows setup guide](docs/SETUP_WINDOWS.md) covers the installed application. For repeatable UI/control stress tests and target-machine soak testing, see [Windows stability testing](docs/WINDOWS_STABILITY_TESTING.md).
 

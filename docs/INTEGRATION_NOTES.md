@@ -190,15 +190,15 @@ The Text Art layer has two layouts:
 
 Text animation is applied in the GPU compositor after the static text texture has been cached. Available behaviours:
 
-| Motion | Behaviour |
-| --- | --- |
-| Type-on | Horizontal reveal sweep |
+| Motion               | Behaviour                             |
+| -------------------- | ------------------------------------- |
+| Type-on              | Horizontal reveal sweep               |
 | Word / column reveal | Reveal in successive horizontal cells |
-| Line wave | Displace text sampling by a wave |
-| Glyph jitter | Time-varying local sample jitter |
-| Crawl | Vertical texture travel |
-| Signal glitch | Sparse horizontal line displacement |
-| None | No text-specific motion |
+| Line wave            | Displace text sampling by a wave      |
+| Glyph jitter         | Time-varying local sample jitter      |
+| Crawl                | Vertical texture travel               |
+| Signal glitch        | Sparse horizontal line displacement   |
+| None                 | No text-specific motion               |
 
 Changing text or typography raster settings updates the cached texture after a short UI debounce. Changing only the animation mode, speed or amount does not invalidate the raster cache. The explicit Apply button remains available.
 
@@ -499,12 +499,12 @@ Static generator rasterization is performed by a single shared background worker
 
 Text rendering keeps one shared raster texture and the existing compositor shader; it does not create a second text renderer.
 
-| Operation | Processing path |
-| --- | --- |
-| Typing/editing characters | UI editing buffer only; committed text is submitted after the text debounce |
-| Changing text, font family/weight/size, tracking, line spacing, alignment, layout, stroke or static colours | Versioned background CPU raster request |
-| Type-on, word/column reveal, line wave, glyph jitter, text scrolling and signal glitch | Existing GPU compositor shader |
-| Motion mode, speed, amount and reveal columns | Layer settings consumed as per-frame shader uniforms; no raster request |
+| Operation                                                                                                   | Processing path                                                             |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Typing/editing characters                                                                                   | UI editing buffer only; committed text is submitted after the text debounce |
+| Changing text, font family/weight/size, tracking, line spacing, alignment, layout, stroke or static colours | Versioned background CPU raster request                                     |
+| Type-on, word/column reveal, line wave, glyph jitter, text scrolling and signal glitch                      | Existing GPU compositor shader                                              |
+| Motion mode, speed, amount and reveal columns                                                               | Layer settings consumed as per-frame shader uniforms; no raster request     |
 
 The raster fingerprint is built from the static settings projection and includes the requested raster dimensions. GPU-uniform keys are explicitly excluded in one shared definition, so changing motion cannot invalidate the text texture. The editor has a dedicated motion-control update path and timer; it changes only the four shader settings and never calls the raster service. Static typography retains the normal raster debounce/revision path. AUTO and other live generator mutation callbacks also compare the resolution-aware static fingerprint before submitting work, avoiding redundant requests when only shader uniforms changed.
 
@@ -587,13 +587,13 @@ The Quality workflow on that current commit passed Python compilation and Ruff. 
 
 Use loopback. No LAN address is required.
 
-| Setting | Value |
-| --- | --- |
-| AVTranslator OSC bind address | `127.0.0.1` |
-| AVTranslator OSC UDP port | `57121` |
-| SONATA `$sp_av_enabled` | `true` |
-| SONATA `$sp_av_host` | `"127.0.0.1"` |
-| SONATA `$sp_av_port` | `57121` |
+| Setting                       | Value         |
+| ----------------------------- | ------------- |
+| AVTranslator OSC bind address | `127.0.0.1`   |
+| AVTranslator OSC UDP port     | `57121`       |
+| SONATA `$sp_av_enabled`       | `true`        |
+| SONATA `$sp_av_host`          | `"127.0.0.1"` |
+| SONATA `$sp_av_port`          | `57121`       |
 
 Sonic Pi's own incoming OSC port (commonly `4560`) is not the destination for these messages. SONATA sends outbound OSC to AVTranslator on port `57121`.
 
@@ -654,20 +654,20 @@ Record input responsiveness, text raster duration/start rate, preview and projec
 
 ## Remaining validation and deferred work
 
-| Gate | State on 12 November 2026 |
-| --- | --- |
-| M4 versioned OSC receiver, validation, session/replay protection and diagnostics | Implemented |
-| M5 Performance Mode orchestration and AUTO PERF integration | Implemented; live rehearsal pending |
-| Modulator Bank and generated per-layer performance modifiers | Implemented; live response rehearsal pending |
-| Async generator raster service and text raster controls | Merged; static Quality check passed |
-| Full 384-bar SONATA rehearsal | **Not yet validated** |
-| Stop/restart and stale-session recovery rehearsal | **Not yet validated** |
-| Windows physical input/system-loopback reconnect and sustained capture | **Pending target-machine validation** |
-| Four-deck continuous-text stress with effects/audio/projector active | **Pending target-machine validation** |
-| Projector hot-plug, frame-pacing and long-duration rehearsal | **Pending target-machine validation** |
+| Gate                                                                             | State on 12 November 2026                              |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| M4 versioned OSC receiver, validation, session/replay protection and diagnostics | Implemented                                            |
+| M5 Performance Mode orchestration and AUTO PERF integration                      | Implemented; live rehearsal pending                    |
+| Modulator Bank and generated per-layer performance modifiers                     | Implemented; live response rehearsal pending           |
+| Async generator raster service and text raster controls                          | Merged; static Quality check passed                    |
+| Full 384-bar SONATA rehearsal                                                    | **Not yet validated**                                  |
+| Stop/restart and stale-session recovery rehearsal                                | **Not yet validated**                                  |
+| Windows physical input/system-loopback reconnect and sustained capture           | **Pending target-machine validation**                  |
+| Four-deck continuous-text stress with effects/audio/projector active             | **Pending target-machine validation**                  |
+| Projector hot-plug, frame-pacing and long-duration rehearsal                     | **Pending target-machine validation**                  |
 | Local PyInstaller executable build and packaged self-check on the build computer | **Not certified by the Quality workflow; run locally** |
-| Windows Onefile Build GitHub Actions fallback | Manual-dispatch only |
-| Master-output recording and audio/video muxing | **Not implemented; deferred separate delivery item** |
+| Windows Onefile Build GitHub Actions fallback                                    | Manual-dispatch only                                   |
+| Master-output recording and audio/video muxing                                   | **Not implemented; deferred separate delivery item**   |
 
 ## M5 exit decision and M6 handoff
 
@@ -687,14 +687,14 @@ Transport beat/downbeat/phrase pulses, beat/bar phase and scene intensity; audio
 
 ## Target namespaces
 
-| Namespace | Parameters |
-| --- | --- |
-| `layer.*` | opacity, rotation, scale, position_x, position_y |
-| `generator.*` | animation_speed, animation_amount, density, rotation, text_animation_speed, text_animation_amount, font_size, letter_spacing, waveform_amplitude, waveform_frequency, particle_speed, particle_size, particle_spread, particle_trail |
-| `overlay.*` | playback_speed, frame_hold |
-| `automation.*` | loop/switch probability, cut/segment bounds, layout/effect/generator interval |
-| `master.*` | effect parameters exposed by the global Modulation Matrix |
-| `macro.*` | named normalized macro controls |
+| Namespace      | Parameters                                                                                                                                                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `layer.*`      | opacity, rotation, scale, position_x, position_y                                                                                                                                                                                     |
+| `generator.*`  | animation_speed, animation_amount, density, rotation, text_animation_speed, text_animation_amount, font_size, letter_spacing, waveform_amplitude, waveform_frequency, particle_speed, particle_size, particle_spread, particle_trail |
+| `overlay.*`    | playback_speed, frame_hold                                                                                                                                                                                                           |
+| `automation.*` | loop/switch probability, cut/segment bounds, layout/effect/generator interval                                                                                                                                                        |
+| `master.*`     | effect parameters exposed by the global Modulation Matrix                                                                                                                                                                            |
+| `macro.*`      | named normalized macro controls                                                                                                                                                                                                      |
 
 Local layer targets are saved with composition layers. Global effect and automation targets remain in the Modulation Matrix. MIDI addresses stable target IDs. A target is only implemented when it has a registered range, getter/setter, compatibility filter, UI surface and persistence; verification must be documented separately from static CI checks.
 
@@ -813,16 +813,16 @@ Press PERF MODE, then run SONATA in Sonic Pi. The first transport/start or clock
 
 ## Unified mapping coverage
 
-| Domain | Supported target families |
-| --- | --- |
-| Composition geometry | opacity, position X/Y, scale, rotation |
-| Procedural geometry | motion speed/amount, density, rotation |
-| Text Art | animation speed/amount, font size, letter spacing |
-| Waveform | amplitude and frequency |
-| Particles | speed, size, spread, trails |
-| Animated overlays | playback speed and frame hold |
-| AUTO PERF | cut/segment timing, layout/effect/generator intervals, loop/switch probability |
-| Master output | global modulation matrix effect targets |
+| Domain               | Supported target families                                                      |
+| -------------------- | ------------------------------------------------------------------------------ |
+| Composition geometry | opacity, position X/Y, scale, rotation                                         |
+| Procedural geometry  | motion speed/amount, density, rotation                                         |
+| Text Art             | animation speed/amount, font size, letter spacing                              |
+| Waveform             | amplitude and frequency                                                        |
+| Particles            | speed, size, spread, trails                                                    |
+| Animated overlays    | playback speed and frame hold                                                  |
+| AUTO PERF            | cut/segment timing, layout/effect/generator intervals, loop/switch probability |
+| Master output        | global modulation matrix effect targets                                        |
 
 Audio bands, onset/beat confidence, normalized transport phases/pulses, scene intensity, Sonic Pi energy/cutoff and Modulator Bank sources are shareable inputs. A target is offered only when its owner can apply it. Per-layer modifiers retain their current baseline, lock, manual override and ownership rules.
 
@@ -893,31 +893,31 @@ Modifiers are stored in the owning Layer record and travel with the composition.
 
 The quick buttons select a useful default target for the selected layer:
 
-| Layer type | Beat / downbeat / phrase target |
-| --- | --- |
-| Geometry | Generator animation amount |
-| Text Art | Letter spacing (or text animation amount when a text motion mode is active) |
-| Waveform | Waveform amplitude |
-| Particles | Particle size |
-| Animated overlay | Overlay playback speed |
-| Video layer | Layer scale |
+| Layer type       | Beat / downbeat / phrase target                                             |
+| ---------------- | --------------------------------------------------------------------------- |
+| Geometry         | Generator animation amount                                                  |
+| Text Art         | Letter spacing (or text animation amount when a text motion mode is active) |
+| Waveform         | Waveform amplitude                                                          |
+| Particles        | Particle size                                                               |
+| Animated overlay | Overlay playback speed                                                      |
+| Video layer      | Layer scale                                                                 |
 
 The custom source/target controls let the user choose other compatible targets.
 
 ## Sources
 
-| Source | Behaviour |
-| --- | --- |
-| transport.beat_pulse | Short decaying pulse on every beat |
-| transport.downbeat_pulse | Same pulse, only on beat 1 of a bar |
-| transport.phrase_pulse | Same pulse on the first bar of each four-bar phrase |
-| transport.bar_phase | Normalized position through the current bar |
-| transport.phase | Normalized position through the current beat |
-| transport.intensity | Current scene intensity |
-| audio.rms, audio.peak | Overall input energy |
-| audio.low, audio.mid, audio.high | Frequency-band energy |
-| audio.onset, audio.beat_confidence | Transient / beat-analysis signals |
-| macro.energy, macro.cutoff | Sonic Pi values received through /eli_lab/v1 |
+| Source                             | Behaviour                                           |
+| ---------------------------------- | --------------------------------------------------- |
+| transport.beat_pulse               | Short decaying pulse on every beat                  |
+| transport.downbeat_pulse           | Same pulse, only on beat 1 of a bar                 |
+| transport.phrase_pulse             | Same pulse on the first bar of each four-bar phrase |
+| transport.bar_phase                | Normalized position through the current bar         |
+| transport.phase                    | Normalized position through the current beat        |
+| transport.intensity                | Current scene intensity                             |
+| audio.rms, audio.peak              | Overall input energy                                |
+| audio.low, audio.mid, audio.high   | Frequency-band energy                               |
+| audio.onset, audio.beat_confidence | Transient / beat-analysis signals                   |
+| macro.energy, macro.cutoff         | Sonic Pi values received through /eli_lab/v1        |
 
 The beat pulse occupies the first 22% of a beat and then decays to zero. The bar and beat phases are derived from the internal transport or from the time elapsed since the latest accepted Sonic Pi bar event. When transport is stopped or an external clock becomes stale, the rhythmic pulse sources return to zero.
 
@@ -959,14 +959,14 @@ The Performance Macro layer sits above the existing normalized modulation archit
 
 Every macro has a normalized value in the inclusive range 0–1.
 
-| Macro | Intended control domain |
-| --- | --- |
-| **CHAOS** | Glitch, rotation, chromatic displacement and feedback motion |
-| **DNST** | Mosaic/tile density, kaleidoscope slices, text reveal steps and particle emission |
-| **DPTH** | Transform mix, zoom, feedback amount, trails and layer positioning |
-| **DEC** | Feedback persistence, layer-FX mix, particle lifetime and trails |
-| **PRESSURE** | Contrast, edge/threshold treatment, distortion and particle forces |
-| **FRAG** | Pixelation, pixel sorting, displacement scale, glyph motion and particle spread |
+| Macro        | Intended control domain                                                           |
+| ------------ | --------------------------------------------------------------------------------- |
+| **CHAOS**    | Glitch, rotation, chromatic displacement and feedback motion                      |
+| **DNST**     | Mosaic/tile density, kaleidoscope slices, text reveal steps and particle emission |
+| **DPTH**     | Transform mix, zoom, feedback amount, trails and layer positioning                |
+| **DEC**      | Feedback persistence, layer-FX mix, particle lifetime and trails                  |
+| **PRESSURE** | Contrast, edge/threshold treatment, distortion and particle forces                |
+| **FRAG**     | Pixelation, pixel sorting, displacement scale, glyph motion and particle spread   |
 
 The initial value for each built-in macro is 0.0. Default master and per-layer mappings are installed without replacing operator-authored routes or assignments. The per-layer engine applies mappings only to compatible, unlocked layers. Target settings that require CPU rasterization are deliberately excluded from the default live density mapping; text reveal and particle controls use existing shader/simulation targets.
 
@@ -980,14 +980,14 @@ A manual change temporarily takes priority over an assigned continuous source, t
 
 Each macro has an editable keyboard shortcut. The default shortcuts are:
 
-| Macro | Default shortcut |
-| --- | --- |
-| CHAOS | `Ctrl+Alt+1` |
-| DNST | `Ctrl+Alt+2` |
-| DPTH | `Ctrl+Alt+3` |
-| DEC | `Ctrl+Alt+4` |
-| PRESSURE | `Ctrl+Alt+5` |
-| FRAG | `Ctrl+Alt+6` |
+| Macro    | Default shortcut |
+| -------- | ---------------- |
+| CHAOS    | `Ctrl+Alt+1`     |
+| DNST     | `Ctrl+Alt+2`     |
+| DPTH     | `Ctrl+Alt+3`     |
+| DEC      | `Ctrl+Alt+4`     |
+| PRESSURE | `Ctrl+Alt+5`     |
+| FRAG     | `Ctrl+Alt+6`     |
 
 A shortcut toggles its macro between 0.0 and 1.0. It is an endpoint toggle, not a key-pressure or hold-to-modulate control. Shortcuts are application-wide while the main window is active.
 
@@ -1118,14 +1118,14 @@ The exact A/B grouping, crossfader curve, transition duration and whether previe
 
 ## Delivery sequence
 
-| Slice | Intended result |
-| --- | --- |
-| M6-A0 — Interaction specification | Complete in the M6 design document: deck states, bin model, multi-select target mapping, trigger semantics, quantization and transition decisions. |
-| M6-A1 — Live deck surface | Initial implementation on `m6/a1-live-deck-surface`: four deck cards, clip identity/metadata/thumbnail, position feedback, layer mapping, direct transport, frame hold, restart, loop and lock. Remaining A1 refinements and target-machine rehearsal are open. |
-| M6-A2 — Media bins | Named performance bins, clip assignment and explicit deck-targeted trigger actions. |
-| M6-A3 — Multi-trigger and quantization | Atomic multi-deck launch, common quantized boundary, pending/cancel feedback and defined collision policy. |
-| M6-A4 — Mix and transitions | Operator-facing A/B/group/crossfade controls, deterministic hard cut and measured dissolve/transition path. |
-| M6-A5 — Performance integration | Persistence, lock/manual-override rules, diagnostics, keyboard operation and automation integration. |
+| Slice                                  | Intended result                                                                                                                                                                                                                                                 |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M6-A0 — Interaction specification      | Complete in the M6 design document: deck states, bin model, multi-select target mapping, trigger semantics, quantization and transition decisions.                                                                                                              |
+| M6-A1 — Live deck surface              | Initial implementation on `m6/a1-live-deck-surface`: four deck cards, clip identity/metadata/thumbnail, position feedback, layer mapping, direct transport, frame hold, restart, loop and lock. Remaining A1 refinements and target-machine rehearsal are open. |
+| M6-A2 — Media bins                     | Named performance bins, clip assignment and explicit deck-targeted trigger actions.                                                                                                                                                                             |
+| M6-A3 — Multi-trigger and quantization | Atomic multi-deck launch, common quantized boundary, pending/cancel feedback and defined collision policy.                                                                                                                                                      |
+| M6-A4 — Mix and transitions            | Operator-facing A/B/group/crossfade controls, deterministic hard cut and measured dissolve/transition path.                                                                                                                                                     |
+| M6-A5 — Performance integration        | Persistence, lock/manual-override rules, diagnostics, keyboard operation and automation integration.                                                                                                                                                            |
 
 ## B. Scene and composition banks
 
@@ -1356,13 +1356,13 @@ The transition metadata is versioned and stored with each scene, but B1 does **n
 
 ## Remaining implementation slices
 
-| Slice | Scope |
-| --- | --- |
-| M6-B0 — Interaction specification | Complete: scene payload, recall safety, compatibility rule, OSC/MIDI triggering and discrete-versus-continuous transition boundary. |
-| M6-B1 — Full scene snapshots | Implemented on `m6/b1-vj-scene-bank`: deck assignments, composition/layers, effects, palette, automation/transport, modulation routes, Modulator Bank, OSC cues, MIDI targets and compatible random selection. |
-| M6-B2 — Scene transition engine | Interpolate compatible numeric values; add explicit midpoint switching and fade-through-black for media/text/generator changes; define crossfade behaviour where two source states can coexist; expose duration, curve and switch policy. |
-| M6-B3 — Scene sequences | Ordered scene playlists, per-step quantization/duration, loop/one-shot mode, next/previous/stop controls and transport-synchronized progression. |
-| M6-B4 — Parameter locks and bank management | Per-parameter automation/recall locks, named scene groups/banks, import/export, duplicate/rename and stronger compatibility diagnostics. |
+| Slice                                       | Scope                                                                                                                                                                                                                                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M6-B0 — Interaction specification           | Complete: scene payload, recall safety, compatibility rule, OSC/MIDI triggering and discrete-versus-continuous transition boundary.                                                                                                       |
+| M6-B1 — Full scene snapshots                | Implemented on `m6/b1-vj-scene-bank`: deck assignments, composition/layers, effects, palette, automation/transport, modulation routes, Modulator Bank, OSC cues, MIDI targets and compatible random selection.                            |
+| M6-B2 — Scene transition engine             | Interpolate compatible numeric values; add explicit midpoint switching and fade-through-black for media/text/generator changes; define crossfade behaviour where two source states can coexist; expose duration, curve and switch policy. |
+| M6-B3 — Scene sequences                     | Ordered scene playlists, per-step quantization/duration, loop/one-shot mode, next/previous/stop controls and transport-synchronized progression.                                                                                          |
+| M6-B4 — Parameter locks and bank management | Per-parameter automation/recall locks, named scene groups/banks, import/export, duplicate/rename and stronger compatibility diagnostics.                                                                                                  |
 
 ## Acceptance criteria
 
@@ -1398,16 +1398,16 @@ C is intentionally staged. The first implementation concentrates on the two high
 
 ### Geometry and image transforms
 
-| Control | C1 implementation | Behaviour |
-| --- | --- | --- |
-| Kaleidoscope | Implemented | Radial wedge folding with slice count, rotation and zoom. |
-| Polar coordinates | Implemented | Remaps the rectangular image into angular/radial coordinates. |
-| Mosaic / tile | Implemented | Quantizes image sampling to a configurable tile grid. |
-| Directional pixel sort | Approximation | Luminance-gated horizontal scan displacement, not a full row/region sorting algorithm. |
-| Displacement map | Implemented | Samples another layer's existing source texture as an RG or luma displacement field. |
-| Posterize + dithering | Implemented | Extends the existing tonal reduction with an ordered 4×4-style threshold pattern. |
-| Edge extraction | Implemented | Four-neighbour luminance-gradient edge pass for graphic/line-based looks. |
-| Datamosh-style blocks | Feedback approximation | Time-quantized block displacement of the retained feedback image. |
+| Control                 | C1 implementation      | Behaviour                                                                                 |
+| ----------------------- | ---------------------- | ----------------------------------------------------------------------------------------- |
+| Kaleidoscope            | Implemented            | Radial wedge folding with slice count, rotation and zoom.                                 |
+| Polar coordinates       | Implemented            | Remaps the rectangular image into angular/radial coordinates.                             |
+| Mosaic / tile           | Implemented            | Quantizes image sampling to a configurable tile grid.                                     |
+| Directional pixel sort  | Approximation          | Luminance-gated horizontal scan displacement, not a full row/region sorting algorithm.    |
+| Displacement map        | Implemented            | Samples another layer's existing source texture as an RG or luma displacement field.      |
+| Posterize + dithering   | Implemented            | Extends the existing tonal reduction with an ordered 4×4-style threshold pattern.         |
+| Edge extraction         | Implemented            | Four-neighbour luminance-gradient edge pass for graphic/line-based looks.                 |
+| Datamosh-style blocks   | Feedback approximation | Time-quantized block displacement of the retained feedback image.                         |
 | Optical-flow distortion | Feedback approximation | Temporal luma-difference and image-gradient-driven warp; not a dense optical-flow solver. |
 
 Geometry transforms can be composed with the existing master colour effects. Displacement maps are selected by layer source ID; selecting OFF or a missing source safely disables the map rather than sampling an unrelated texture.
@@ -1426,20 +1426,20 @@ The history is a bounded five-texture ring per output context. The selected dela
 
 ### Feedback controls
 
-| Parameter | Meaning |
-| --- | --- |
-| Enable | Enables temporal feedback. |
-| Amount | Mixes retained imagery with the current composited frame. |
-| Decay | Multiplies retained colour on each feedback pass. |
-| Zoom / rotation / X-Y offset | Transforms the historical image before it is fed back. |
-| Colour shift | Adds an RGB split to the retained image. |
-| Distortion | Adds a procedural spatial warp to the history sample. |
-| Motion-driven warp | Uses temporal luminance difference and local history gradients to deform the history sample. |
-| Datamosh blocks | Applies time-quantized block displacement to retained imagery. |
-| Blend mode | Normal, add, screen, multiply or difference. |
-| Temporal delay | Selects up to three frames behind the latest completed history frame. |
-| Freeze | Stops advancing the stored history while continuing to display the current input combined with the frozen history. |
-| Reset | Advances a reset generation; every output context clears its own history on its next render. |
+| Parameter                    | Meaning                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Enable                       | Enables temporal feedback.                                                                                         |
+| Amount                       | Mixes retained imagery with the current composited frame.                                                          |
+| Decay                        | Multiplies retained colour on each feedback pass.                                                                  |
+| Zoom / rotation / X-Y offset | Transforms the historical image before it is fed back.                                                             |
+| Colour shift                 | Adds an RGB split to the retained image.                                                                           |
+| Distortion                   | Adds a procedural spatial warp to the history sample.                                                              |
+| Motion-driven warp           | Uses temporal luminance difference and local history gradients to deform the history sample.                       |
+| Datamosh blocks              | Applies time-quantized block displacement to retained imagery.                                                     |
+| Blend mode                   | Normal, add, screen, multiply or difference.                                                                       |
+| Temporal delay               | Selects up to three frames behind the latest completed history frame.                                              |
+| Freeze                       | Stops advancing the stored history while continuing to display the current input combined with the frozen history. |
+| Reset                        | Advances a reset generation; every output context clears its own history on its next render.                       |
 
 Reset and resize clear the entire ring. Frozen history is not overwritten. Feedback settings are persisted through the existing `EffectSettings` project and VJ Scene serialization; GPU textures, current history index and retained frames are runtime-only.
 
@@ -1513,26 +1513,26 @@ Preserve the existing `particles` procedural field and introduce a separate `par
 
 ### Delivered capability
 
-| Capability | D1 state |
-| --- | --- |
-| Point emitter | Implemented |
-| Circle emitter | Implemented |
-| Rectangle emitter | Implemented |
-| Path / polyline emitter | D2 implemented (up to 64 normalized points) |
-| Video luminance emitter | D2 implemented |
-| Image alpha / luminance silhouette emitter | D2 implemented |
-| Contour / edge emitter | D2 implemented |
-| Video/image source reformation | D2 implemented |
-| Deterministic seed and respawn sequence | Implemented |
-| Multiple independent populations | Implemented (1–4 per system) |
-| Particle lifetime / respawn | Implemented |
-| Initial velocity and random spread | Implemented |
-| Acceleration and drag | Implemented |
-| Turbulence field | Implemented |
-| Attraction / repulsion / orbit force field | Implemented |
-| GPU particle trails | Implemented |
-| Size over lifetime | Constant, grow, shrink, pulse |
-| Per-population individual parameter overrides | D3 |
+| Capability                                    | D1 state                                    |
+| --------------------------------------------- | ------------------------------------------- |
+| Point emitter                                 | Implemented                                 |
+| Circle emitter                                | Implemented                                 |
+| Rectangle emitter                             | Implemented                                 |
+| Path / polyline emitter                       | D2 implemented (up to 64 normalized points) |
+| Video luminance emitter                       | D2 implemented                              |
+| Image alpha / luminance silhouette emitter    | D2 implemented                              |
+| Contour / edge emitter                        | D2 implemented                              |
+| Video/image source reformation                | D2 implemented                              |
+| Deterministic seed and respawn sequence       | Implemented                                 |
+| Multiple independent populations              | Implemented (1–4 per system)                |
+| Particle lifetime / respawn                   | Implemented                                 |
+| Initial velocity and random spread            | Implemented                                 |
+| Acceleration and drag                         | Implemented                                 |
+| Turbulence field                              | Implemented                                 |
+| Attraction / repulsion / orbit force field    | Implemented                                 |
+| GPU particle trails                           | Implemented                                 |
+| Size over lifetime                            | Constant, grow, shrink, pulse               |
+| Per-population individual parameter overrides | D3                                          |
 
 ### Physics and deterministic behaviour
 
@@ -1667,8 +1667,20 @@ Example:
 
 ```json
 [
-  {"text":"記憶は", "font_family":"Noto Sans JP", "font_size":180, "font_weight":900, "color":"#F2EEE6"},
-  {"text":"まだここにある", "font_size":92, "font_weight":500, "color":"#C35C75", "letter_spacing":3}
+  {
+    "text": "記憶は",
+    "font_family": "Noto Sans JP",
+    "font_size": 180,
+    "font_weight": 900,
+    "color": "#F2EEE6"
+  },
+  {
+    "text": "まだここにある",
+    "font_size": 92,
+    "font_weight": 500,
+    "color": "#C35C75",
+    "letter_spacing": 3
+  }
 ]
 ```
 
@@ -1825,17 +1837,17 @@ Projects persist the event definitions, not the armed state or playback cursor. 
 
 ## Event types
 
-| Event | Behaviour |
-| --- | --- |
-| `scene_marker` | Descriptive section marker such as INTRO, PEAK or BREAKDOWN. Publishes a marker event and updates the timeline status; it does not recall a VJ scene. |
-| `phrase_marker` | Descriptive phrase marker at an authored bar/beat position. |
-| `scene_recall` | Recalls an existing VJ Scene Bank scene, with an optional numeric morph duration. |
-| `clip_trigger` | Operates one of the four video decks, or loads a media-library asset into the selected deck and applies the requested action. |
-| `effect_change` | Applies an existing master effect preset and optional whitelisted EffectSettings overrides. |
+| Event             | Behaviour                                                                                                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scene_marker`    | Descriptive section marker such as INTRO, PEAK or BREAKDOWN. Publishes a marker event and updates the timeline status; it does not recall a VJ scene.                                                    |
+| `phrase_marker`   | Descriptive phrase marker at an authored bar/beat position.                                                                                                                                              |
+| `scene_recall`    | Recalls an existing VJ Scene Bank scene, with an optional numeric morph duration.                                                                                                                        |
+| `clip_trigger`    | Operates one of the four video decks, or loads a media-library asset into the selected deck and applies the requested action.                                                                            |
+| `effect_change`   | Applies an existing master effect preset and optional whitelisted EffectSettings overrides.                                                                                                              |
 | `text_regenerate` | Generates new Text Art content using the selected layer's saved language, theme, count and dictionary settings. Can address a specific Text Art layer, or defaults to the first unlocked Text Art layer. |
-| `palette_change` | Applies a named palette to unlocked generator layers. |
-| `modulation` | Sets one normalized Performance Macro (0–1) for a specified number of bars. The macro's assigned continuous source can resume after the manual hold. |
-| `transition_cue` | Recalls an existing VJ Scene with a configured numeric morph duration. Discrete media/text/generator changes retain the scene bank's current cut policy. |
+| `palette_change`  | Applies a named palette to unlocked generator layers.                                                                                                                                                    |
+| `modulation`      | Sets one normalized Performance Macro (0–1) for a specified number of bars. The macro's assigned continuous source can resume after the manual hold.                                                     |
+| `transition_cue`  | Recalls an existing VJ Scene with a configured numeric morph duration. Discrete media/text/generator changes retain the scene bank's current cut policy.                                                 |
 
 ### Payload examples
 
@@ -1844,13 +1856,13 @@ The timeline editor shows a type-specific hint and a JSON payload editor. These 
 Scene recall:
 
 ```json
-{"scene_id": "intro-scene", "morph_seconds": 0.0}
+{ "scene_id": "intro-scene", "morph_seconds": 0.0 }
 ```
 
 Load a media-library asset into deck A and start it:
 
 ```json
-{"deck_id": "deck_a", "action": "play", "asset_id": "media-asset-id"}
+{ "deck_id": "deck_a", "action": "play", "asset_id": "media-asset-id" }
 ```
 
 Change feedback controls:
@@ -1869,19 +1881,19 @@ Change feedback controls:
 Regenerate one Text Art layer:
 
 ```json
-{"layer_id": "text-layer-id", "seed": 20261113}
+{ "layer_id": "text-layer-id", "seed": 20261113 }
 ```
 
 Change palette:
 
 ```json
-{"palette": "Fuji · 藤"}
+{ "palette": "Fuji · 藤" }
 ```
 
 Drive CHAOS for four bars:
 
 ```json
-{"macro_id": "chaos", "value": 0.82, "duration_bars": 4}
+{ "macro_id": "chaos", "value": 0.82, "duration_bars": 4 }
 ```
 
 The clip action can be `load`, `play`, `pause`, `hold`, `release`, `restart`, `stop` or `seek`. Supplying an `asset_id` first loads that asset into the selected deck. The current VideoDeck.load implementation autostarts its decoder; use the subsequent deck action to pause/hold/stop as required.
@@ -2336,11 +2348,11 @@ I would extend the six macros as the common control vocabulary.
 | Macro    | Existing purpose               | Expanded M7 responsibility                                     |
 | -------- | ------------------------------ | -------------------------------------------------------------- |
 | CHAOS    | Glitch, rotation, displacement | Spatial freedom, mutation probability and drawing irregularity |
-| DNST  | Tiles, geometry, particles     | Layer density, drawing complexity and spectral populations     |
-| DPTH    | Transform and feedback         | Recursive geometry, spatial transforms and feedback intensity  |
-| DEC    | Feedback and trails            | Ink persistence, trails, accumulated strokes and visual memory |
+| DNST     | Tiles, geometry, particles     | Layer density, drawing complexity and spectral populations     |
+| DPTH     | Transform and feedback         | Recursive geometry, spatial transforms and feedback intensity  |
+| DEC      | Feedback and trails            | Ink persistence, trails, accumulated strokes and visual memory |
 | PRESSURE | Contrast and distortion        | Thresholds, hatching density, ink treatment and deformation    |
-| FRAG | Pixelation and displacement    | Layer fragmentation, typography scattering and temporal cuts   |
+| FRAG     | Pixelation and displacement    | Layer fragmentation, typography scattering and temporal cuts   |
 
 This should remain the existing normalized modulation architecture, not a competing second macro system.
 
@@ -2484,6 +2496,7 @@ Here is how I would organize the entire milestone.
    - Improve adaptive musical decisions.
    - Integrate all six Performance Macros.
    - Preserve the existing M6 systems.
+
 2. **M7-B — Performance UI Redesign**
    - New Perform, Compose and Prepare workspaces.
    - Large central composition preview.
@@ -3024,11 +3037,11 @@ I would extend the six macros as the common control vocabulary.
 | Macro    | Existing purpose               | Expanded M7 responsibility                                     |
 | -------- | ------------------------------ | -------------------------------------------------------------- |
 | CHAOS    | Glitch, rotation, displacement | Spatial freedom, mutation probability and drawing irregularity |
-| DNST  | Tiles, geometry, particles     | Layer density, drawing complexity and spectral populations     |
-| DPTH    | Transform and feedback         | Recursive geometry, spatial transforms and feedback intensity  |
-| DEC    | Feedback and trails            | Ink persistence, trails, accumulated strokes and visual memory |
+| DNST     | Tiles, geometry, particles     | Layer density, drawing complexity and spectral populations     |
+| DPTH     | Transform and feedback         | Recursive geometry, spatial transforms and feedback intensity  |
+| DEC      | Feedback and trails            | Ink persistence, trails, accumulated strokes and visual memory |
 | PRESSURE | Contrast and distortion        | Thresholds, hatching density, ink treatment and deformation    |
-| FRAG | Pixelation and displacement    | Layer fragmentation, typography scattering and temporal cuts   |
+| FRAG     | Pixelation and displacement    | Layer fragmentation, typography scattering and temporal cuts   |
 
 This should remain the existing normalized modulation architecture, not a competing second macro system.
 
@@ -3172,6 +3185,7 @@ Here is how I would organize the entire milestone.
    - Improve adaptive musical decisions.
    - Integrate all six Performance Macros.
    - Preserve the existing M6 systems.
+
 2. **M7-B — Performance UI Redesign**
    - New Perform, Compose and Prepare workspaces.
    - Large central composition preview.
@@ -3410,6 +3424,7 @@ Remaining product-language work is now mainly coverage of native OS dialogs and 
 - The Windows build now derives its executable display name and icon from `config.py`, checks `config.APP_VER` against `pyproject.toml`, validates the final `eli-lab-mark.ico` before packaging, and records resolved package versions in the build report.
 - Runtime requirements remain aligned between `pyproject.toml` and `requirements.txt`. The `dev` extra now includes both Ruff and pytest, matching `requirements-dev.txt`.
 - Build/test acceptance: compile, Ruff, pytest and the Japanese typography proof run in the Windows Quality workflow. The local one-file build additionally runs `pip check`, import checks and the packaged `--self-check`. Actual GUI, OpenGL/projector and sustained-performance acceptance still requires the Windows performance machine.
+
 # SONATA Expanded — Sonic Pi / AVTranslator Integration Notes
 
 ## Source inspected
@@ -3432,24 +3447,24 @@ The M4 sender is installed in the live patch at the musical control points only.
 
 ## Stable scene IDs and intensities
 
-| Scene ID | Duration | Intensity |
-| --- | ---: | ---: |
-| `in` | 16 bars | 0.12 |
-| `exp` | 24 bars | 0.28 |
-| `tm_a` | 24 bars | 0.45 |
-| `trns` | 16 bars | 0.34 |
-| `dev` | 32 bars | 0.62 |
-| `fr` | 32 bars | 0.84 |
-| `ssp` | 24 bars | 0.24 |
-| `rtrns` | 16 bars | 0.46 |
-| `rc` | 16 bars | 0.70 |
-| `rc_w` | 40 bars | 1.00 |
-| `peak` | 56 bars | 1.00 |
-| `intd` | 24 bars | 0.30 |
-| `s_s` | 28 bars | 1.00 |
-| `rls` | 24 bars | 0.42 |
-| `c` | 12 bars | 0.14 |
-| `end` | final marker | 0.00 |
+| Scene ID |     Duration | Intensity |
+| -------- | -----------: | --------: |
+| `in`     |      16 bars |      0.12 |
+| `exp`    |      24 bars |      0.28 |
+| `tm_a`   |      24 bars |      0.45 |
+| `trns`   |      16 bars |      0.34 |
+| `dev`    |      32 bars |      0.62 |
+| `fr`     |      32 bars |      0.84 |
+| `ssp`    |      24 bars |      0.24 |
+| `rtrns`  |      16 bars |      0.46 |
+| `rc`     |      16 bars |      0.70 |
+| `rc_w`   |      40 bars |      1.00 |
+| `peak`   |      56 bars |      1.00 |
+| `intd`   |      24 bars |      0.30 |
+| `s_s`    |      28 bars |      1.00 |
+| `rls`    |      24 bars |      0.42 |
+| `c`      |      12 bars |      0.14 |
+| `end`    | final marker |      0.00 |
 
 `sp_b_count` increments before `sp_b` is cued, so OSC `bar_index` is **1-based**.
 
@@ -3479,17 +3494,17 @@ For a remote Sonic Pi computer, bind to the AVTranslator computer's reachable LA
 
 Namespace: `/eli_lab/v1`. Every event begins with a string session ID and positive integer sequence number. Sequence numbers increase across all event types for one patch run. Restart the patch to generate a new session ID.
 
-| Address | Arguments after session ID + sequence | Event |
-| --- | --- | --- |
-| `/transport/start` | BPM (float), beats/bar (int) | `transport.start` |
-| `/transport/stop` | none | `transport.stop` |
-| `/transport/tempo` | BPM (float) | `transport.tempo` |
-| `/clock/bar` | 1-based bar (int), BPM (float), beats/bar (int) | `clock.bar` |
-| `/scene/select` | scene ID (string), intensity (float 0..1), bar (int; `0` only for the initial pre-clock scene marker, otherwise 1-based) | `scene.select` |
-| `/scene/intensity` | intensity (float 0..1) | `scene.intensity` |
-| `/macro/set` | name (`energy`, `cutoff`, `chaos`, `density`, `depth`, `decay`, `pressure` or `fragment`), value (float 0..1) | `macro.set` |
-| `/cue/trigger` | cue name (identifier) | `cue.trigger` |
-| `/source/heartbeat` | none | `source.heartbeat` |
+| Address             | Arguments after session ID + sequence                                                                                    | Event              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| `/transport/start`  | BPM (float), beats/bar (int)                                                                                             | `transport.start`  |
+| `/transport/stop`   | none                                                                                                                     | `transport.stop`   |
+| `/transport/tempo`  | BPM (float)                                                                                                              | `transport.tempo`  |
+| `/clock/bar`        | 1-based bar (int), BPM (float), beats/bar (int)                                                                          | `clock.bar`        |
+| `/scene/select`     | scene ID (string), intensity (float 0..1), bar (int; `0` only for the initial pre-clock scene marker, otherwise 1-based) | `scene.select`     |
+| `/scene/intensity`  | intensity (float 0..1)                                                                                                   | `scene.intensity`  |
+| `/macro/set`        | name (`energy`, `cutoff`, `chaos`, `density`, `depth`, `decay`, `pressure` or `fragment`), value (float 0..1)            | `macro.set`        |
+| `/cue/trigger`      | cue name (identifier)                                                                                                    | `cue.trigger`      |
+| `/source/heartbeat` | none                                                                                                                     | `source.heartbeat` |
 
 The initial `in` scene is announced before the first clock tick and therefore carries `bar_index=0` as a pre-clock marker; the first `/clock/bar` is bar 1. Every subsequent scene event is emitted after the preceding scene's bar-counted form block and carries the current 1-based bar index. The cutoff normalization is `clamp((sx_m_c - 48.0) / 70.0, 0.0, 1.0)`. Energy is already normalized in the patch. Macro messages are sent once per bar; a phrase cue is sent on four-bar boundaries. The M6 Performance Macro receiver also accepts the six built-in names `chaos`, `density`, `depth`, `decay`, `pressure` and `fragment` on this same route. Each updates its normalized 0–1 macro value and can drive multiple master/per-layer targets. The existing SONATA patch continues to use `energy` and `cutoff`; no change to its 93 loops or its existing sender is required. Bar messages are emitted once per bar, and a separate heartbeat is sent every four bars. The application treats SONATA as clock authority, disables its internal test clock on `transport/start` or, as a packet-loss fallback, the first accepted `clock/bar`, and derives the M3 `transport.phase` modulation source from the most recent bar clock. Macro values feed the existing M3 modulation matrix and the generated M5 routes/modulators, including smoothing, hold, lock, manual-override and intensity-ceiling behaviour.
 

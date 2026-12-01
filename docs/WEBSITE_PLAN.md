@@ -50,20 +50,20 @@ The navigation should be small. Features and audience explain the product; the M
 
 The website should render repository Markdown rather than maintain a second copy of technical explanations.
 
-| Website section | Canonical source in the repository |
-| --- | --- |
-| Home and product introduction | [PRODUCT_OVERVIEW.md](PRODUCT_OVERVIEW.md) and this document |
-| Features | [README.md](../README.md), [ROADMAP.md](ROADMAP.md), and milestone guides |
-| Who it is for | [PRODUCT_OVERVIEW.md](PRODUCT_OVERVIEW.md) |
-| Installation | [SETUP_WINDOWS.md](SETUP_WINDOWS.md) |
-| Build and packaging | [BUILD_PYINSTALLER_WINDOWS.md](BUILD_PYINSTALLER_WINDOWS.md) |
-| First performance | [README.md](../README.md), [M5_PERFORMANCE_ENVIRONMENT.md](M5_PERFORMANCE_ENVIRONMENT.md) |
-| Generators and typography | [M2_GENERATIVE_VISUALS.md](M2_GENERATIVE_VISUALS.md), [M6_E_TYPOGRAPHY.md](M6_E_TYPOGRAPHY.md) |
-| Automation and visual performance | [M5_AUTONOMOUS_PERFORMANCE.md](M5_AUTONOMOUS_PERFORMANCE.md), [M6_ADVANCED_PERFORMANCE_CONTROLS.md](M6_ADVANCED_PERFORMANCE_CONTROLS.md), [M7.md](M7.md) |
-| Sonic Pi and OSC | [SONIC_PI_SONATA_INTEGRATION.md](SONIC_PI_SONATA_INTEGRATION.md) |
-| Project files | [PROJECT_FORMAT.md](PROJECT_FORMAT.md) |
-| Architecture and technical reference | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| Release download | GitHub Releases page |
+| Website section                      | Canonical source in the repository                                                                                                                       |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home and product introduction        | [PRODUCT_OVERVIEW.md](PRODUCT_OVERVIEW.md) and this document                                                                                             |
+| Features                             | [README.md](../README.md), [ROADMAP.md](ROADMAP.md), and milestone guides                                                                                |
+| Who it is for                        | [PRODUCT_OVERVIEW.md](PRODUCT_OVERVIEW.md)                                                                                                               |
+| Installation                         | [SETUP_WINDOWS.md](SETUP_WINDOWS.md)                                                                                                                     |
+| Build and packaging                  | [BUILD_PYINSTALLER_WINDOWS.md](BUILD_PYINSTALLER_WINDOWS.md)                                                                                             |
+| First performance                    | [README.md](../README.md), [M5_PERFORMANCE_ENVIRONMENT.md](M5_PERFORMANCE_ENVIRONMENT.md)                                                                |
+| Generators and typography            | [M2_GENERATIVE_VISUALS.md](M2_GENERATIVE_VISUALS.md), [M6_E_TYPOGRAPHY.md](M6_E_TYPOGRAPHY.md)                                                           |
+| Automation and visual performance    | [M5_AUTONOMOUS_PERFORMANCE.md](M5_AUTONOMOUS_PERFORMANCE.md), [M6_ADVANCED_PERFORMANCE_CONTROLS.md](M6_ADVANCED_PERFORMANCE_CONTROLS.md), [M7.md](M7.md) |
+| Sonic Pi and OSC                     | [SONIC_PI_SONATA_INTEGRATION.md](SONIC_PI_SONATA_INTEGRATION.md)                                                                                         |
+| Project files                        | [PROJECT_FORMAT.md](PROJECT_FORMAT.md)                                                                                                                   |
+| Architecture and technical reference | [ARCHITECTURE.md](ARCHITECTURE.md)                                                                                                                       |
+| Release download                     | GitHub Releases page                                                                                                                                     |
 
 Keep product language and implementation detail separate. A visitor should not need to understand milestone names such as M2, M5 or M7 to understand what the application does. Milestone labels belong in the developer-facing roadmap.
 
@@ -101,15 +101,15 @@ Existing technical guides can be reused directly where they are already understa
 
 The visual identity should share the application's restrained monochrome palette:
 
-| Token | Value | Use |
-| --- | --- | --- |
-| Ink / page | `#090909` | Main background |
-| Raised surface | `#101010` | Reading panels and navigation |
-| Inset surface | `#151515` | Code blocks, tables and archive cards |
-| Main text | `#eeeeee` | Body copy |
-| Muted text | `#a3a3a3` | Captions and metadata |
-| Rule / border | `#303030` | Dividers, frames and table rules |
-| Active mark | `#dedede` / `#f0f0f0` | Selected links, focus and important controls |
+| Token          | Value                 | Use                                          |
+| -------------- | --------------------- | -------------------------------------------- |
+| Ink / page     | `#090909`             | Main background                              |
+| Raised surface | `#101010`             | Reading panels and navigation                |
+| Inset surface  | `#151515`             | Code blocks, tables and archive cards        |
+| Main text      | `#eeeeee`             | Body copy                                    |
+| Muted text     | `#a3a3a3`             | Captions and metadata                        |
+| Rule / border  | `#303030`             | Dividers, frames and table rules             |
+| Active mark    | `#dedede` / `#f0f0f0` | Selected links, focus and important controls |
 
 The old-fashioned character should come from composition, typography and editorial details—not sepia colour. Use a restrained grid, thin rules, framed figures, folio-like page numbers, small index labels, chapter markers and occasional marginal notes. Avoid glossy gradients, rounded marketing cards, neon accents and oversized software-dashboard graphics.
 
@@ -172,12 +172,11 @@ Do not label the application production-stable until the target Windows/GPU, pro
 ## Editorial rules
 
 - Explain outcomes before implementation details.
-- Prefer verbs such as *compose*, *perform*, *shape*, *connect* and *project*.
+- Prefer verbs such as _compose_, _perform_, _shape_, _connect_ and _project_.
 - Explain technical terms the first time they appear.
 - Do not claim that the application records a finished master, replaces a DAW, or edits video like a traditional NLE.
 - Keep current capabilities, active development and future ideas clearly separate.
 - Keep English and Japanese versions aligned in meaning and update them together.
-
 
 ## Implementation boundary and remaining work
 

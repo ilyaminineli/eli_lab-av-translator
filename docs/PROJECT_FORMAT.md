@@ -18,7 +18,6 @@ A project stores references to footage, not the footage itself. Media paths are 
 
 Writes are atomic: data is serialized to a sibling temporary file and moved into place only after the write completes.
 
-
 ## Visual identity extension (M7-C0)
 
 The current project schema remains version 2. Composition payloads may now include an additive `visual_objects` array. Each layer includes a `visual_object_id` stable identifier that references exactly one record in that array.
@@ -63,7 +62,6 @@ A VisualMotif may carry additive fields within motif schema version 1:
 
 The supported path forms are `identity.geometry_signature`, `identity.palette_identity`, `identity.motion_identity`, `identity.material_identity`, `identity.traits.<name>` and `parameters.<name>`. This is declarative authorship, not automatic variation: a future operation must choose only declared fields and preserve every invariant. A legacy C1.1 motif without these fields loads with empty invariants/variations and no seed.
 
-
 ## Motion grammar extension (M7-C1.4)
 
 The current project schema remains version 2 and the performance-set format remains version 1. Composition may contain two additive registries:
@@ -86,7 +84,6 @@ Timing is deliberately explicit:
 Composition owns both registries. A pattern may only be registered when all step gesture references exist; removing a referenced gesture is rejected until the consuming patterns are removed or edited. Each composition is limited to 256 gestures and 256 patterns. Old compositions without either field load with empty registries. These additive fields are carried by the shared Composition serializer through .eliav, .eliset and embedded scene snapshots. No project/set schema version bump is required.
 
 These are data definitions only. No autonomous scheduler, audio listener, renderer object or GPU resource is serialized or created by the grammar models.
-
 
 ## Seeded variation candidate artifact (M7-C1.5)
 

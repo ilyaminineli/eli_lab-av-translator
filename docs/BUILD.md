@@ -131,12 +131,12 @@ Both archives are uploaded to the same workflow run as separate artifacts. The b
 
 The workflow uses Python's standard-library **zipfile** module. The compression applies to the downloadable release archive, not to video frames, source footage, or the internal PyInstaller executable payload.
 
-| Option | ZIP method | Characteristics |
-| --- | --- | --- |
-| **stored** | ZIP_STORED | No compression; fastest archive creation and extraction, largest archive |
-| **deflate** | ZIP_DEFLATED | Best compatibility and a balanced default |
-| **bzip2** | ZIP_BZIP2 | Higher compression in many cases, slower and less universally supported |
-| **lzma** | ZIP_LZMA | Often compact but slower to create/extract and less compatible with older archive tools |
+| Option      | ZIP method   | Characteristics                                                                         |
+| ----------- | ------------ | --------------------------------------------------------------------------------------- |
+| **stored**  | ZIP_STORED   | No compression; fastest archive creation and extraction, largest archive                |
+| **deflate** | ZIP_DEFLATED | Best compatibility and a balanced default                                               |
+| **bzip2**   | ZIP_BZIP2    | Higher compression in many cases, slower and less universally supported                 |
+| **lzma**    | ZIP_LZMA     | Often compact but slower to create/extract and less compatible with older archive tools |
 
 The default is Deflate level 6. Deflate accepts levels 0–9; BZIP2 accepts 1–9. The level is ignored by Stored and LZMA. Since PyInstaller executables already contain compressed Python modules and native libraries, further ZIP compression may save relatively little space. Use Stored for speed or Deflate for a broadly compatible release archive.
 
@@ -146,42 +146,42 @@ Python references: [Data Compression and Archiving](https://docs.python.org/3/li
 
 Use 64-bit CPython 3.12, 3.13 or 3.14:
 
-~~~powershell
+```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe .\scripts\build_pyinstaller.py
-~~~
+```
 
 The executable is **dist\eli_lab AVTranslator.exe**.
 
 Create a versioned release ZIP manually:
 
-~~~powershell
+```powershell
 .\.venv\Scripts\python.exe .\scripts\package_release.py --binary ".\dist\eli_lab AVTranslator.exe" --platform windows-x64 --compression deflate --level 6
-~~~
+```
 
 ## Local Linux build
 
 The Linux builder targets x86_64 and is tested in the CI workflow on Ubuntu 22.04. A local build needs CPython 3.12–3.14, build tools, and Qt/OpenGL/audio runtime libraries. On Debian/Ubuntu, install the runtime libraries used by the CI runner, then run:
 
-~~~bash
+```bash
 sudo apt-get update
 sudo apt-get install -y build-essential libasound2 libegl1 libgl1 libpulse0 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0
-~~~
+```
 
-~~~bash
+```bash
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python scripts/build_pyinstaller.py
-~~~
+```
 
 The executable is **dist/eli_lab AVTranslator**.
 
 Create a versioned ZIP:
 
-~~~bash
+```bash
 .venv/bin/python scripts/package_release.py --binary "dist/eli_lab AVTranslator" --platform linux-x86_64 --compression deflate --level 6
-~~~
+```
 
 Linux runtime dependencies such as glibc, the graphics driver, OpenGL/EGL, X11/XCB and audio-system libraries remain provided by the target operating system. The bundled executable does not include the Linux kernel, GPU driver or every desktop-system library. The Ubuntu 22.04 build is the compatibility baseline; validate the binary on the actual target distribution and GPU.
 

@@ -27,6 +27,7 @@ Treat its vocabulary, normative requirements, data model, feature-specification 
 Do not reduce the visual system to audio-reactive effects. Visual identity, memory, lineage, figure/ground, visual phrases, performer agency, reproducibility, real-time reliability and safety are core requirements.
 
 Also read:
+
 - docs/M7.md — current M7 sequence, C0 status, architecture audit and exit criteria.
 - docs/ROADMAP.md — product roadmap and independent M0–M6 release gates.
 - docs/ARCHITECTURE.md — runtime ownership and GPU lifecycle.
@@ -51,6 +52,7 @@ Do not assume the roadmap checkbox means a feature is complete. Verify the curre
 The existing Layer remains the renderable unit. VisualObject is a renderer-independent identity record associated with one layer. Do not replace Layer with a new scene graph.
 
 Current C0 work already introduced:
+
 - VisualObject, VisualIdentity, VisualLineage, VisualMutationContract and VisualEvent in core/visual_model.py.
 - Layer.visual_object_id, appended to the dataclass to preserve positional constructor compatibility.
 - Composition.visual_objects registry, legacy-object synthesis, add/remove/replace lifecycle and serialization.
@@ -60,12 +62,14 @@ Current C0 work already introduced:
 - Initial focused tests in tests/test_visual_model.py.
 
 The implementation is not yet complete:
+
 - Mutation contracts are not enforced across every automatic/authored mutation route.
 - VisualEvent is not connected to the performance timeline or semantic mapping layer.
 - Historical .eliav/.eliset fixtures and application-level scene recall tests remain incomplete.
 - Windows GitHub Actions Quality validation is required.
 
 Non-negotiable architectural constraints:
+
 1. No Qt, ModernGL, GPU handles, textures, framebuffers or renderer objects in the visual ontology.
 2. Preview and projector keep separate GL contexts, textures, simulation and feedback history.
 3. Old .eliav v1/v2 and .eliset files must continue to load. Do not bump format versions without a proven need.
@@ -84,6 +88,7 @@ Work on the remaining C0 tasks in small, independently reviewable slices.
 ### Task A — Complete the mutation-contract audit and integration
 
 Audit every path that can mutate visual state, including:
+
 - LayerManager and direct layer edits.
 - AutomationDirector and the AUTO PERF system.
 - Application modulation and performance-modifier application.
@@ -91,6 +96,7 @@ Audit every path that can mutate visual state, including:
 - Scene recall, random layout/variation and generator-setting mutation.
 
 Produce a concise mutation-path map before coding. Identify which changes are:
+
 - Operator-authored edits.
 - Automatic mutations.
 - Scheduled visual events.
@@ -101,6 +107,7 @@ Produce a concise mutation-path map before coding. Identify which changes are:
 Then integrate contract validation at the correct semantic boundary. Do not blindly place checks in every numeric setter if that would make ordinary UI editing or existing automation unusable. Preserve the default contract's identity fields and allowed visual properties, and define a deliberate policy for generator settings, effect settings, source replacement, object deletion and future fracture/assembly operations.
 
 Requirements:
+
 - Identity and lineage fields cannot be rewritten by ordinary transforms.
 - Source replacement creates a new object identity and records lineage.
 - Forbidden operations are rejected before partially mutating the composition.
@@ -114,6 +121,7 @@ Add tests for accepted and rejected changes on each important mutation boundary.
 ### Task B — Make persistence and migration verifiable
 
 Trace and test all persistence routes:
+
 - .eliav project save/load through ProjectManager.
 - VJ PerformanceScene capture/recall.
 - .eliset performance-set save/load.
@@ -122,6 +130,7 @@ Trace and test all persistence routes:
 - Locked-layer preservation when a scene snapshot is recalled.
 
 Use small historical fixtures generated from the actual old payload shape. Verify:
+
 - Legacy layer IDs and all previous layer properties remain intact.
 - Loading synthesizes stable VisualObject IDs.
 - Saving and reopening keeps those IDs.
@@ -136,12 +145,14 @@ Do not change schema versions just because a new field exists. Prefer additive o
 Audit core/performance_timeline.py, ControlEvent, OSC protocol and InternalTransport first.
 
 Decide whether VisualEvent should be:
+
 - the canonical domain event embedded by the existing PerformanceTimeline, or
 - a validated adapter around the existing timeline event schema.
 
 Do not create a duplicate transport, clock, event queue or scheduler.
 
 Define:
+
 - event identity and source;
 - supported visual event types;
 - immediate, performance-seconds and bar/beat time domains;
@@ -157,6 +168,7 @@ Add tests proving that existing timeline events and .eliset files remain backwar
 ### Task D — Quality and C0 exit review
 
 Run:
+
 - python -m compileall -q .
 - python -m ruff check on all changed Python files and tests.
 - python -m pytest -q.
@@ -181,6 +193,7 @@ Update docs/M7.md, docs/ROADMAP.md, docs/ARCHITECTURE.md and docs/PROJECT_FORMAT
 ## Required final report
 
 Return:
+
 1. The mutation-path audit map.
 2. The exact code paths changed and why.
 3. The final C0 data and lifecycle invariants.

@@ -2,6 +2,7 @@
 title: Field manual
 section: 02 / OPERATIONS
 ---
+
 # Field manual
 
 This manual follows the order of a first session: prepare the computer, gather footage, build a composition, connect control and perform the image.

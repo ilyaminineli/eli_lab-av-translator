@@ -4,18 +4,18 @@ This file records the direct runtime components collected by the current Windows
 
 ## Direct runtime dependencies
 
-| Component | Pinned release profile | Upstream licence / notice |
-| --- | ---: | --- |
-| Qt for Python / PySide6 | 6.12.0 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only; commercial licensing is also available. Qt contains additional third-party components and some modules are GPL-only. See [Qt Licensing](https://doc.qt.io/qt-6.12/licensing.html). |
-| ModernGL | 5.13.0 | MIT. See [ModernGL on PyPI](https://pypi.org/project/moderngl/5.13.0/). |
-| glcontext | dependency of ModernGL | MIT. See [glcontext licence](https://github.com/moderngl/glcontext/blob/main/LICENSE). |
-| PyAV | 19.0.2 | PyAV Python bindings: BSD-3-Clause. See [PyAV source](https://github.com/PyAV-Org/PyAV). |
-| FFmpeg libraries | bundled by the PyAV Windows wheel | FFmpeg is generally LGPL-2.1-or-later; optional components and external libraries can change the licence of a particular binary. See [FFmpeg licence information](https://github.com/FFmpeg/FFmpeg/blob/master/LICENSE.md). |
-| NumPy | 2.5.4 | BSD-3-Clause plus notices for vendored components (including 0BSD, MIT, Zlib and CC0). See [NumPy licence](https://numpy.org/doc/stable/license.html). |
-| SoundCard | 0.4.6 | BSD-3-Clause. See [SoundCard on PyPI](https://pypi.org/project/SoundCard/0.4.6/). |
-| python-osc | 1.10.2 | Unlicense / public-domain dedication. See [python-osc on PyPI](https://pypi.org/project/python-osc/1.10.2/). |
-| Mido | 1.3.3 | MIT. See [Mido on PyPI](https://pypi.org/project/mido/). |
-| python-rtmidi | optional native backend | MIT. Native MIDI backend availability depends on the selected Python version and local build toolchain. See [python-rtmidi on PyPI](https://pypi.org/project/python-rtmidi/). |
+| Component               |            Pinned release profile | Upstream licence / notice                                                                                                                                                                                                         |
+| ----------------------- | --------------------------------: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Qt for Python / PySide6 |                            6.12.0 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only; commercial licensing is also available. Qt contains additional third-party components and some modules are GPL-only. See [Qt Licensing](https://doc.qt.io/qt-6.12/licensing.html). |
+| ModernGL                |                            5.13.0 | MIT. See [ModernGL on PyPI](https://pypi.org/project/moderngl/5.13.0/).                                                                                                                                                           |
+| glcontext               |            dependency of ModernGL | MIT. See [glcontext licence](https://github.com/moderngl/glcontext/blob/main/LICENSE).                                                                                                                                            |
+| PyAV                    |                            19.0.2 | PyAV Python bindings: BSD-3-Clause. See [PyAV source](https://github.com/PyAV-Org/PyAV).                                                                                                                                          |
+| FFmpeg libraries        | bundled by the PyAV Windows wheel | FFmpeg is generally LGPL-2.1-or-later; optional components and external libraries can change the licence of a particular binary. See [FFmpeg licence information](https://github.com/FFmpeg/FFmpeg/blob/master/LICENSE.md).       |
+| NumPy                   |                             2.5.4 | BSD-3-Clause plus notices for vendored components (including 0BSD, MIT, Zlib and CC0). See [NumPy licence](https://numpy.org/doc/stable/license.html).                                                                            |
+| SoundCard               |                             0.4.6 | BSD-3-Clause. See [SoundCard on PyPI](https://pypi.org/project/SoundCard/0.4.6/).                                                                                                                                                 |
+| python-osc              |                            1.10.2 | Unlicense / public-domain dedication. See [python-osc on PyPI](https://pypi.org/project/python-osc/1.10.2/).                                                                                                                      |
+| Mido                    |                             1.3.3 | MIT. See [Mido on PyPI](https://pypi.org/project/mido/).                                                                                                                                                                          |
+| python-rtmidi           |           optional native backend | MIT. Native MIDI backend availability depends on the selected Python version and local build toolchain. See [python-rtmidi on PyPI](https://pypi.org/project/python-rtmidi/).                                                     |
 
 PyInstaller and Ruff are build-time tools, not application features. PyInstaller is installed from `requirements-build-pyinstaller.txt`. The native `python-rtmidi` backend is optional and is only built when explicitly requested with `scripts/build_pyinstaller.py --with-midi`.
 

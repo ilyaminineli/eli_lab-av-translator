@@ -194,15 +194,15 @@ This checklist complements the automated regression suite. Automated tests exerc
 
 Run the focused stress tests:
 
-~~~powershell
+```powershell
 .\.venv\Scripts\python.exe -m pytest -q tests/test_unified_visual_director.py tests/test_performance_runtime_regressions.py tests/test_ui_performance_stability.py tests/test_session_recovery_and_localization.py
-~~~
+```
 
 Run the complete suite:
 
-~~~powershell
+```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-~~~
+```
 
 The focused tests cover:
 
@@ -216,11 +216,11 @@ The focused tests cover:
 
 Create a clean repository-local environment and run the supported build:
 
-~~~powershell
+```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe .\scripts\build_pyinstaller.py
-~~~
+```
 
 The build script installs the build profile, runs pip check, verifies runtime imports, compiles the source, creates the one-file executable and runs the packaged self-check. It writes resolved package versions and the executable SHA-256 to build\pyinstaller-build-report.txt.
 
