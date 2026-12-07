@@ -7,6 +7,8 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Any
 
+import moderngl
+
 MAX_LAYER_FEEDBACK_LAYERS = 8
 MAX_LAYER_FEEDBACK_FRAMES = 5
 MAX_LAYER_FEEDBACK_FRAME_BYTES = 8 * 1024 * 1024
@@ -170,7 +172,7 @@ class LayerFeedbackBank:
             dtype=signature[2],
         )
         try:
-            copied.filter = (self.context.LINEAR, self.context.LINEAR)
+            copied.filter = (moderngl.LINEAR, moderngl.LINEAR)
             copied.repeat_x = False
             copied.repeat_y = False
             self.context.copy_framebuffer(copied, history.source_framebuffer)

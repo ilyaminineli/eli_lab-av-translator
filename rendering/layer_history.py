@@ -84,6 +84,9 @@ class LayerHistoryBank:
             raise ValueError("Layer history frame exceeds its per-frame byte limit.")
         if key in self._frozen:
             return False
+        current_history = self._histories.get(key)
+        if current_history and stamp <= current_history[-1].timestamp:
+            return False
         if key not in self._histories:
             if len(self._histories) >= self.max_layers:
                 raise RuntimeError("Layer history bank reached its Layer limit.")
@@ -113,8 +116,13 @@ class LayerHistoryBank:
         """Return a detached frame, where delay_frames=1 means previous frame."""
         key = str(layer_id)
         history = self._histories.get(key)
-        delay = max(1, min(self.max_frames, int(delay_frames)))
-        if history is None or len(history) < delay:
+        delay = int(delay_frames)
+        if (
+            history is None
+            or delay < 1
+            or delay > self.max_frames
+            or len(history) < delay
+        ):
             return None
         return history[-delay].pixels.copy()
 
