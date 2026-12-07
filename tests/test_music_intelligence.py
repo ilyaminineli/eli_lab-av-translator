@@ -541,6 +541,16 @@ def test_feature_novelty_provider_creates_reviewable_phrase_hypotheses_only() ->
     ).analyze(frames, provenance={"analysis_id": "idm-rehearsal-01"})
     assert second[0].hypothesis_id == hypothesis.hypothesis_id
 
+    reconfigured = FeatureNoveltyHypothesisProvider(
+        window_size=3,
+        novelty_threshold=0.2,
+        minimum_interval_beats=1.0,
+    ).analyze(
+        frames,
+        provenance={"analysis_id": "idm-rehearsal-01"},
+    )
+    assert reconfigured[0].hypothesis_id != hypothesis.hypothesis_id
+
 
 def test_application_offline_analysis_api_publishes_reviewable_hypothesis_ids() -> None:
     app = Application.__new__(Application)
