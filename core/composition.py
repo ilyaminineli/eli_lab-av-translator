@@ -5,6 +5,7 @@ from typing import Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from config import DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, DEFAULT_FPS
+from core.music_intelligence import VisualScore
 from core.visual_grammar import (
     MAX_MOTION_GRAMMAR_ENTRIES,
     MotionGesture,
