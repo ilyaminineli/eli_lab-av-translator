@@ -63,6 +63,8 @@ from core.project_manager import ProjectManager
 from core.scene_profiles import SceneProfile, SceneProfileRegistry
 from core.visual_model import VisualEvent
 from core.visual_mutation_adapter import VisualMutationAdapter
+from core.visual_operations import VisualCompositionOperations
+from core.visual_pattern_audition import VisualPatternAuditionService
 from effects.layer_settings import normalize_layer_effects
 from effects.settings import EffectSettings
 from generators.catalog import GEN_TYPES, default_generator_settings, normalize_settings
@@ -230,6 +232,8 @@ class Application:
         self._automation_collection_id: str | None = None
         self.composition = Composition()
         self.layer_manager = LayerManager(self.composition, self.events)
+        self.visual_operations = VisualCompositionOperations(self.layer_manager)
+        self.visual_pattern_audition = VisualPatternAuditionService(self.layer_manager)
         self.visual_mutation_adapter = VisualMutationAdapter(
             self.layer_manager, self._on_visual_layer_mutated
         )
@@ -502,6 +506,8 @@ class Application:
         self.composition = Composition()
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter.set_layer_manager(self.layer_manager)
+        self.visual_operations.set_layer_manager(self.layer_manager)
+        self.visual_pattern_audition.set_layer_manager(self.layer_manager)
         self._create_default_layers()
         install_default_performance_macro_modifiers(self.composition.layers)
         self.automation.update_layers(self.composition.layers)
@@ -3449,6 +3455,8 @@ class Application:
         self.composition = candidate
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter.set_layer_manager(self.layer_manager)
+        self.visual_operations.set_layer_manager(self.layer_manager)
+        self.visual_pattern_audition.set_layer_manager(self.layer_manager)
         self.automation.update_layers(self.composition.layers)
         install_default_performance_macro_modifiers(self.composition.layers)
         self.performance_modifier_engine.reset()
@@ -3828,6 +3836,8 @@ class Application:
         self.composition = composition
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter.set_layer_manager(self.layer_manager)
+        self.visual_operations.set_layer_manager(self.layer_manager)
+        self.visual_pattern_audition.set_layer_manager(self.layer_manager)
         self.automation.update_layers(self.composition.layers)
         install_default_performance_macro_modifiers(self.composition.layers)
         for layer in self.composition.layers:
