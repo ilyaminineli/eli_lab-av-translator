@@ -420,7 +420,30 @@ def test_visual_score_persists_mapping_rules_cues_and_review_state_in_compositio
     tmp_path,
 ) -> None:
     composition = Composition(name="C3 score persistence")
+    from core.music_intelligence import MotifRelationship, ScoreSection
+
     composition.visual_score.add_mapping_rule(_music_rule())
+    composition.visual_score.add_section(
+        ScoreSection(
+            section_id="persisted-section",
+            label="Development",
+            function="development",
+            start={"bar": 24, "beat": 1, "beats_per_bar": 4},
+            end={"bar": 40, "beat": 1, "beats_per_bar": 4},
+            source_class="authored",
+        )
+    )
+    composition.visual_score.add_motif_relationship(
+        MotifRelationship(
+            relationship_id="persisted-motif-link",
+            music_motif_id="music-motif-archive",
+            visual_motif_id="visual-motif-anchor",
+            relationship="return",
+            section_id="persisted-section",
+            source_class="imported_structured",
+            confidence=0.89,
+        )
+    )
     engine = MusicIntelligenceEngine(composition.visual_score)
     engine.process_music_event(_authored_motif_entry(), now_monotonic=40.0)
     hypothesis = MusicEvent(
@@ -440,6 +463,8 @@ def test_visual_score_persists_mapping_rules_cues_and_review_state_in_compositio
     assert restored_score.mapping_rules[0].mapping_id == "mapping-motif-entry"
     assert restored_score.cues[0].source_record_id == "event-motif-entry"
     assert restored_score.music_hypotheses[0].accepted is False
+    assert restored_score.sections[0].section_id == "persisted-section"
+    assert restored_score.motif_relationships[0].relationship_id == "persisted-motif-link"
 
     scene = PerformanceScene(
         scene_id="c3-score-scene",
@@ -462,7 +487,10 @@ def test_visual_score_persists_mapping_rules_cues_and_review_state_in_compositio
     embedded = PerformanceScene(**restored_set["scenes"][0])
     scene_score = Composition.from_dict(embedded.snapshot["composition"]).visual_score
     assert set_score.cues[0].cue_id == composition.visual_score.cues[0].cue_id
+    assert set_score.sections[0].section_id == "persisted-section"
+    assert set_score.motif_relationships[0].relationship_id == "persisted-motif-link"
     assert scene_score.mapping_rules[0].mapping_id == "mapping-motif-entry"
+    assert scene_score.motif_relationships[0].relationship_id == "persisted-motif-link"
 
 
 def test_music_event_payload_and_clock_validation_reject_malformed_data() -> None:
