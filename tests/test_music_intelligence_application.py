@@ -451,7 +451,9 @@ def test_performer_music_event_flows_through_mapping_and_overrides_automatic_win
             target_id=object_id,
             target_object_ids=[object_id],
             action="fade",
-            mode="event",
+            mode="continuous",
+            source_value_key="value",
+            input_range=(0.0, 1.0),
             output_range=(0.0, 1.0),
         )
     )
