@@ -426,9 +426,9 @@ class OfflineHypothesis:
     status: str = "pending"
     clock_domain: str = "bar_beat"
     musical_time: dict[str, int | float] = field(
-    performance_time_seconds: float | None = None
         default_factory=lambda: {"bar": 1, "beat": 1.0}
     )
+    performance_time_seconds: float | None = None
 
     def normalize(self) -> None:
         self.hypothesis_id = _identifier(self.hypothesis_id, "Hypothesis ID")
@@ -492,15 +492,17 @@ class OfflineHypothesis:
                 raise ValueError("Hypothesis bar must be a positive integer.")
             self.musical_time = {
                 "bar": bar,
-                "beat": _finite_number(self.musical_time["beat"], "Hypothesis beat", 1.0, 16.0),
+                "beat": _finite_number(
+                    self.musical_time["beat"], "Hypothesis beat", 1.0, 16.0
+                ),
             }
+            if self.performance_time_seconds is not None:
+                raise ValueError(
+                    "Bar/beat hypotheses cannot declare performance_time_seconds."
+                )
         else:
-            seconds = self.performance_time_seconds
-            _finite_number(seconds, "Hypothesis performance time", 0.0, 86_400_000.0)
-            self.musical_time = {}
-
-
-        if self.clock_domain == "performance_seconds":
+            # Backward compatibility: earlier C3 drafts stored this timestamp in
+            # payload. Promote it into the typed clock-specific field on load.
             legacy_seconds = self.payload.pop("performance_time_seconds", None)
             if self.performance_time_seconds is None:
                 self.performance_time_seconds = legacy_seconds
@@ -514,10 +516,6 @@ class OfflineHypothesis:
                 raise ValueError(
                     "Performance-seconds hypotheses cannot also declare musical_time."
                 )
-        elif self.performance_time_seconds is not None:
-            raise ValueError(
-                "Bar/beat hypotheses cannot declare performance_time_seconds."
-            )
     def to_dict(self) -> dict[str, Any]:
         self.normalize()
         return asdict(self)
@@ -553,7 +551,7 @@ class OfflineHypothesis:
             clock_domain=self.clock_domain,
             musical_time=dict(self.musical_time),
             performance_time_seconds=(
-                float(self.payload["performance_time_seconds"])
+                float(self.performance_time_seconds)
                 if self.clock_domain == "performance_seconds"
                 else None
             ),
