@@ -109,3 +109,9 @@ Mapping-rule edits preserve the stable `mapping_id` and increment the rule revis
 ### Callback-thread ingress and bounded queue
 
 Music and audio producers may run on network or capture callback threads. Those threads normalize the immutable incoming record and enqueue it into a bounded, thread-safe Application queue (maximum 512 pending records). They do not mutate VisualScore, Composition, layers, timeline state or Qt widgets. When the existing MainWindow/application tick runs, it drains at most 64 records and processes them on the captured Application thread. Overflow drops the oldest pending record and publishes an explicit `visual.score.input_overflow` event with the dropped count; malformed/failed records publish `visual.score.input_rejected`. No extra timer, transport clock or scheduler is created.
+
+### Typed visual-score structure
+
+VisualScore sections are versioned `ScoreSection` records with stable ID, label/function, explicit start and optional end bar/beat, source class, confidence and provenance. Sections are sorted by authored musical start; inferred sections remain marked as `offline_analysis_hypothesis` until accepted in the source record.
+
+Musical-to-visual associations are versioned `MotifRelationship` records with stable ID, music-motif ID, visual-motif ID, relationship type (reinforce, contrast, answer, call/response, counterpoint, fragment, transform, return, independent or custom), optional musical position/section, source class, confidence, intent and provenance. A relationship with a section ID must reference a registered VisualScore section. These records remain distinct from the renderer-independent VisualMotif registry: they describe the relationship between a musical entity and an authored visual motif, not a new renderable object.
