@@ -225,6 +225,61 @@ class Composition:
             )
         return selected
 
+    def add_layers_atomic(
+        self,
+        layers: list[Layer],
+        visual_objects: list[VisualObject],
+    ) -> list[Layer]:
+        """Validate and append a bounded group of layer/object pairs atomically.
+
+        All candidates are detached. A failure while validating any pair leaves
+        both authoritative registries untouched. The existing layers list object
+        is preserved for services that retain a reference to it.
+        """
+        if not isinstance(layers, list) or not isinstance(visual_objects, list):
+            raise TypeError("Atomic layer creation requires layer and object lists.")
+        if not layers or len(layers) != len(visual_objects):
+            raise ValueError("Atomic layer creation requires matching non-empty pairs.")
+        if len(layers) > 64:
+            raise ValueError("An atomic layer operation is limited to 64 objects.")
+
+        staged_layers = list(self.layers)
+        staged_registry = dict(self.visual_objects)
+        layer_ids = {item.id for item in staged_layers}
+        object_ids = set(staged_registry)
+        committed: list[Layer] = []
+
+        for raw_layer, raw_object in zip(layers, visual_objects, strict=True):
+            if not isinstance(raw_layer, Layer):
+                raise TypeError("Atomic layer creation accepts Layer candidates only.")
+            if not isinstance(raw_object, VisualObject):
+                raise TypeError("Atomic layer creation accepts VisualObject candidates only.")
+
+            candidate_layer = deepcopy(raw_layer)
+            candidate_layer.__post_init__()
+            if candidate_layer.id in layer_ids:
+                raise ValueError(f"Layer id already exists: {candidate_layer.id}")
+            if candidate_layer.visual_object_id in object_ids:
+                raise ValueError(
+                    f"Visual object ID already exists: {candidate_layer.visual_object_id}"
+                )
+
+            candidate_object = deepcopy(raw_object)
+            selected = self._visual_object_for(candidate_layer, candidate_object)
+            if selected.object_id in object_ids:
+                raise ValueError(f"Visual object ID already exists: {selected.object_id}")
+
+            layer_ids.add(candidate_layer.id)
+            object_ids.add(selected.object_id)
+            staged_layers.append(candidate_layer)
+            staged_registry[selected.object_id] = selected
+            committed.append(candidate_layer)
+
+        staged_layers.sort(key=lambda item: item.z_index)
+        self.layers[:] = staged_layers
+        self.visual_objects = staged_registry
+        return committed
+
     def add_layer(
         self,
         layer: Layer,
