@@ -259,6 +259,65 @@ def test_inferred_hypothesis_is_not_mapped_until_accepted_and_opted_in() -> None
     assert service.promote_hypothesis(hypothesis.hypothesis_id) is promoted
 
 
+def test_offline_provider_results_are_stored_atomically_as_pending_hypotheses() -> None:
+    class FixtureProvider:
+        provider_id = "fixture-segmenter"
+
+        def analyze(self, source, *, provenance):
+            assert source == "rehearsal.wav"
+            assert provenance["session"] == "rehearsal-01"
+            return [
+                OfflineHypothesis(
+                    hypothesis_id="provider-hypothesis-01",
+                    event_kind="section_enter",
+                    payload={"section_id": "breakdown"},
+                    confidence=0.68,
+                    evidence={"novelty": 0.74},
+                    provenance={"model": "fixture-model"},
+                )
+            ]
+
+    service = MusicIntelligenceService()
+    identities = service.analyze_offline(
+        FixtureProvider(),
+        "rehearsal.wav",
+        provenance={"session": "rehearsal-01"},
+    )
+    assert identities == ["provider-hypothesis-01"]
+    assert service.score.events == []
+    hypothesis = service.score.hypotheses[0]
+    assert hypothesis.status == "pending"
+    assert hypothesis.confidence == pytest.approx(0.68)
+    assert hypothesis.provenance["provider_id"] == "fixture-segmenter"
+    assert hypothesis.provenance["analysis_mode"] == "offline"
+    assert hypothesis.provenance["session"] == "rehearsal-01"
+
+
+def test_offline_provider_invalid_batch_does_not_partially_mutate_score() -> None:
+    class InvalidProvider:
+        provider_id = "invalid-fixture"
+
+        def analyze(self, source, *, provenance):
+            return [
+                OfflineHypothesis(
+                    hypothesis_id="valid-first",
+                    event_kind="phrase_enter",
+                    payload={"phrase_id": "phrase-a"},
+                ),
+                OfflineHypothesis(
+                    hypothesis_id="accepted-is-not-a-hypothesis",
+                    event_kind="phrase_enter",
+                    payload={"phrase_id": "phrase-b"},
+                    status="accepted",
+                ),
+            ]
+
+    service = MusicIntelligenceService()
+    with pytest.raises(ValueError, match="only create pending"):
+        service.analyze_offline(InvalidProvider(), object())
+    assert service.score.hypotheses == []
+
+
 def test_pending_hypotheses_are_editable_and_accepted_hypotheses_are_immutable() -> None:
     service = MusicIntelligenceService()
     hypothesis = OfflineHypothesis(
@@ -605,6 +664,58 @@ def test_application_dispatches_motif_entry_on_existing_timeline() -> None:
     assert app.performance_timeline.snapshot()["last_event_type"] == "music_event"
 
 
+def test_timeline_rewind_and_replay_reproduce_the_same_motif_activation() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.composition = Composition()
+    app.composition.add_visual_motif(
+        VisualMotif(motif_id="motif-alpha", name="Alpha", family="contour")
+    )
+    app.performance_timeline = PerformanceTimeline()
+    app.performance_control = PerformanceControlState(
+        bpm=120.0,
+        beats_per_bar=4,
+        transport_running=True,
+        source_id="sonic_pi",
+    )
+    app.transport = InternalTransport(bpm=120.0)
+    app._external_clock_bar_at = 100.0
+    app._external_clock_paused_position = None
+    app._timeline_external_anchor_bar = 1
+    app.music_intelligence.add_mapping_rule(motif_mapping())
+
+    event = music_event(
+        event_id="repeatable-motif",
+        musical_time={"bar": 2, "beat": 1},
+    )
+    accepted = app.music_intelligence.ingest(
+        event,
+        received_at=100.0,
+        now=100.0,
+    )
+    app._receive_music_event(accepted)
+    app.performance_timeline.arm(
+        current_bar=1,
+        current_beat=1,
+        transport_running=True,
+    )
+    app._tick_performance_timeline(2, 1, 4)
+    first_results = app.music_intelligence.snapshot()["mapping_results"]
+    assert first_results[-1]["target_id"] == "motif-alpha"
+
+    app.music_intelligence.begin_pass()
+    app.performance_timeline.arm(
+        current_bar=1,
+        current_beat=1,
+        transport_running=True,
+    )
+    app._tick_performance_timeline(2, 1, 4)
+    second_results = app.music_intelligence.snapshot()["mapping_results"]
+    assert second_results[-1]["target_id"] == "motif-alpha"
+    assert second_results[-1]["source_event_id"] == first_results[-1]["source_event_id"]
+
+
 def test_tempo_change_keeps_external_bar_and_beat_position_aligned() -> None:
     app = Application.__new__(Application)
     app.events = EventBus()
@@ -715,6 +826,34 @@ def test_pause_and_resume_preserve_external_bar_beat_position() -> None:
     assert app.performance_control.transport_running is True
     assert app._external_timeline_position(105.0) == expected
     assert app._external_timeline_position(105.5) == (5, 3)
+
+
+def test_rewind_destination_must_fit_current_meter() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.composition = Composition()
+    app.performance_control = PerformanceControlState(
+        bpm=120.0,
+        beats_per_bar=4,
+        transport_running=True,
+        source_id="sonic_pi",
+    )
+    app.transport = InternalTransport(bpm=120.0)
+    app.performance_timeline = PerformanceTimeline()
+    app._timeline_external_anchor_bar = 1
+    app._external_clock_bar_at = 100.0
+    app._external_clock_paused_position = None
+
+    event = music_event(
+        event_id="invalid-rewind-destination",
+        event_kind="transport_rewind",
+        musical_time={"bar": 2, "beat": 5},
+        payload={},
+        replay_policy="never",
+    )
+    with pytest.raises(ValueError, match="exceeds the current"):
+        app._receive_music_event(event)
 
 
 def test_rewind_rearms_timeline_and_per_pass_music_events() -> None:
