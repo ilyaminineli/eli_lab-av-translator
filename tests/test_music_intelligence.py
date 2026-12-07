@@ -243,6 +243,49 @@ def test_mapping_contract_rejects_discrete_target_smoothing_and_bad_units() -> N
         ).normalize()
 
 
+    optional_source = motif_mapping()
+    optional_source.source_id = None
+    optional_source.normalize()
+    assert optional_source.source_id == ""
+
+    with pytest.raises(ValueError, match="flags must be booleans"):
+        MappingRule(
+            rule_id="string-enabled",
+            source_kind="event",
+            target_kind="visual_parameter",
+            target_id="master.brightness",
+            source_unit="normalized",
+            target_unit="normalized",
+            event_kind="section_enter",
+            enabled="false",
+        ).normalize()
+
+    with pytest.raises(ValueError, match="input_max must be greater"):
+        MappingRule(
+            rule_id="inverted-input-range",
+            source_kind="event",
+            target_kind="visual_parameter",
+            target_id="master.brightness",
+            source_unit="normalized",
+            target_unit="normalized",
+            event_kind="section_enter",
+            input_min=0.8,
+            input_max=0.2,
+        ).normalize()
+
+    with pytest.raises(ValueError, match="source ID must be a string"):
+        MappingRule(
+            rule_id="numeric-source-id",
+            source_kind="event",
+            target_kind="visual_parameter",
+            target_id="master.brightness",
+            source_unit="normalized",
+            target_unit="normalized",
+            event_kind="section_enter",
+            source_id=17,
+        ).normalize()
+
+
 def test_music_event_json_is_bounded_and_rejects_malformed_input() -> None:
     event = music_event()
     restored = MusicEvent.from_json(json.dumps(event.to_dict()))
