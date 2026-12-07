@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
+    QInputDialog,
     QPushButton,
     QSpinBox,
     QTabWidget,
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from core.visual_audition import build_visual_pattern_audition
 from core.visual_operations import VisualOperationEngine
+from core.visual_variation import VisualVariationRule
 
 
 class VisualGrammarPanel(QWidget):
@@ -86,14 +88,20 @@ class VisualGrammarPanel(QWidget):
         motif_row = QHBoxLayout()
         self.bind_button = QPushButton("BIND")
         self.unbind_button = QPushButton("UNBIND")
-        self.return_button = QPushButton("RETURN TO MOTIF")
         self.bind_button.clicked.connect(self._bind)
         self.unbind_button.clicked.connect(self._unbind)
-        self.return_button.clicked.connect(self._motif_return)
         motif_row.addWidget(self.bind_button)
         motif_row.addWidget(self.unbind_button)
-        motif_row.addWidget(self.return_button)
         layout.addLayout(motif_row)
+
+        return_row = QHBoxLayout()
+        self.return_button = QPushButton("RETURN TO MOTIF")
+        self.seed_return_button = QPushButton("SEEDED RETURN")
+        self.return_button.clicked.connect(self._motif_return)
+        self.seed_return_button.clicked.connect(self._seeded_motif_return)
+        return_row.addWidget(self.return_button)
+        return_row.addWidget(self.seed_return_button)
+        layout.addLayout(return_row)
 
         timing_form = QFormLayout()
         timing_form.setContentsMargins(0, 0, 0, 0)
@@ -369,6 +377,150 @@ class VisualGrammarPanel(QWidget):
                 self._require_objects(1),
                 self._current_id(self.motif_list) or "",
             )
+        )
+
+    def _seeded_motif_return(self) -> None:
+        try:
+            object_ids = self._require_objects(1)
+            motif_id = self._current_id(self.motif_list)
+            if not motif_id:
+                raise ValueError("Select a registered motif in MOTIFS.")
+            motif = self.application.composition.get_visual_motif(motif_id)
+            if motif is None:
+                raise ValueError("The selected motif is no longer registered.")
+
+            numeric_paths = []
+            for path in motif.allowed_variations:
+                if not path.startswith("parameters."):
+                    continue
+                name = path.removeprefix("parameters.")
+                value = motif.parameters.get(name)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    numeric_paths.append((path, value))
+            if not numeric_paths:
+                raise ValueError(
+                    "The selected motif has no allowed numeric parameter variations."
+                )
+
+            options = [f"{path} · authored {value}" for path, value in numeric_paths]
+            selected, accepted = QInputDialog.getItem(
+                self,
+                "Seeded motif return",
+                "Allowed numeric variation",
+                options,
+                0,
+                False,
+            )
+            if not accepted:
+                return
+            selected_index = options.index(selected)
+            path, authored_value = numeric_paths[selected_index]
+            is_integer = isinstance(authored_value, int) and not isinstance(
+                authored_value, bool
+            )
+            if is_integer:
+                minimum, accepted = QInputDialog.getInt(
+                    self,
+                    "Seeded motif return",
+                    "Minimum integer value",
+                    max(-1_000_000_000, int(authored_value) - 1),
+                    -1_000_000_000,
+                    1_000_000_000,
+                )
+                if not accepted:
+                    return
+                maximum, accepted = QInputDialog.getInt(
+                    self,
+                    "Seeded motif return",
+                    "Maximum integer value",
+                    min(1_000_000_000, int(authored_value) + 1),
+                    -1_000_000_000,
+                    1_000_000_000,
+                )
+                value_type = "integer"
+            else:
+                centre = float(authored_value)
+                delta = max(abs(centre) * 0.2, 0.1)
+                minimum, accepted = QInputDialog.getDouble(
+                    self,
+                    "Seeded motif return",
+                    "Minimum numeric value",
+                    max(-1_000_000_000.0, centre - delta),
+                    -1_000_000_000.0,
+                    1_000_000_000.0,
+                    4,
+                )
+                if not accepted:
+                    return
+                maximum, accepted = QInputDialog.getDouble(
+                    self,
+                    "Seeded motif return",
+                    "Maximum numeric value",
+                    min(1_000_000_000.0, centre + delta),
+                    -1_000_000_000.0,
+                    1_000_000_000.0,
+                    4,
+                )
+                value_type = "number"
+            if not accepted:
+                return
+            if minimum >= maximum:
+                raise ValueError("Variation minimum must be less than maximum.")
+
+            seed_salt, accepted = QInputDialog.getInt(
+                self,
+                "Seeded motif return",
+                "Seed salt (same salt replays the same result)",
+                0,
+                0,
+                2_147_483_647,
+            )
+            if not accepted:
+                return
+
+            pattern_id = self._current_id(self.pattern_list)
+            pattern = (
+                self.application.composition.get_visual_pattern(pattern_id)
+                if pattern_id
+                else None
+            )
+            if motif.seed is None and (pattern is None or pattern.seed is None):
+                raise ValueError(
+                    "Seeded return requires an authored motif seed or a selected pattern seed."
+                )
+            rule = VisualVariationRule(
+                path=path,
+                mode="uniform",
+                minimum=minimum,
+                maximum=maximum,
+                value_type=value_type,
+            )
+            receipt = VisualOperationEngine(
+                self.application.composition
+            ).motif_return(
+                object_ids,
+                motif_id,
+                rules=[rule],
+                pattern_id=pattern_id,
+                seed_salt=seed_salt,
+            )
+            self.application.on_visual_operation_committed(receipt)
+        except (
+            AttributeError,
+            KeyError,
+            PermissionError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+        ) as exc:
+            self.status.setText(f"Seeded return not applied · {exc}")
+            return
+
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText(
+            f"SEEDED RETURN · variation {receipt.variation_ids[0][:18]} · "
+            f"seed salt {seed_salt}"
         )
 
     def _audition(self) -> None:
