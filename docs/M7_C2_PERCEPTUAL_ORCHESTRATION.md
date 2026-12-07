@@ -204,7 +204,7 @@ The repository Windows Quality workflow compiles the repository, runs Ruff on th
 
 ## 9. Acceptance still required
 
-- [x] Current-head Windows Quality: [run #47807178788](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807178788), commit `5815869f5b2756d484495070374aac681f05f7b4`: compile, Ruff, **140 tests**, and typography proof passed.
+- [x] Final Windows Quality after the RGBA raster-sampler additions: [run #47808358768](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47808358768), commit `5c7c4ceb4b91f68a8ea7ed67cb10e8f24176ae07`: compile, Ruff, **142 tests**, and Japanese typography proof passed.
 - [x] Deterministic geometry/raster baseline fixtures cover 4:3, 16:9 and ultrawide output resolutions.
 - [x] Author three example profiles: sparse breakdown, dense peak/controlled overload, and text-heavy/archive-reading scene (`examples/perceptual-target-profiles.json`).
 - [ ] Verify safe-region behaviour on preview and physical output profiles.
@@ -216,4 +216,4 @@ The repository Windows Quality workflow compiles the repository, runs Ruff on th
 - [ ] Human evaluation at realistic projector size/viewing distance, including deliberate overload, negative space, motion and legibility.
 - [ ] C2 owner review and acceptance record with fixture versions and evidence.
 
-**Current status:** contract, baseline model, target assessment and vector comparison are implemented; current-head Windows Quality is green (140 tests). Raster evidence remains caller-supplied, the output-owned capture adapter is not integrated, and no physical-output/human or artist sign-off has been performed. C2 is not yet accepted.
+**Current status (7 December 2026):** contract, baseline model, target assessment, vector comparison and bounded CPU RGBA sampler are implemented; final current-head Windows Quality is green (142 tests). The output-owned capture adapter is not integrated, raster evidence remains caller-supplied, and no production-output or artist/owner acceptance has been recorded. C2 is not yet formally accepted.
