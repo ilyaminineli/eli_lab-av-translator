@@ -326,3 +326,22 @@ def test_layer_history_bank_enforces_global_byte_limit_and_timestamp_dedupe() ->
     assert int(bank.frame("a", 1)[0, 0, 0]) == 3
     assert bank.frame("a", 2) is None
     assert int(bank.frame("b", 1)[0, 0, 0]) == 2
+
+
+def test_layer_history_bank_detaches_input_and_output_buffers() -> None:
+    from rendering.layer_history import LayerHistoryBank
+
+    bank = LayerHistoryBank()
+    source = np.full((8, 8, 4), 41, dtype=np.uint8)
+    bank.append("layer", source, 1.0)
+    source.fill(99)
+
+    delayed = bank.frame("layer", 1)
+    assert delayed is not None
+    assert int(delayed[0, 0, 0]) == 41
+    delayed.fill(7)
+
+    second_read = bank.frame("layer", 1)
+    assert second_read is not None
+    assert int(second_read[0, 0, 0]) == 41
+    assert second_read.flags.writeable
