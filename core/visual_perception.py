@@ -4,7 +4,6 @@ import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-
 PERCEPTUAL_CONTEXT_SCHEMA_VERSION = 1
 PERCEPTUAL_ESTIMATE_SCHEMA_VERSION = 1
 PERCEPTUAL_EVALUATION_SCHEMA_VERSION = 1
