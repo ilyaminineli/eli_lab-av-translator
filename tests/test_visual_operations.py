@@ -292,3 +292,24 @@ def test_visual_operations_persist_operation_and_seed_provenance(tmp_path) -> No
         composition.get_visual_object(child.object_id).realization_parameters["radius"]
     )
     _registry_is_one_to_one(restored)
+
+def test_visual_operations_reject_application_owned_overlay_runtime_without_mutation() -> None:
+    composition = Composition()
+    layer = Layer(
+        id="overlay-source",
+        source_type="overlay",
+        source_id="overlay:overlay-source",
+        overlay_path="external-image.png",
+        overlay_kind="image",
+    )
+    composition.add_layer(layer)
+    visual_object = composition.visual_object_for_layer(layer.id)
+    assert visual_object is not None
+    before = composition.to_dict()
+
+    with pytest.raises(ValueError, match="playback runtime is owned by Application"):
+        VisualOperationEngine(composition).duplicate_visual_object(
+            visual_object.object_id
+        )
+
+    assert composition.to_dict() == before
