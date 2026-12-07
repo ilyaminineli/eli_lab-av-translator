@@ -97,6 +97,15 @@ def test_music_event_requires_explicit_clock_and_bounded_confidence() -> None:
             }
         ).normalize()
 
+    with pytest.raises(ValueError, match="Transport pause"):
+        music_event(
+            event_id="future-pause",
+            event_kind="transport_pause",
+            clock_domain="bar_beat",
+            musical_time={"bar": 4, "beat": 1},
+            payload={},
+        ).normalize()
+
     with pytest.raises(ValueError, match="Immediate"):
         MusicEvent(
             event_id="ambiguous-clock",
