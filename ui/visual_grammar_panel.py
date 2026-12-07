@@ -294,7 +294,14 @@ class VisualGrammarPanel(QWidget):
     def _run_operation(self, operation) -> None:
         try:
             receipt = operation()
-        except (AttributeError, KeyError, PermissionError, RuntimeError, TypeError, ValueError) as exc:
+        except (
+            AttributeError,
+            KeyError,
+            PermissionError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+        ) as exc:
             self.status.setText(f"Not applied · {exc}")
             return
         self.composition_changed.emit()
