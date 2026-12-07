@@ -1237,7 +1237,7 @@
             },
             "parameters": {
               "radius": 0.62,
-              "phase": 0,
+              "phase": 0.0,
               "rotation_rate": 0.08,
               "accent_scale": 0.18
             },
