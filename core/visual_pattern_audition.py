@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from collections.abc import Callable
 import math
 
 from core.composition import Layer
@@ -30,8 +31,14 @@ class VisualPatternAuditionService:
     gesture immediately and may be cancelled back to its pre-audition values.
     """
 
-    def __init__(self, layer_manager: LayerManager) -> None:
+    def __init__(
+        self,
+        layer_manager: LayerManager,
+        *,
+        on_manual_override: Callable[[str, set[str]], None] | None = None,
+    ) -> None:
         self.layer_manager = layer_manager
+        self.on_manual_override = on_manual_override
         self._states: dict[str, VisualPatternControlState] = {}
 
     @property
@@ -141,6 +148,8 @@ class VisualPatternAuditionService:
             raise ValueError(
                 f"An audition may preserve at most {MAX_AUDITION_RESTORE_FIELDS} fields."
             )
+        if self.on_manual_override is not None:
+            self.on_manual_override(layer.id, set(changes))
         updated = self.layer_manager.update_layer(
             layer.id,
             operation="pattern_audition",
@@ -169,6 +178,8 @@ class VisualPatternAuditionService:
             raise PermissionError(
                 f"Cannot restore audition state because Layer {layer_id!r} is locked."
             )
+        if self.on_manual_override is not None:
+            self.on_manual_override(layer_id, set(state.restore_values))
         restored = self.layer_manager.update_layer(
             layer_id,
             operation="pattern_audition_restore",
