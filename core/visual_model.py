@@ -177,6 +177,7 @@ class VisualLineage:
     motif_id: str | None = None
     origin: str = "layer_created"
     source_object_ids: list[str] = field(default_factory=list)
+    operation_id: str | None = None
 
     def normalize(self) -> None:
         self.parent_object_id = (
@@ -191,6 +192,9 @@ class VisualLineage:
             raise ValueError("Visual lineage origin must be at most 64 characters.")
         self.source_object_ids = _string_list(
             self.source_object_ids, "Visual lineage source IDs"
+        )
+        self.operation_id = (
+            _identifier(self.operation_id, "Visual operation ID", optional=True) or None
         )
 
     @classmethod
@@ -514,6 +518,12 @@ class VisualObject:
     lineage: VisualLineage = field(default_factory=VisualLineage)
     mutation_contract: VisualMutationContract = field(default_factory=VisualMutationContract)
     revision: int = 0
+    variation_id: str | None = None
+    variation_seed: int | None = None
+    variation_pattern_id: str | None = None
+    realization_parameters: dict[str, str | int | float | bool] = field(
+        default_factory=dict
+    )
 
     def normalize(self) -> None:
         self.object_id = _identifier(self.object_id, "Visual object ID")
@@ -539,6 +549,36 @@ class VisualObject:
                 self.mutation_contract
             )
         self.mutation_contract.normalize()
+        self.variation_id = (
+            _identifier(self.variation_id, "Visual variation ID", optional=True) or None
+        )
+        self.variation_pattern_id = (
+            _identifier(
+                self.variation_pattern_id,
+                "Visual variation pattern ID",
+                optional=True,
+            )
+            or None
+        )
+        if self.variation_seed is not None and (
+            isinstance(self.variation_seed, bool)
+            or not isinstance(self.variation_seed, int)
+            or not 0 <= self.variation_seed <= 18_446_744_073_709_551_615
+        ):
+            raise ValueError("Visual variation seed must be an unsigned 64-bit integer.")
+        if not isinstance(self.realization_parameters, dict):
+            raise ValueError("Visual realization parameters must be an object.")
+        if len(self.realization_parameters) > 64:
+            raise ValueError("Visual realization cannot contain more than 64 parameters.")
+        self.realization_parameters = {
+            str(key).strip(): _visual_motif_scalar(
+                value, f"Visual realization parameter {key!r}"
+            )
+            for key, value in self.realization_parameters.items()
+            if str(key).strip() and len(str(key).strip()) <= 64
+        }
+        if len(self.realization_parameters) > 64:
+            raise ValueError("Visual realization cannot contain more than 64 parameters.")
 
     @classmethod
     def from_layer(cls, layer: object, *, origin: str = "layer_created") -> VisualObject:
