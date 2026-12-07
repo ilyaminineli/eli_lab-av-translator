@@ -8,6 +8,7 @@ on:
       - feature/**
       - m5-**
       - m7/**
+      - m8-**
   pull_request:
   workflow_dispatch:
 
@@ -29,10 +30,12 @@ jobs:
           python -m pip install -e . --no-deps
       - name: Compile Python modules
         run: python -m compileall -q .
-      - name: Check formatting and lint for M7 changes
+      - name: Check formatting and lint for M7/M8 changes
         run: >-
           python -m ruff check
           core/application.py
+          core/offline_render.py
+          core/render_engine.py
           core/composition.py
           core/layer_manager.py
           core/performance_modifiers.py
@@ -47,6 +50,8 @@ jobs:
           generators/rasterizer.py
           generators/text_pools.py
           media/library.py
+          rendering/offline_sequence.py
+          rendering/offline_gl_renderer.py
           ui/asset_library_panel.py
           ui/automation_panel.py
           ui/deck_panel.py
