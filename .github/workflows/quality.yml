@@ -38,6 +38,7 @@ jobs:
           core/performance_modifiers.py
           core/performance_timeline.py
           core/visual_model.py
+          core/music_intelligence.py
           core/visual_operations.py
           core/visual_audition.py
           core/visual_perception.py
@@ -67,6 +68,7 @@ jobs:
           ui/theme.py
           ui/transport_bar.py
           ui/visual_grammar_panel.py
+          ui/visual_score_panel.py
           ui/perceptual_context_panel.py
           main.py
           tests
