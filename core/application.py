@@ -27,6 +27,13 @@ from core.modulator_bank import (
     ModulatorBankEngine,
     ModulatorDefinition,
 )
+from core.music_intelligence import (
+    AudioObservation,
+    MappingRule,
+    MusicEvent,
+    MusicIntelligenceEngine,
+    VisualCue,
+)
 from core.osc_protocol import OSCReceiver
 from core.performance_control import (
     ControlEvent,
@@ -60,13 +67,6 @@ from core.performance_service import (
     install_default_performance_macro_modifiers,
     install_default_performance_macro_routes,
     set_default_routing_enabled,
-)
-from core.music_intelligence import (
-    AudioObservation,
-    MappingRule,
-    MusicEvent,
-    MusicIntelligenceEngine,
-    VisualCue,
 )
 from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
 from core.performance_transport import InternalTransport, Quantization
