@@ -563,3 +563,88 @@ def test_mapping_seed_policies_have_distinct_reproducible_scopes() -> None:
         now_monotonic=100.0,
     )[0].seed
     assert composition_seed_a == composition_seed_b
+
+def test_music_event_continuous_categorical_and_seeded_stochastic_modes_execute() -> None:
+    continuous_score = VisualScore()
+    continuous_score.add_mapping_rule(
+        _music_rule(
+            mapping_id="mapping-velocity",
+            mode="continuous",
+            source_value_key="velocity",
+            input_units="midi_velocity",
+            output_units="opacity",
+            input_range=(0.0, 127.0),
+            output_range=(0.0, 1.0),
+        )
+    )
+    continuous = MusicIntelligenceEngine(continuous_score).process_music_event(
+        MusicEvent(
+            event_id="velocity-event",
+            source_id="midi-import",
+            source_class="imported_structured",
+            event_type="motif_entry",
+            clock_domain="authored_music_bar_beat",
+            musical_position={"bar": 8, "beat": 1, "beats_per_bar": 4},
+            payload={"velocity": 96},
+        ),
+        now_monotonic=80.0,
+    )[0]
+    assert continuous.value == pytest.approx(96 / 127)
+    assert continuous.units == "opacity"
+
+    categorical_score = VisualScore()
+    categorical_score.add_mapping_rule(
+        _music_rule(
+            mapping_id="mapping-section-category",
+            mode="categorical",
+            source_value_key="section_kind",
+            target_payload={
+                "category_map": {
+                    "breakdown": "sparse_hold",
+                    "drop": "fragment_field",
+                }
+            },
+        )
+    )
+    categorical = MusicIntelligenceEngine(categorical_score).process_music_event(
+        MusicEvent(
+            event_id="section-category",
+            source_id="sonata",
+            source_class="authored",
+            event_type="section_enter",
+            clock_domain="authored_music_bar_beat",
+            musical_position={"bar": 20, "beat": 1, "beats_per_bar": 4},
+            payload={"section_kind": "breakdown"},
+        ),
+        now_monotonic=81.0,
+    )[0]
+    assert categorical.payload["mapped_category"] == "sparse_hold"
+
+    stochastic_score = VisualScore(score_id="stochastic-score")
+    stochastic_score.add_mapping_rule(
+        _music_rule(
+            mapping_id="mapping-stochastic",
+            mode="stochastic",
+            seed_policy="source_event",
+            target_payload={"choices": ["material-A", "material-B", "material-C"]},
+        )
+    )
+    stochastic_a = MusicIntelligenceEngine(stochastic_score).process_music_event(
+        _authored_motif_entry("stochastic-event-A"),
+        now_monotonic=82.0,
+    )[0]
+    stochastic_b = MusicIntelligenceEngine(stochastic_score).process_music_event(
+        _authored_motif_entry("stochastic-event-B"),
+        now_monotonic=82.0,
+    )[0]
+    assert stochastic_a.payload["selected_choice"] in {
+        "material-A",
+        "material-B",
+        "material-C",
+    }
+    assert stochastic_b.payload["selected_choice"] in {
+        "material-A",
+        "material-B",
+        "material-C",
+    }
+    assert stochastic_a.seed != stochastic_b.seed
