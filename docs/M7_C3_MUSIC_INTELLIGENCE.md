@@ -91,3 +91,9 @@ The timeline's bar/beat event is quantized to the next integer beat because the 
 - Audio-observation continuous mappings use their feature value/units, normalized value where available, bounded curve, smoothing, threshold/hysteresis, rate limit and missing/stale policy.
 
 The VISUAL SCORE dock exposes the source-value key, numeric ranges, curve, smoothing, threshold, hysteresis, update rate, conflict policy, seed policy/fixed seed, stale policy and JSON target payload. This makes category maps, stochastic choices and axis-based move payloads inspectable authored settings rather than hidden engine constants.
+
+### SONATA / structured-transport ingress
+
+A structured SONATA or internal transport adapter can call `Application.submit_sonata_music_event` with event type, authored bar/beat, meter, source/entity ID, optional sequence/duration, confidence, payload and provenance. The method creates a `source_class=authored` MusicEvent and submits it through the same VisualScore mapping/Performance Timeline path. Imported structured records can use `Application.submit_music_event` with `source_class=imported_structured`.
+
+This is an explicit Python/Application adapter boundary; it does not change or reinterpret existing `/eli_lab/v1` OSC addresses. Live OSC routing of semantic SONATA messages requires a separately versioned transport contract and remains distinct from the existing normalized performance-control macro inputs.
