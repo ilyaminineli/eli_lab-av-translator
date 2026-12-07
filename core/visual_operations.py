@@ -9,7 +9,7 @@ from uuid import uuid4
 from core.composition import Layer
 from core.layer_manager import LayerManager
 from core.visual_grammar import VisualPattern
-from core.visual_model import VisualIdentity, VisualLineage, VisualObject
+from core.visual_model import VisualLineage, VisualObject
 from core.visual_variation import (
     VisualMotifVariation,
     VisualVariationEngine,
@@ -65,7 +65,7 @@ class VisualCompositionOperations:
         *,
         name: str | None = None,
     ) -> VisualOperationResult:
-        layer, visual_object = self._source(source_layer_id)
+        layer, visual_object = self._source(source_layer_id, operation="duplicate")
         operation_id = uuid4().hex
         candidate_layer = self._copy_layer(layer, name=name)
         candidate_object = self._child_object(
@@ -91,7 +91,7 @@ class VisualCompositionOperations:
         spread: float = 0.14,
         seed: int = 0,
     ) -> VisualOperationResult:
-        layer, visual_object = self._source(source_layer_id)
+        layer, visual_object = self._source(source_layer_id, operation="fracture")
         if isinstance(count, bool) or not isinstance(count, int):
             raise ValueError("Fracture count must be an integer.")
         if not 2 <= count <= MAX_VISUAL_OPERATION_OBJECTS:
@@ -227,6 +227,7 @@ class VisualCompositionOperations:
             )
         if source_layer.locked:
             raise PermissionError(f"Source layer {source_layer.id!r} is locked.")
+        source_object.mutation_contract.validate("motif_return", set())
         if source_object.lineage.motif_id != motif_key:
             raise ValueError(
                 "Motif return requires a source object explicitly bound to that motif."
@@ -289,7 +290,9 @@ class VisualCompositionOperations:
             variation=variation,
         )
 
-    def _source(self, layer_id: str) -> tuple[Layer, VisualObject]:
+    def _source(
+        self, layer_id: str, *, operation: str
+    ) -> tuple[Layer, VisualObject]:
         layer = self.composition.get_layer(str(layer_id))
         if layer is None:
             raise KeyError(f"Unknown source layer: {layer_id}")
@@ -300,7 +303,7 @@ class VisualCompositionOperations:
             raise RuntimeError(
                 f"Source layer {layer.id!r} has no resolvable VisualObject association."
             )
-        visual_object.mutation_contract.validate("duplicate", set())
+        visual_object.mutation_contract.validate(operation, set())
         return layer, visual_object
 
     def _sources(
