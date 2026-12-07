@@ -79,6 +79,89 @@ class AudioFrameQueue:
             return len(self._frames)
 
 
+
+
+class AudioBlockQueue:
+    """Bounded raw sample windows for signal visual materials and offline analysis."""
+
+    def __init__(
+        self,
+        capacity: int = 4,
+        max_samples: int = 8192,
+        max_channels: int = 8,
+        max_bytes: int = 1_048_576,
+    ) -> None:
+        self.capacity = max(1, min(8, int(capacity)))
+        self.max_samples = max(1, min(8192, int(max_samples)))
+        self.max_channels = max(1, min(8, int(max_channels)))
+        self.max_bytes = max(1, min(1_048_576, int(max_bytes)))
+        self._blocks: deque[AudioBlock] = deque()
+        self._lock = threading.Lock()
+        self._bytes = 0
+        self.dropped = 0
+
+    def push_latest(
+        self,
+        samples: np.ndarray,
+        sample_rate: int,
+        timestamp: float,
+    ) -> None:
+        values = np.asarray(samples, dtype=np.float32)
+        if values.ndim == 1:
+            values = values.reshape(-1, 1)
+        if values.ndim != 2 or values.shape[0] < 1 or values.shape[1] < 1:
+            raise ValueError("Audio blocks must be non-empty mono or multichannel arrays.")
+        if values.shape[1] > self.max_channels:
+            values = np.mean(values, axis=1, keepdims=True, dtype=np.float32)
+        if values.shape[0] > self.max_samples:
+            values = values[-self.max_samples :]
+        values = np.nan_to_num(
+            values, copy=True, nan=0.0, posinf=0.0, neginf=0.0
+        )
+        values = np.ascontiguousarray(np.clip(values, -1.0, 1.0), dtype=np.float32)
+        if values.nbytes > self.max_bytes:
+            raise ValueError("Audio block exceeds the configured sample-memory budget.")
+        values.setflags(write=False)
+        block_timestamp = float(timestamp)
+        if not np.isfinite(block_timestamp):
+            raise ValueError("Audio block timestamp must be finite.")
+        block = AudioBlock(
+            samples=values,
+            sample_rate=max(1, int(sample_rate)),
+            timestamp=block_timestamp,
+        )
+        with self._lock:
+            while self._blocks and (
+                len(self._blocks) >= self.capacity
+                or self._bytes + values.nbytes > self.max_bytes
+            ):
+                removed = self._blocks.popleft()
+                self._bytes -= removed.samples.nbytes
+                self.dropped += 1
+            self._blocks.append(block)
+            self._bytes += values.nbytes
+
+    def drain(self, limit: int = 4) -> list[AudioBlock]:
+        with self._lock:
+            count = min(max(0, int(limit)), len(self._blocks))
+            result = [self._blocks.popleft() for _ in range(count)]
+            self._bytes -= sum(block.samples.nbytes for block in result)
+            return result
+
+    def latest(self) -> AudioBlock | None:
+        with self._lock:
+            return self._blocks[-1] if self._blocks else None
+
+    def clear(self) -> None:
+        with self._lock:
+            self._blocks.clear()
+            self._bytes = 0
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._blocks)
+
+
 class SoundCardBackend:
     """Optional SoundCard adapter for physical input and supported loopback."""
 
@@ -175,7 +258,7 @@ class SyntheticAudio:
 
 
 class AudioCaptureService:
-    """Owns one capture/analysis worker and publishes bounded feature snapshots."""
+    """Owns capture/analysis workers and bounded feature plus raw-signal queues."""
 
     def __init__(
         self,
@@ -190,6 +273,7 @@ class AudioCaptureService:
         self.sample_rate = max(8000, int(sample_rate))
         self.block_size = max(256, min(8192, int(block_size)))
         self.frames = AudioFrameQueue(8)
+        self.signal_blocks = AudioBlockQueue(capacity=4)
         self._lock = threading.RLock()
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
@@ -283,6 +367,7 @@ class AudioCaptureService:
                     "The previous audio capture worker has not stopped yet."
                 )
         self.frames.clear()
+        self.signal_blocks.clear()
         self._cancel = threading.Event()
         self._worker_generation += 1
         generation = self._worker_generation
@@ -308,6 +393,7 @@ class AudioCaptureService:
         samples: np.ndarray,
         timestamp: float,
     ) -> None:
+        self.signal_blocks.push_latest(samples, self.sample_rate, timestamp)
         frame = analyzer.process(samples, self.sample_rate, timestamp)
         self.frames.push_latest(frame)
 
@@ -388,12 +474,16 @@ class AudioCaptureService:
     def stop(self, timeout: float = 2.0) -> bool:
         thread = self._thread
         if thread is None:
+            self.frames.clear()
+            self.signal_blocks.clear()
             self._set_state(AudioCaptureState.STOPPED, "")
             return True
         self._cancel.set()
         thread.join(max(0.0, float(timeout)))
         stopped = not thread.is_alive()
         if stopped:
+            self.frames.clear()
+            self.signal_blocks.clear()
             with self._lock:
                 self._thread = None
                 self._state = AudioCaptureState.STOPPED
@@ -441,8 +531,15 @@ class AudioCaptureService:
     def drain_frames(self, limit: int = 8) -> list[AudioAnalysisFrame]:
         return self.frames.drain(limit)
 
+    def latest_audio_block(self) -> AudioBlock | None:
+        return self.signal_blocks.latest()
+
+    def drain_audio_blocks(self, limit: int = 4) -> list[AudioBlock]:
+        return self.signal_blocks.drain(limit)
+
     def shutdown(self) -> None:
         self.stop()
         self.frames.clear()
+        self.signal_blocks.clear()
         self._replay_samples = None
         self._synthetic = None

@@ -1,0 +1,41 @@
+name: M7 Material CPU Benchmarks
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/m7-dg-visual-material-renderer
+    paths:
+      - benchmarks/benchmark_m7_materials.py
+      - generators/materials.py
+      - rendering/signal_visuals.py
+      - .github/workflows/m7-material-benchmarks.yml
+
+jobs:
+  cpu-material-benchmarks:
+    runs-on: windows-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install benchmark dependency
+        run: python -m pip install numpy
+
+      - name: Measure CPU material workloads
+        run: >
+          python -m benchmarks.benchmark_m7_materials
+          --warmups 1
+          --repeats 5
+          --output artifacts/m7-material-benchmark.json
+
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: m7-material-cpu-benchmark
+          path: artifacts/m7-material-benchmark.json
+          if-no-files-found: error

@@ -20,6 +20,7 @@ from PySide6.QtGui import (
 
 from core.composition import Layer
 from generators.catalog import normalize_settings
+from generators.materials import build_bezier_paths, hatch_segments
 
 GEN_WIDTH = 1600
 GEN_HEIGHT = 900
@@ -111,6 +112,8 @@ class GeneratorRasterizer:
             return cached
 
         settings = normalize_settings(generator_type, raw_settings)
+        if generator_type == "geometry" and not settings.get("motif_id"):
+            settings["motif_id"] = f"layer:{layer_id}"
         image = QImage(
             target_width,
             target_height,
@@ -129,11 +132,24 @@ class GeneratorRasterizer:
                 target_height / self.height,
             )
             if generator_type == "geometry":
-                self._draw_geometry(painter, settings)
+                self._draw_geometry(painter, settings, layer_id)
             elif generator_type == "text":
                 self._draw_text(painter, settings)
             elif generator_type == "waveform":
                 self._draw_waveform(painter, settings)
+            elif generator_type == "spatial_mesh":
+                fallback_settings = normalize_settings(
+                    "geometry",
+                    {
+                        "pattern": "rings",
+                        "density": 9,
+                        "primary_color": settings.get("primary_color", "#E8E4DA"),
+                        "secondary_color": settings.get("secondary_color", "#7863A0"),
+                        "line_width": 2.0,
+                        "seed": settings.get("seed", 1138),
+                    },
+                )
+                self._draw_geometry(painter, fallback_settings, layer_id)
         finally:
             painter.end()
         rgba = image.bits().tobytes()
@@ -193,7 +209,9 @@ class GeneratorRasterizer:
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         return pen
 
-    def _draw_geometry(self, painter: QPainter, settings: dict[str, Any]) -> None:
+    def _draw_geometry(
+        self, painter: QPainter, settings: dict[str, Any], layer_id: str
+    ) -> None:
         width = self.width
         height = self.height
         center = QPointF(width / 2.0, height / 2.0)
@@ -208,7 +226,93 @@ class GeneratorRasterizer:
         painter.translate(-center)
         painter.setBrush(Qt.BrushStyle.NoBrush)
 
-        if pattern == "grid":
+        if pattern == "bezier":
+            for index, stroke in enumerate(
+                build_bezier_paths(
+                    int(settings.get("seed", 731)),
+                    path_count=max(2, min(12, count // 2)),
+                    segments=96,
+                    motif_id=str(settings.get("motif_id") or f"layer:{layer_id}"),
+                )
+            ):
+                path = QPainterPath()
+                for point_index, (x, y) in enumerate(stroke.points):
+                    position = QPointF(x * width, y * height)
+                    if point_index == 0:
+                        path.moveTo(position)
+                    else:
+                        path.lineTo(position)
+                painter.setPen(
+                    self._pen(
+                        primary if index % 2 == 0 else secondary,
+                        line_width,
+                    )
+                )
+                painter.drawPath(path)
+        elif pattern == "contours":
+            rng = random.Random(int(settings.get("seed", 731)))
+            phases = [rng.uniform(-0.12, 0.12) for _ in range(4)]
+            for ring in range(1, count + 1):
+                radius_x = width * 0.46 * ring / count
+                radius_y = height * 0.46 * ring / count
+                path = QPainterPath()
+                for step in range(193):
+                    angle = math.tau * step / 192
+                    wave = (
+                        math.sin(angle * 3.0 + phases[0]) * 0.08
+                        + math.sin(angle * 5.0 + phases[1]) * 0.035
+                        + math.cos(angle * 7.0 + phases[2]) * 0.02
+                    )
+                    x = center.x() + math.cos(angle) * radius_x * (1.0 + wave)
+                    y = center.y() + math.sin(angle) * radius_y * (1.0 + wave)
+                    if step == 0:
+                        path.moveTo(x, y)
+                    else:
+                        path.lineTo(x, y)
+                painter.setPen(
+                    self._pen(primary if ring % 2 else secondary, line_width)
+                )
+                painter.drawPath(path)
+        elif pattern == "recursive":
+            levels = max(2, min(10, count // 3 + 2))
+            inset_x, inset_y = width * 0.04, height * 0.04
+            painter.setPen(self._pen(primary, line_width))
+            for level in range(levels):
+                progress = level / max(1, levels - 1)
+                inset = min(width, height) * 0.42 * progress
+                rectangle = QRectF(
+                    inset_x + inset,
+                    inset_y + inset,
+                    width - 2.0 * (inset_x + inset),
+                    height - 2.0 * (inset_y + inset),
+                )
+                painter.setPen(
+                    self._pen(primary if level % 2 == 0 else secondary, line_width)
+                )
+                painter.drawRect(rectangle)
+                if level < levels - 1:
+                    painter.drawLine(
+                        rectangle.topLeft(), rectangle.bottomRight()
+                    )
+                    painter.drawLine(
+                        rectangle.topRight(), rectangle.bottomLeft()
+                    )
+        elif pattern == "hatching":
+            spacing = max(4.0, min(128.0, min(width, height) / count))
+            segments = hatch_segments(
+                width,
+                height,
+                spacing=spacing,
+                angle_degrees=float(settings.get("rotation", 45.0)),
+                max_segments=2048,
+            )
+            painter.setPen(self._pen(primary, max(0.5, line_width * 0.6)))
+            for start, end in segments:
+                painter.drawLine(
+                    QPointF(start[0] * width, start[1] * height),
+                    QPointF(end[0] * width, end[1] * height),
+                )
+        elif pattern == "grid":
             step = max(12, round(min(width, height) / count))
             painter.setPen(self._pen(secondary, max(0.5, line_width * 0.55)))
             for x in range(-width, width * 2, step):

@@ -1,0 +1,1847 @@
+{
+  "schema_version": 1,
+  "suite_id": "avtranslator-artistic-qa-2026-12",
+  "title": "AVTranslator Artistic QA — Reference Composition Set",
+  "purpose": "Five repeatable, contrasting rehearsal briefs and native .eliav project recipes for artistic, operational, performance, timing and safety evaluation.",
+  "status": "reference-fixtures",
+  "important_limitations": [
+    "These fixture definitions are not a substitute for target-machine or venue rehearsal.",
+    "MotionGesture and VisualPattern are currently persisted declarative models; the project roadmap does not claim that their autonomous playback or score mapping is implemented.",
+    "The musical grids and section maps are rehearsal specifications, not embedded audio or MIDI recordings.",
+    "The generated test videos are synthetic throughput fixtures and must not be mistaken for artistic source footage."
+  ],
+  "evidence_classes": [
+    "automated_ci",
+    "local_visual_inspection",
+    "target_gpu",
+    "venue_rehearsal"
+  ],
+  "cases": [
+    {
+      "id": "01-complex-idm",
+      "title": "Offset Return",
+      "category": "complex-idm",
+      "seed": 731,
+      "music": {
+        "bpm": 132,
+        "meter": [
+          4,
+          4
+        ],
+        "bars": 64,
+        "description": "A stable four-beat floor supports irregular upper-percussion accents, syncopated gaps and a recurring 16-bar phrase. The return must be recognised by contour and phrase placement, not by a kick-triggered flash.",
+        "pulse_grid": {
+          "subdivision": "16th",
+          "steps_per_bar": 16,
+          "kick_steps": [
+            0,
+            8
+          ],
+          "backbeat_steps": [
+            4,
+            12
+          ],
+          "closed_hat_steps": [
+            0,
+            3,
+            5,
+            8,
+            10,
+            13,
+            15
+          ],
+          "syncopated_accent_steps": [
+            7,
+            11,
+            14
+          ],
+          "deliberate_omission_bars": [
+            16,
+            32,
+            48,
+            64
+          ]
+        },
+        "independent_cycles": [
+          {
+            "name": "stable-floor",
+            "length_beats": 4,
+            "accent_beats": [
+              0,
+              2
+            ]
+          },
+          {
+            "name": "upper-seven",
+            "length_beats": 7,
+            "accent_beats": [
+              0,
+              2.5,
+              5.5
+            ],
+            "phase_beats": 1
+          }
+        ],
+        "sections": [
+          {
+            "name": "Anchor",
+            "start_bar": 1,
+            "end_bar": 16,
+            "function": "Establish pulse and visual identity"
+          },
+          {
+            "name": "Displacement",
+            "start_bar": 17,
+            "end_bar": 32,
+            "function": "Increase upper-register syncopation without changing the visual anchor"
+          },
+          {
+            "name": "Negative-space break",
+            "start_bar": 33,
+            "end_bar": 48,
+            "function": "Remove secondary activity; retain a faint memory of the anchor"
+          },
+          {
+            "name": "Return",
+            "start_bar": 49,
+            "end_bar": 64,
+            "function": "Restore the recognisable motif with changed material and a different spatial emphasis"
+          }
+        ]
+      },
+      "visual": {
+        "proposition": "A persistent orbital contour holds identity while accents appear as small displacements around it.",
+        "figure_ground": "The pale orbital anchor is the figure; the secondary waveform remains subordinate and disappears during the break.",
+        "attention_policy": "No one-to-one kick-to-flash mapping. The visual phrase may lag, anticipate or ignore local accents.",
+        "stillness": "At bars 33–48 keep the anchor almost static and remove the secondary waveform.",
+        "layers": [
+          {
+            "id": "idm-anchor",
+            "object_id": "obj-idm-anchor",
+            "name": "Orbital anchor",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "foreground_anchor",
+            "z_index": 0,
+            "opacity": 0.92,
+            "blend_mode": "screen",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.78,
+              0.78
+            ],
+            "settings": {
+              "pattern": "rings",
+              "density": 9,
+              "line_width": 2.2,
+              "primary_color": "#E6E1D8",
+              "secondary_color": "#8579A8",
+              "animation": "rotate",
+              "animation_speed": 0.06,
+              "animation_amount": 8
+            },
+            "motif_id": "motif-seven-orbit"
+          },
+          {
+            "id": "idm-counterline",
+            "object_id": "obj-idm-counterline",
+            "name": "Seven-step counterline",
+            "source": "generator",
+            "generator_type": "waveform",
+            "role": "midground_motion",
+            "z_index": 1,
+            "opacity": 0.54,
+            "blend_mode": "add",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              1,
+              0.44
+            ],
+            "settings": {
+              "pattern": "sine",
+              "density": 7,
+              "amplitude": 0.16,
+              "frequency": 3.5,
+              "phase_offset": 0.25,
+              "animation": "drift",
+              "animation_speed": 0.12,
+              "animation_amount": 0.018,
+              "primary_color": "#B9A6D7",
+              "secondary_color": "#C35C75"
+            },
+            "motif_id": "motif-seven-orbit"
+          },
+          {
+            "id": "idm-title",
+            "object_id": "obj-idm-title",
+            "name": "Phrase title",
+            "source": "generator",
+            "generator_type": "text",
+            "role": "foreground_accent",
+            "z_index": 2,
+            "opacity": 0.78,
+            "blend_mode": "normal",
+            "position": [
+              0.5,
+              0.86
+            ],
+            "scale": [
+              0.84,
+              0.18
+            ],
+            "settings": {
+              "text": "OFFSET / RETURN",
+              "text_auto_regenerate": false,
+              "text_layout": "single",
+              "font_size": 72,
+              "font_weight": 700,
+              "letter_spacing": 12,
+              "text_animation": "none",
+              "animation": "none",
+              "primary_color": "#E6E1D8",
+              "secondary_color": "#C35C75"
+            }
+          }
+        ],
+        "motifs": [
+          {
+            "motif_id": "motif-seven-orbit",
+            "name": "Seven-step orbit",
+            "family": "motion",
+            "identity": {
+              "geometry_signature": "seven-point-orbital-contour",
+              "palette_identity": "warm-white-violet-on-black",
+              "motion_identity": "slow-counter-rotation",
+              "material_identity": "thin-luminous-line",
+              "traits": {
+                "symmetry": "seven-fold",
+                "anchor": "persistent",
+                "accent_policy": "subordinate"
+              }
+            },
+            "parameters": {
+              "period_beats": 7,
+              "radius": 0.42,
+              "phase": 0.25
+            },
+            "invariants": {
+              "identity.geometry_signature": "seven-point-orbital-contour",
+              "identity.traits.symmetry": "seven-fold",
+              "parameters.period_beats": 7
+            },
+            "allowed_variations": [
+              "identity.palette_identity",
+              "parameters.radius",
+              "parameters.phase"
+            ],
+            "seed": 731
+          }
+        ],
+        "gestures": [
+          {
+            "gesture_id": "gesture-orbit-displacement",
+            "name": "Orbit displacement",
+            "kind": "rotate",
+            "parameters": {
+              "axis": "z",
+              "degrees": 22,
+              "return_to_origin": true
+            },
+            "easing": "smoothstep",
+            "reversible": true,
+            "revision": 1
+          }
+        ],
+        "patterns": [
+          {
+            "pattern_id": "pattern-seven-beat-accent",
+            "name": "Seven-beat displaced accent",
+            "family": "displaced_accent",
+            "cycle_length": 7,
+            "cycle_unit": "beats",
+            "timing_basis": "authored_music",
+            "phase": 0.142857,
+            "seed": 731,
+            "steps": [
+              {
+                "step_id": "accent-a",
+                "gesture_id": "gesture-orbit-displacement",
+                "start_fraction": 0,
+                "duration_fraction": 0.16,
+                "intensity": 0.42,
+                "group": "upper-accent"
+              },
+              {
+                "step_id": "accent-b",
+                "gesture_id": "gesture-orbit-displacement",
+                "start_fraction": 0.43,
+                "duration_fraction": 0.14,
+                "intensity": 0.28,
+                "group": "upper-accent"
+              }
+            ]
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event_id": "idm-phrase-01",
+          "bar": 1,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "ANCHOR · establish orbit"
+        },
+        {
+          "event_id": "idm-phrase-02",
+          "bar": 17,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "DISPLACEMENT · upper accents"
+        },
+        {
+          "event_id": "idm-fade-counterline",
+          "bar": 33,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "BREAK · remove counterline",
+          "target_layer_id": "idm-counterline",
+          "visual_action": "fade",
+          "payload": {
+            "opacity": 0
+          }
+        },
+        {
+          "event_id": "idm-phrase-03",
+          "bar": 33,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "NEGATIVE SPACE · anchor only"
+        },
+        {
+          "event_id": "idm-return-counterline",
+          "bar": 49,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "RETURN · reveal counterline",
+          "target_layer_id": "idm-counterline",
+          "visual_action": "reveal",
+          "payload": {}
+        },
+        {
+          "event_id": "idm-phrase-04",
+          "bar": 49,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "RETURN · motif identity"
+        }
+      ],
+      "acceptance": [
+        "The four sections are perceptibly distinct without changing the orbital motif's identity.",
+        "The seven-step accent cycle does not collapse into a permanent effect-per-kick response.",
+        "The break contains genuine visual subtraction and a sustained low-motion interval.",
+        "The return is recognisable but differs in colour, spatial emphasis or density."
+      ]
+    },
+    {
+      "id": "02-ambient-plateau",
+      "title": "Long Plateau / Small Weather",
+      "category": "slow-ambient",
+      "seed": 20261202,
+      "music": {
+        "bpm": 68,
+        "meter": [
+          4,
+          4
+        ],
+        "bars": 64,
+        "description": "A slow, sparse piece with long sustained tones, almost no transient percussion and slow timbral migration. The main test is whether the visual system can retain attention without inventing activity.",
+        "pulse_grid": {
+          "subdivision": "bar",
+          "steps_per_bar": 1,
+          "kick_steps": [],
+          "backbeat_steps": [],
+          "closed_hat_steps": [],
+          "syncopated_accent_steps": [],
+          "deliberate_omission_bars": [
+            1,
+            2,
+            3,
+            4,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            33,
+            34,
+            35,
+            36
+          ]
+        },
+        "independent_cycles": [
+          {
+            "name": "drone-harmonic-change",
+            "length_beats": 64,
+            "accent_beats": [
+              0,
+              32
+            ]
+          },
+          {
+            "name": "timbre-cloud",
+            "length_beats": 96,
+            "accent_beats": [
+              0,
+              48
+            ]
+          }
+        ],
+        "sections": [
+          {
+            "name": "Arrival",
+            "start_bar": 1,
+            "end_bar": 16,
+            "function": "Reveal one contour gradually"
+          },
+          {
+            "name": "Plateau",
+            "start_bar": 17,
+            "end_bar": 32,
+            "function": "Hold composition almost unchanged"
+          },
+          {
+            "name": "Weather",
+            "start_bar": 33,
+            "end_bar": 48,
+            "function": "Change timbre and spatial depth without adding rhythmic motion"
+          },
+          {
+            "name": "Dissolution",
+            "start_bar": 49,
+            "end_bar": 64,
+            "function": "Reduce material and leave negative space"
+          }
+        ]
+      },
+      "visual": {
+        "proposition": "One contour slowly changes material; time is made perceptible through restraint rather than frequent events.",
+        "figure_ground": "A single faint foreground contour floats above a nearly black field; no competing typography or high-frequency texture.",
+        "attention_policy": "Audio features may be displayed as observations but must not be treated as phrase semantics or used to force continuous motion.",
+        "stillness": "Bars 17–32 are a deliberate plateau. No new layer, transition or pulse is introduced; only drift caused by the renderer's existing animation is acceptable at a very low rate.",
+        "layers": [
+          {
+            "id": "ambient-contour",
+            "object_id": "obj-ambient-contour",
+            "name": "Single contour",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "foreground_anchor",
+            "z_index": 0,
+            "opacity": 0.38,
+            "blend_mode": "screen",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.7,
+              0.7
+            ],
+            "settings": {
+              "pattern": "spiral",
+              "density": 5,
+              "line_width": 1.4,
+              "primary_color": "#A9B7C3",
+              "secondary_color": "#7E8D9D",
+              "animation": "none",
+              "animation_speed": 0,
+              "animation_amount": 0
+            },
+            "motif_id": "motif-ambient-contour"
+          },
+          {
+            "id": "ambient-drift",
+            "object_id": "obj-ambient-drift",
+            "name": "Low-density weather",
+            "source": "generator",
+            "generator_type": "particles",
+            "role": "background_environment",
+            "z_index": 1,
+            "opacity": 0.16,
+            "blend_mode": "screen",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "settings": {
+              "density": 8,
+              "speed": 0.035,
+              "size": 0.12,
+              "spread": 0.7,
+              "trail": 0.08,
+              "mode": "drift",
+              "primary_color": "#9CB6C8",
+              "secondary_color": "#B6A7C9"
+            }
+          }
+        ],
+        "motifs": [
+          {
+            "motif_id": "motif-ambient-contour",
+            "name": "Weathered contour",
+            "family": "contour",
+            "identity": {
+              "geometry_signature": "single-open-spiral",
+              "palette_identity": "cold-grey-blue",
+              "motion_identity": "still",
+              "material_identity": "faint-etched-line",
+              "traits": {
+                "density": "sparse",
+                "role": "foreground-anchor"
+              }
+            },
+            "parameters": {
+              "line_width": 1.4,
+              "opacity": 0.38,
+              "drift_rate": 0
+            },
+            "invariants": {
+              "identity.geometry_signature": "single-open-spiral",
+              "identity.motion_identity": "still"
+            },
+            "allowed_variations": [
+              "identity.palette_identity",
+              "parameters.opacity"
+            ],
+            "seed": 20261202
+          }
+        ],
+        "gestures": [
+          {
+            "gesture_id": "gesture-material-weather",
+            "name": "Material weathering",
+            "kind": "material",
+            "parameters": {
+              "grain": 0.08,
+              "contrast": 0.12,
+              "rate": 0.01
+            },
+            "easing": "sine",
+            "reversible": true,
+            "revision": 1
+          }
+        ],
+        "patterns": [
+          {
+            "pattern_id": "pattern-long-weather",
+            "name": "Slow material weather",
+            "family": "hierarchical_motion",
+            "cycle_length": 64,
+            "cycle_unit": "beats",
+            "timing_basis": "authored_music",
+            "phase": 0,
+            "seed": 20261202,
+            "steps": [
+              {
+                "step_id": "weather-one",
+                "gesture_id": "gesture-material-weather",
+                "start_fraction": 0,
+                "duration_fraction": 0.5,
+                "intensity": 0.18,
+                "group": "slow-weather"
+              },
+              {
+                "step_id": "weather-two",
+                "gesture_id": "gesture-material-weather",
+                "start_fraction": 0.5,
+                "duration_fraction": 0.5,
+                "intensity": 0.24,
+                "group": "slow-weather"
+              }
+            ]
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event_id": "ambient-arrival",
+          "bar": 1,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "ARRIVAL · single contour"
+        },
+        {
+          "event_id": "ambient-plateau",
+          "bar": 17,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "PLATEAU · hold stillness"
+        },
+        {
+          "event_id": "ambient-weather",
+          "bar": 33,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "WEATHER · material change only"
+        },
+        {
+          "event_id": "ambient-dissolve",
+          "bar": 49,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "DISSOLUTION · fade weather",
+          "target_layer_id": "ambient-drift",
+          "visual_action": "fade",
+          "payload": {
+            "opacity": 0
+          }
+        }
+      ],
+      "acceptance": [
+        "The plateau is not perceived as a frozen or broken application state; it reads as deliberate stillness.",
+        "The system does not invent rapid movement to compensate for low audio activity.",
+        "The primary contour remains identifiable at low contrast and realistic viewing distance.",
+        "The ending subtracts material without a gratuitous transition."
+      ]
+    },
+    {
+      "id": "03-polymetric-contrast",
+      "title": "Unequal Clocks",
+      "category": "high-contrast-polymetric",
+      "seed": 319,
+      "music": {
+        "bpm": 126,
+        "meter": [
+          4,
+          4
+        ],
+        "bars": 64,
+        "description": "A straight bass pulse and square phrase structure coexist with an upper accent cycle of five beats and an offset irregular 16th-note pattern. Include deliberate gaps so the visual system must articulate counter-rhythm and omission rather than constant activity.",
+        "pulse_grid": {
+          "subdivision": "16th",
+          "steps_per_bar": 16,
+          "kick_steps": [
+            0,
+            8
+          ],
+          "backbeat_steps": [
+            4,
+            12
+          ],
+          "closed_hat_steps": [
+            0,
+            5,
+            10,
+            15
+          ],
+          "syncopated_accent_steps": [
+            3,
+            7,
+            11,
+            14
+          ],
+          "deliberate_omission_bars": [
+            8,
+            16,
+            24,
+            32,
+            40,
+            48,
+            56,
+            64
+          ]
+        },
+        "independent_cycles": [
+          {
+            "name": "bass-four",
+            "length_beats": 4,
+            "accent_beats": [
+              0,
+              2
+            ]
+          },
+          {
+            "name": "metallic-five",
+            "length_beats": 5,
+            "accent_beats": [
+              0,
+              1.5,
+              3.5
+            ],
+            "phase_beats": 0.5
+          },
+          {
+            "name": "sparse-punctuation",
+            "length_beats": 7,
+            "accent_beats": [
+              0,
+              4.5
+            ],
+            "phase_beats": 1
+          }
+        ],
+        "sections": [
+          {
+            "name": "Grid",
+            "start_bar": 1,
+            "end_bar": 16,
+            "function": "Make the four-beat and five-beat cycles legible"
+          },
+          {
+            "name": "Interlock",
+            "start_bar": 17,
+            "end_bar": 32,
+            "function": "Increase phase displacement and accent density"
+          },
+          {
+            "name": "Omissions",
+            "start_bar": 33,
+            "end_bar": 48,
+            "function": "Remove selected events while cycles continue internally"
+          },
+          {
+            "name": "Counterpoint",
+            "start_bar": 49,
+            "end_bar": 64,
+            "function": "Allow visual and musical cycles to end out of phase"
+          }
+        ]
+      },
+      "visual": {
+        "proposition": "Two clocks share a surface without collapsing into one pulse; omission is a visible compositional event.",
+        "figure_ground": "A stable geometric grid is the ground. A thin orbital line is the counter-rhythmic figure. Particle punctuation is sparse and subordinate.",
+        "attention_policy": "The director must not infer a single beat from mixed events or map each accent to a brightness pulse.",
+        "stillness": "At each omission bar, preserve phase continuity but remove the foreground accent for that bar.",
+        "layers": [
+          {
+            "id": "poly-grid",
+            "object_id": "obj-poly-grid",
+            "name": "Four-beat ground",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "background_environment",
+            "z_index": 0,
+            "opacity": 0.48,
+            "blend_mode": "screen",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.9,
+              0.9
+            ],
+            "settings": {
+              "pattern": "grid",
+              "density": 8,
+              "line_width": 1,
+              "primary_color": "#87909A",
+              "secondary_color": "#56606A",
+              "animation": "none"
+            }
+          },
+          {
+            "id": "poly-orbit",
+            "object_id": "obj-poly-orbit",
+            "name": "Five-beat counter-orbit",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "foreground_motif",
+            "z_index": 1,
+            "opacity": 0.88,
+            "blend_mode": "add",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.62,
+              0.62
+            ],
+            "settings": {
+              "pattern": "radial",
+              "density": 11,
+              "line_width": 2,
+              "primary_color": "#E7D9B4",
+              "secondary_color": "#C65B45",
+              "animation": "rotate",
+              "animation_speed": 0.09,
+              "animation_amount": 24
+            },
+            "motif_id": "motif-unequal-clocks"
+          },
+          {
+            "id": "poly-punctuation",
+            "object_id": "obj-poly-punctuation",
+            "name": "Sparse punctuation",
+            "source": "generator",
+            "generator_type": "particles",
+            "role": "foreground_accent",
+            "z_index": 2,
+            "opacity": 0.5,
+            "blend_mode": "screen",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.4,
+              0.4
+            ],
+            "settings": {
+              "density": 16,
+              "speed": 0.12,
+              "size": 0.16,
+              "spread": 0.24,
+              "trail": 0.05,
+              "mode": "orbit",
+              "primary_color": "#C65B45",
+              "secondary_color": "#E7D9B4"
+            }
+          }
+        ],
+        "motifs": [
+          {
+            "motif_id": "motif-unequal-clocks",
+            "name": "Unequal clocks",
+            "family": "spatial",
+            "identity": {
+              "geometry_signature": "offset-radial-grid",
+              "palette_identity": "paper-ochre-and-oxide",
+              "motion_identity": "counter-rotating-cycles",
+              "material_identity": "thin-diagrammatic-lines",
+              "traits": {
+                "cycle_relation": "4:5",
+                "phase": "offset",
+                "ground": "stable-grid"
+              }
+            },
+            "parameters": {
+              "bass_cycle_beats": 4,
+              "upper_cycle_beats": 5,
+              "phase_beats": 0.5
+            },
+            "invariants": {
+              "identity.geometry_signature": "offset-radial-grid",
+              "identity.traits.cycle_relation": "4:5"
+            },
+            "allowed_variations": [
+              "identity.palette_identity",
+              "parameters.phase_beats"
+            ],
+            "seed": 319
+          }
+        ],
+        "gestures": [
+          {
+            "gesture_id": "gesture-counter-rotate",
+            "name": "Counter rotation",
+            "kind": "rotate",
+            "parameters": {
+              "axis": "z",
+              "degrees": -36,
+              "return_to_origin": false
+            },
+            "easing": "linear",
+            "reversible": true,
+            "revision": 1
+          }
+        ],
+        "patterns": [
+          {
+            "pattern_id": "pattern-five-beat-interlock",
+            "name": "Five-beat interlock",
+            "family": "unequal_cycle_interlock",
+            "cycle_length": 5,
+            "cycle_unit": "beats",
+            "timing_basis": "authored_music",
+            "phase": 0.1,
+            "seed": 319,
+            "steps": [
+              {
+                "step_id": "interlock-a",
+                "gesture_id": "gesture-counter-rotate",
+                "start_fraction": 0,
+                "duration_fraction": 0.3,
+                "intensity": 0.7,
+                "group": "upper-cycle"
+              },
+              {
+                "step_id": "interlock-b",
+                "gesture_id": "gesture-counter-rotate",
+                "start_fraction": 0.6,
+                "duration_fraction": 0.25,
+                "intensity": 0.46,
+                "group": "upper-cycle"
+              }
+            ]
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event_id": "poly-grid",
+          "bar": 1,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "GRID · establish two clocks"
+        },
+        {
+          "event_id": "poly-interlock",
+          "bar": 17,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "INTERLOCK · increase phase contrast"
+        },
+        {
+          "event_id": "poly-omission",
+          "bar": 33,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "OMISSION · remove punctuation",
+          "target_layer_id": "poly-punctuation",
+          "visual_action": "conceal",
+          "payload": {}
+        },
+        {
+          "event_id": "poly-restore",
+          "bar": 49,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "COUNTERPOINT · restore punctuation",
+          "target_layer_id": "poly-punctuation",
+          "visual_action": "reveal",
+          "payload": {}
+        }
+      ],
+      "acceptance": [
+        "The four-beat ground and five-beat counter-orbit remain perceptually distinct.",
+        "The 5-beat cycle does not reset at every 4/4 bar.",
+        "Omissions are meaningful and do not reset the phase of the continuing cycle.",
+        "The visual composition is allowed to end out of phase with the musical phrase."
+      ]
+    },
+    {
+      "id": "04-motif-breakdown-return",
+      "title": "Fracture / Memory / Return",
+      "category": "motif-lineage-return",
+      "seed": 731,
+      "music": {
+        "bpm": 124,
+        "meter": [
+          4,
+          4
+        ],
+        "bars": 64,
+        "description": "An identifiable 16-bar phrase is repeated, fragmented in a long breakdown, and restored at the end. The return is not a literal reset: supporting layers, dynamics and one accent relationship change.",
+        "pulse_grid": {
+          "subdivision": "16th",
+          "steps_per_bar": 16,
+          "kick_steps": [
+            0,
+            8
+          ],
+          "backbeat_steps": [
+            4,
+            12
+          ],
+          "closed_hat_steps": [
+            0,
+            2,
+            7,
+            10,
+            13
+          ],
+          "syncopated_accent_steps": [
+            3,
+            6,
+            11,
+            14
+          ],
+          "deliberate_omission_bars": [
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48
+          ]
+        },
+        "independent_cycles": [
+          {
+            "name": "main-phrase",
+            "length_beats": 16,
+            "accent_beats": [
+              0,
+              4,
+              8,
+              12
+            ]
+          },
+          {
+            "name": "memory-echo",
+            "length_beats": 7,
+            "accent_beats": [
+              0,
+              3.5
+            ],
+            "phase_beats": 1
+          }
+        ],
+        "sections": [
+          {
+            "name": "Identity",
+            "start_bar": 1,
+            "end_bar": 16,
+            "function": "Present a motif with enough exposure to become recognisable"
+          },
+          {
+            "name": "Variation",
+            "start_bar": 17,
+            "end_bar": 32,
+            "function": "Change palette, phase and scale but preserve invariants"
+          },
+          {
+            "name": "Breakdown",
+            "start_bar": 33,
+            "end_bar": 48,
+            "function": "Fragment, interrupt and partially erase the motif"
+          },
+          {
+            "name": "Return",
+            "start_bar": 49,
+            "end_bar": 64,
+            "function": "Reassemble a new realization with preserved identity and a changed context"
+          }
+        ]
+      },
+      "visual": {
+        "proposition": "A motif survives fracture and returns as a new object, carrying provenance rather than being restored as an old screenshot.",
+        "figure_ground": "The original motif is isolated; fragments become subordinate points; the return is a new foreground anchor.",
+        "attention_policy": "The return should be recognised from contour and motion identity before the viewer notices palette or scale changes.",
+        "stillness": "The breakdown removes the original anchor and leaves widely separated fragments with long gaps.",
+        "layers": [
+          {
+            "id": "motif-original",
+            "object_id": "obj-motif-original",
+            "name": "Original seven-point motif",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "foreground_anchor",
+            "z_index": 0,
+            "opacity": 0.95,
+            "blend_mode": "screen",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.62,
+              0.62
+            ],
+            "settings": {
+              "pattern": "polygon",
+              "density": 7,
+              "line_width": 2.4,
+              "primary_color": "#E8E4DA",
+              "secondary_color": "#8678A8",
+              "animation": "rotate",
+              "animation_speed": 0.08,
+              "animation_amount": 18
+            },
+            "motif_id": "motif-fracture-memory"
+          },
+          {
+            "id": "motif-fragment-a",
+            "object_id": "obj-motif-fragment-a",
+            "name": "Fragment A",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "foreground_accent",
+            "z_index": 1,
+            "opacity": 0.38,
+            "blend_mode": "add",
+            "position": [
+              0.2,
+              0.32
+            ],
+            "scale": [
+              0.18,
+              0.18
+            ],
+            "settings": {
+              "pattern": "radial",
+              "density": 7,
+              "line_width": 1.2,
+              "primary_color": "#B7A9CF",
+              "secondary_color": "#8678A8",
+              "animation": "none"
+            },
+            "motif_id": "motif-fracture-memory",
+            "lineage": {
+              "parent_object_id": "obj-motif-original",
+              "origin": "fracture",
+              "source_object_ids": [
+                "obj-motif-original"
+              ]
+            }
+          },
+          {
+            "id": "motif-fragment-b",
+            "object_id": "obj-motif-fragment-b",
+            "name": "Fragment B",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "foreground_accent",
+            "z_index": 2,
+            "opacity": 0.38,
+            "blend_mode": "add",
+            "position": [
+              0.5,
+              0.68
+            ],
+            "scale": [
+              0.18,
+              0.18
+            ],
+            "settings": {
+              "pattern": "hexgrid",
+              "density": 7,
+              "line_width": 1.2,
+              "primary_color": "#B7A9CF",
+              "secondary_color": "#8678A8",
+              "animation": "none"
+            },
+            "motif_id": "motif-fracture-memory",
+            "lineage": {
+              "parent_object_id": "obj-motif-original",
+              "origin": "fracture",
+              "source_object_ids": [
+                "obj-motif-original"
+              ]
+            }
+          },
+          {
+            "id": "motif-fragment-c",
+            "object_id": "obj-motif-fragment-c",
+            "name": "Fragment C",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "foreground_accent",
+            "z_index": 3,
+            "opacity": 0.38,
+            "blend_mode": "add",
+            "position": [
+              0.8,
+              0.32
+            ],
+            "scale": [
+              0.18,
+              0.18
+            ],
+            "settings": {
+              "pattern": "spiral",
+              "density": 7,
+              "line_width": 1.2,
+              "primary_color": "#B7A9CF",
+              "secondary_color": "#8678A8",
+              "animation": "none"
+            },
+            "motif_id": "motif-fracture-memory",
+            "lineage": {
+              "parent_object_id": "obj-motif-original",
+              "origin": "fracture",
+              "source_object_ids": [
+                "obj-motif-original"
+              ]
+            }
+          },
+          {
+            "id": "motif-return",
+            "object_id": "obj-motif-return",
+            "name": "Motif return realization",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "foreground_anchor",
+            "z_index": 4,
+            "opacity": 0.94,
+            "blend_mode": "screen",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.72,
+              0.72
+            ],
+            "settings": {
+              "pattern": "polygon",
+              "density": 7,
+              "line_width": 2,
+              "primary_color": "#E4B768",
+              "secondary_color": "#C35C75",
+              "animation": "rotate",
+              "animation_speed": 0.06,
+              "animation_amount": -14
+            },
+            "motif_id": "motif-fracture-memory",
+            "lineage": {
+              "parent_object_id": "obj-motif-original",
+              "origin": "motif_return",
+              "source_object_ids": [
+                "obj-motif-fragment-a",
+                "obj-motif-fragment-b",
+                "obj-motif-fragment-c"
+              ]
+            }
+          }
+        ],
+        "motifs": [
+          {
+            "motif_id": "motif-fracture-memory",
+            "name": "Seven-point fracture memory",
+            "family": "composite",
+            "identity": {
+              "geometry_signature": "seven-point-polygon-contour",
+              "palette_identity": "warm-white-violet",
+              "motion_identity": "slow-orbit-return",
+              "material_identity": "thin-line-diagram",
+              "traits": {
+                "vertex_count": "seven",
+                "symmetry": "seven-fold",
+                "return_rule": "new-realization-same-identity"
+              }
+            },
+            "parameters": {
+              "radius": 0.62,
+              "phase": 0.0,
+              "rotation_rate": 0.08,
+              "accent_scale": 0.18
+            },
+            "invariants": {
+              "identity.geometry_signature": "seven-point-polygon-contour",
+              "identity.traits.vertex_count": "seven",
+              "identity.traits.symmetry": "seven-fold"
+            },
+            "allowed_variations": [
+              "identity.palette_identity",
+              "parameters.radius",
+              "parameters.phase",
+              "parameters.rotation_rate"
+            ],
+            "seed": 731
+          }
+        ],
+        "gestures": [
+          {
+            "gesture_id": "gesture-fracture",
+            "name": "Fracture into separated realizations",
+            "kind": "translate",
+            "parameters": {
+              "spread": 0.34,
+              "preserve_contour_identity": true
+            },
+            "easing": "ease_out",
+            "reversible": true,
+            "revision": 1
+          },
+          {
+            "gesture_id": "gesture-return",
+            "name": "Return with altered material",
+            "kind": "material",
+            "parameters": {
+              "palette_shift": 0.18,
+              "scale_offset": 0.1
+            },
+            "easing": "ease_in_out",
+            "reversible": true,
+            "revision": 1
+          }
+        ],
+        "patterns": [
+          {
+            "pattern_id": "pattern-fracture-repair",
+            "name": "Fracture and repair",
+            "family": "fracture_repair",
+            "cycle_length": 16,
+            "cycle_unit": "bars",
+            "timing_basis": "authored_music",
+            "phase": 0,
+            "seed": 731,
+            "steps": [
+              {
+                "step_id": "fracture-step",
+                "gesture_id": "gesture-fracture",
+                "start_fraction": 0.25,
+                "duration_fraction": 0.25,
+                "intensity": 0.75,
+                "group": "breakdown"
+              },
+              {
+                "step_id": "return-step",
+                "gesture_id": "gesture-return",
+                "start_fraction": 0.75,
+                "duration_fraction": 0.25,
+                "intensity": 0.85,
+                "group": "return"
+              }
+            ]
+          }
+        ],
+        "variation_rules": [
+          {
+            "path": "identity.palette_identity",
+            "mode": "choice",
+            "choices": [
+              "warm-white-violet",
+              "oxide-ochre-black",
+              "cold-cyan-ink"
+            ]
+          },
+          {
+            "path": "parameters.radius",
+            "mode": "uniform",
+            "minimum": 0.54,
+            "maximum": 0.78,
+            "value_type": "number"
+          },
+          {
+            "path": "parameters.phase",
+            "mode": "uniform",
+            "minimum": 0,
+            "maximum": 0.5,
+            "value_type": "number"
+          }
+        ],
+        "variation_source_object_id": "obj-motif-original",
+        "variation_seed_salt": 17
+      },
+      "timeline": [
+        {
+          "event_id": "motif-identity",
+          "bar": 1,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "IDENTITY · expose motif"
+        },
+        {
+          "event_id": "motif-variation",
+          "bar": 17,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "VARIATION · change surface"
+        },
+        {
+          "event_id": "motif-hide-original",
+          "bar": 33,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "BREAKDOWN · remove original",
+          "target_layer_id": "motif-original",
+          "visual_action": "conceal",
+          "payload": {}
+        },
+        {
+          "event_id": "motif-show-fragments",
+          "bar": 33,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "BREAKDOWN · reveal fragments",
+          "target_layer_id": "motif-fragment-a",
+          "visual_action": "reveal",
+          "payload": {}
+        },
+        {
+          "event_id": "motif-show-return",
+          "bar": 49,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "RETURN · reveal new realization",
+          "target_layer_id": "motif-return",
+          "visual_action": "reveal",
+          "payload": {}
+        },
+        {
+          "event_id": "motif-hide-fragment-a",
+          "bar": 49,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "RETURN · retire fragment A",
+          "target_layer_id": "motif-fragment-a",
+          "visual_action": "conceal",
+          "payload": {}
+        },
+        {
+          "event_id": "motif-hide-fragment-b",
+          "bar": 49,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "RETURN · retire fragment B",
+          "target_layer_id": "motif-fragment-b",
+          "visual_action": "conceal",
+          "payload": {}
+        },
+        {
+          "event_id": "motif-hide-fragment-c",
+          "bar": 49,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "RETURN · retire fragment C",
+          "target_layer_id": "motif-fragment-c",
+          "visual_action": "conceal",
+          "payload": {}
+        }
+      ],
+      "acceptance": [
+        "The original, fragments and returned object share the same explicit motif ID but keep distinct object IDs.",
+        "The returned object retains source provenance for all three fragments.",
+        "At least two seeded candidate generations with the same inputs produce the same candidate artifact.",
+        "A changed allowed field does not alter protected motif invariants.",
+        "The return is perceptibly related to the original but is not a pixel-identical replay."
+      ]
+    },
+    {
+      "id": "05-live-multilayer-set",
+      "title": "Machine Memory / Four Deck Set",
+      "category": "multi-layer-live-set",
+      "seed": 20261205,
+      "music": {
+        "bpm": 112,
+        "meter": [
+          4,
+          4
+        ],
+        "bars": 48,
+        "description": "A three-part live set moves from sampled moving image to graphic counterpoint and typography. The musical pulse is only one input; visual events may anticipate, lag or ignore it.",
+        "pulse_grid": {
+          "subdivision": "16th",
+          "steps_per_bar": 16,
+          "kick_steps": [
+            0,
+            8
+          ],
+          "backbeat_steps": [
+            4,
+            12
+          ],
+          "closed_hat_steps": [
+            0,
+            3,
+            6,
+            9,
+            12,
+            15
+          ],
+          "syncopated_accent_steps": [
+            7,
+            11,
+            14
+          ],
+          "deliberate_omission_bars": [
+            12,
+            24,
+            36,
+            48
+          ]
+        },
+        "independent_cycles": [
+          {
+            "name": "video-segment-cycle",
+            "length_beats": 16,
+            "accent_beats": [
+              0,
+              8
+            ]
+          },
+          {
+            "name": "typographic-return",
+            "length_beats": 12,
+            "accent_beats": [
+              0,
+              6
+            ]
+          },
+          {
+            "name": "procedural-counter-cycle",
+            "length_beats": 7,
+            "accent_beats": [
+              0,
+              2.5,
+              5
+            ]
+          }
+        ],
+        "sections": [
+          {
+            "name": "Sample field",
+            "start_bar": 1,
+            "end_bar": 16,
+            "function": "Establish moving image as the background material"
+          },
+          {
+            "name": "Graphic counterpoint",
+            "start_bar": 17,
+            "end_bar": 32,
+            "function": "Introduce procedural geometry and particles as independent layers"
+          },
+          {
+            "name": "Typography and memory",
+            "start_bar": 33,
+            "end_bar": 48,
+            "function": "Use typography as a deliberate foreground figure, then clear it for the ending"
+          }
+        ]
+      },
+      "visual": {
+        "proposition": "Four moving-image sources, procedural geometry, particles and typography form one performable visual composition with independent but coherent roles.",
+        "figure_ground": "Deck A is the broad image ground; B/C/D are cropped inserts. Geometry is midground structure, particles are accents, typography is the foreground focal point.",
+        "attention_policy": "At any time, one element owns primary attention. Typography may contradict music; video movement must not force the typographic hierarchy to disappear.",
+        "stillness": "During the final eight bars, remove typographic and particle layers and hold the video image with one restrained contour.",
+        "layers": [
+          {
+            "id": "live-video-a",
+            "object_id": "obj-live-video-a",
+            "name": "Video A · ground",
+            "source": "video",
+            "deck_id": "deck_a",
+            "role": "background_environment",
+            "z_index": 0,
+            "opacity": 1,
+            "blend_mode": "normal",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              1.08,
+              1.08
+            ],
+            "rotation": 0
+          },
+          {
+            "id": "live-video-b",
+            "object_id": "obj-live-video-b",
+            "name": "Video B · insert",
+            "source": "video",
+            "deck_id": "deck_b",
+            "role": "midground_motion",
+            "z_index": 1,
+            "opacity": 0.72,
+            "blend_mode": "screen",
+            "position": [
+              0.76,
+              0.34
+            ],
+            "scale": [
+              0.52,
+              0.52
+            ],
+            "rotation": -12
+          },
+          {
+            "id": "live-video-c",
+            "object_id": "obj-live-video-c",
+            "name": "Video C · counter-image",
+            "source": "video",
+            "deck_id": "deck_c",
+            "role": "midground_motion",
+            "z_index": 2,
+            "opacity": 0.66,
+            "blend_mode": "difference",
+            "position": [
+              0.28,
+              0.72
+            ],
+            "scale": [
+              0.42,
+              0.42
+            ],
+            "rotation": 13
+          },
+          {
+            "id": "live-video-d",
+            "object_id": "obj-live-video-d",
+            "name": "Video D · detail",
+            "source": "video",
+            "deck_id": "deck_d",
+            "role": "foreground_accent",
+            "z_index": 3,
+            "opacity": 0.58,
+            "blend_mode": "add",
+            "position": [
+              0.7,
+              0.72
+            ],
+            "scale": [
+              0.3,
+              0.3
+            ],
+            "rotation": -19
+          },
+          {
+            "id": "live-geometry",
+            "object_id": "obj-live-geometry",
+            "name": "Procedural structure",
+            "source": "generator",
+            "generator_type": "geometry",
+            "role": "midground_structure",
+            "z_index": 4,
+            "opacity": 0.52,
+            "blend_mode": "screen",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.84,
+              0.84
+            ],
+            "settings": {
+              "pattern": "moire",
+              "density": 12,
+              "line_width": 1.2,
+              "primary_color": "#E5E0D8",
+              "secondary_color": "#9B86B7",
+              "animation": "rotate",
+              "animation_speed": 0.05,
+              "animation_amount": 10
+            }
+          },
+          {
+            "id": "live-particles",
+            "object_id": "obj-live-particles",
+            "name": "Sparse particles",
+            "source": "generator",
+            "generator_type": "particles",
+            "role": "foreground_accent",
+            "z_index": 5,
+            "opacity": 0.28,
+            "blend_mode": "add",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.9,
+              0.9
+            ],
+            "settings": {
+              "density": 24,
+              "speed": 0.16,
+              "size": 0.16,
+              "spread": 0.56,
+              "trail": 0.12,
+              "mode": "orbit",
+              "primary_color": "#B7A9CF",
+              "secondary_color": "#C35C75"
+            }
+          },
+          {
+            "id": "live-type",
+            "object_id": "obj-live-type",
+            "name": "Typography · memory title",
+            "source": "generator",
+            "generator_type": "text",
+            "role": "foreground_anchor",
+            "z_index": 6,
+            "opacity": 0.9,
+            "blend_mode": "normal",
+            "position": [
+              0.5,
+              0.5
+            ],
+            "scale": [
+              0.82,
+              0.34
+            ],
+            "settings": {
+              "text": "THE MACHINE\nREMEMBERS",
+              "text_auto_regenerate": false,
+              "text_layout": "single",
+              "font_size": 118,
+              "font_weight": 700,
+              "letter_spacing": 4,
+              "text_animation": "none",
+              "animation": "none",
+              "primary_color": "#F2EEE6",
+              "secondary_color": "#C35C75"
+            }
+          }
+        ],
+        "motifs": [
+          {
+            "motif_id": "motif-live-outline",
+            "name": "Live outline",
+            "family": "framing",
+            "identity": {
+              "geometry_signature": "single-offset-outline",
+              "palette_identity": "warm-white-violet",
+              "motion_identity": "slow-independent-drift",
+              "material_identity": "thin-luminous-outline",
+              "traits": {
+                "role": "secondary-structure",
+                "attention": "subordinate-to-typography"
+              }
+            },
+            "parameters": {
+              "density": 12,
+              "rotation_rate": 0.05
+            },
+            "invariants": {
+              "identity.geometry_signature": "single-offset-outline",
+              "identity.traits.attention": "subordinate-to-typography"
+            },
+            "allowed_variations": [
+              "identity.palette_identity",
+              "parameters.rotation_rate"
+            ],
+            "seed": 20261205
+          }
+        ],
+        "gestures": [
+          {
+            "gesture_id": "gesture-independent-drift",
+            "name": "Independent slow drift",
+            "kind": "translate",
+            "parameters": {
+              "distance": 0.06,
+              "axis": "x",
+              "period_seconds": 19
+            },
+            "easing": "sine",
+            "reversible": true,
+            "revision": 1
+          }
+        ],
+        "patterns": [
+          {
+            "pattern_id": "pattern-seven-beat-drift",
+            "name": "Seven-beat independent drift",
+            "family": "phase_drift",
+            "cycle_length": 7,
+            "cycle_unit": "beats",
+            "timing_basis": "authored_music",
+            "phase": 0.28,
+            "seed": 20261205,
+            "steps": [
+              {
+                "step_id": "drift-one",
+                "gesture_id": "gesture-independent-drift",
+                "start_fraction": 0,
+                "duration_fraction": 0.52,
+                "intensity": 0.35,
+                "group": "independent-layer"
+              }
+            ]
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event_id": "live-sample-field",
+          "bar": 1,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "SAMPLE FIELD · four decks"
+        },
+        {
+          "event_id": "live-graphics",
+          "bar": 17,
+          "beat": 1,
+          "event_type": "phrase_marker",
+          "label": "GRAPHIC COUNTERPOINT"
+        },
+        {
+          "event_id": "live-type-entry",
+          "bar": 33,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "TYPOGRAPHY · foreground claim",
+          "target_layer_id": "live-type",
+          "visual_action": "reveal",
+          "payload": {}
+        },
+        {
+          "event_id": "live-type-exit",
+          "bar": 41,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "ENDING · clear typography",
+          "target_layer_id": "live-type",
+          "visual_action": "conceal",
+          "payload": {}
+        },
+        {
+          "event_id": "live-particle-exit",
+          "bar": 41,
+          "beat": 1,
+          "event_type": "visual_event",
+          "label": "ENDING · clear particles",
+          "target_layer_id": "live-particles",
+          "visual_action": "conceal",
+          "payload": {}
+        }
+      ],
+      "video_assets": [
+        {
+          "deck_id": "deck_a",
+          "filename": "test-red.mp4",
+          "segment_start": 0,
+          "segment_end": 4,
+          "loop": true
+        },
+        {
+          "deck_id": "deck_b",
+          "filename": "test-green.mp4",
+          "segment_start": 0,
+          "segment_end": 4,
+          "loop": true
+        },
+        {
+          "deck_id": "deck_c",
+          "filename": "test-blue.mp4",
+          "segment_start": 0,
+          "segment_end": 4,
+          "loop": true
+        },
+        {
+          "deck_id": "deck_d",
+          "filename": "test-yellow.mp4",
+          "segment_start": 0,
+          "segment_end": 4,
+          "loop": true
+        }
+      ],
+      "acceptance": [
+        "Four independent video decks remain stable alongside geometry, particles and typography.",
+        "Preview and projector show coherent output without sharing GPU-owned objects or resources.",
+        "One visual figure remains dominant at each section; no layer wins attention solely through brightness.",
+        "Deck pause/hold, operator override and recovery remain dependable during timeline activity.",
+        "The final eight bars visibly subtract typography and particles while preserving the background image."
+      ]
+    }
+  ]
+}

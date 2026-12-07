@@ -9,6 +9,8 @@ on:
       - integration/**
       - m5-**
       - m7/**
+      - m7-**
+      - m8-**
   pull_request:
   workflow_dispatch:
 
@@ -33,6 +35,22 @@ jobs:
       - name: Check formatting and lint for M7 changes
         run: >-
           python -m ruff check
+          effects/layer_settings.py
+          core/audio_capture.py
+          core/render_engine.py
+          core/offline_render.py
+          generators/materials.py
+          rendering/compositor.py
+          rendering/layer_feedback.py
+          rendering/layer_history.py
+          rendering/offline_sequence.py
+          rendering/offline_gl_renderer.py
+          rendering/signal_visuals.py
+          rendering/spatial.py
+          benchmarks/benchmark_m7_materials.py
+          benchmarks/validate_m7_gpu.py
+          scripts/generate_artistic_qa_projects.py
+          scripts/validate_artistic_qa.py
           core/application.py
           core/composition.py
           core/layer_manager.py
@@ -81,6 +99,18 @@ jobs:
           scripts/check_static_site.py
       - name: Run unit and regression tests
         run: python -m pytest -q
+      - name: Validate Artistic QA rehearsal manifest
+        run: python scripts/validate_artistic_qa.py
+      - name: Generate Artistic QA rehearsal projects and synthetic deck footage
+        run: python scripts/generate_artistic_qa_projects.py
+      - name: Upload Artistic QA rehearsal fixture package
+        uses: actions/upload-artifact@v4
+        with:
+          name: artistic-qa-rehearsal-fixtures
+          path: |
+            artistic-qa/projects/**
+            test-footage/**
+          if-no-files-found: error
       - name: Prepare a test-only Japanese font
         shell: pwsh
         run: |

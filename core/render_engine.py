@@ -15,7 +15,7 @@ _LOG = logging.getLogger(__name__)
 class RenderEngine:
     """Owns per-window ModernGL resources and reports CPU-side render costs."""
 
-    def __init__(self, raster_service=None) -> None:
+    def __init__(self, raster_service=None, *, strict_generators: bool = False) -> None:
         self.context: Any | None = None
         self.compositor: Compositor | None = None
         self.initialized = False
@@ -27,6 +27,7 @@ class RenderEngine:
         self.last_composite_ms = 0.0
         self.last_upload_bytes = 0
         self.raster_service = raster_service
+        self.strict_generators = bool(strict_generators)
         self._fallback_rasterizer = None
         # Keep shader phase small and stable during long performances.
         self._time_origin = time.perf_counter()
@@ -155,6 +156,31 @@ class RenderEngine:
                 self._rejected_generator_fingerprints.pop(layer.id, None)
                 continue
 
+            if layer.generator_type == "spatial_mesh":
+                # This source is rendered by a compositor-owned, context-local 3D
+                # renderer. Keep a cached 2D geometry plate ready as a safe fallback.
+                try:
+                    from generators.catalog import default_generator_settings
+                    from generators.rasterizer import GeneratorRasterizer
+
+                    if self._fallback_rasterizer is None:
+                        self._fallback_rasterizer = GeneratorRasterizer()
+                    fallback_settings = default_generator_settings("geometry")
+                    fallback_settings["pattern"] = "rings"
+                    fallback_settings["density"] = 9
+                    fingerprint, pixels = self._fallback_rasterizer.render_settings(
+                        layer.id, "geometry", fallback_settings
+                    )
+                    fallback_signature = f"spatial-fallback:{fingerprint}"
+                    if self._generator_signatures.get(layer.id) != fallback_signature:
+                        self.compositor.update_texture(source_id, pixels)
+                        uploaded_bytes += int(pixels.nbytes)
+                        self._generator_signatures[layer.id] = fallback_signature
+                        self._generator_sources[layer.id] = source_id
+                except Exception as exc:
+                    self._generator_errors[layer.id] = str(exc)
+                continue
+
             if layer.id in self._pending_generator_errors:
                 self._generator_errors[layer.id] = self._pending_generator_errors.pop(
                     layer.id
@@ -179,6 +205,10 @@ class RenderEngine:
                     fingerprint = GeneratorRasterizer.fingerprint(layer)
             except Exception as exc:
                 self._generator_errors[layer.id] = str(exc)
+                if self.strict_generators:
+                    raise RuntimeError(
+                        f"Offline generator validation failed for {layer.name}: {exc}"
+                    ) from exc
                 continue
 
             # Ignore queued results for a settings revision that is no longer
