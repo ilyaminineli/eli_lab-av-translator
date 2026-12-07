@@ -234,7 +234,7 @@ def test_music_event_json_is_bounded_and_rejects_malformed_input() -> None:
         MusicEvent.from_json("{not-json")
 
     with pytest.raises(ValueError, match="valid UTF-8 JSON"):
-        MusicEvent.from_json("\\ud800")
+        MusicEvent.from_json(chr(0xD800))
 
     with pytest.raises(ValueError, match="8 KiB"):
         MusicEvent.from_json('"' + ("x" * 9000) + '"')
@@ -342,6 +342,41 @@ def test_mapping_rule_confidence_threshold_is_explicit() -> None:
         visual_motif_ids={"motif-alpha"},
         now=21.0,
     )
+
+
+def test_inferred_section_hypothesis_stays_pending_until_explicit_acceptance() -> None:
+    service = MusicIntelligenceService()
+    hypothesis = OfflineHypothesis(
+        hypothesis_id="section-candidate-01",
+        event_kind="section_enter",
+        payload={"section_id": "candidate-breakdown"},
+        confidence=0.66,
+        evidence={"novelty_score": 0.82},
+        provenance={"provider_id": "feature-novelty-heuristic-v1"},
+    )
+    service.add_hypothesis(hypothesis)
+
+    snapshot = service.snapshot()
+    pending = next(
+        item
+        for item in snapshot["hypotheses"]
+        if item["hypothesis_id"] == "section-candidate-01"
+    )
+    assert pending["status"] == "pending"
+    assert pending["event_kind"] == "section_enter"
+    assert pending["confidence"] == pytest.approx(0.66)
+    assert pending["provenance"]["provider_id"] == "feature-novelty-heuristic-v1"
+    assert service.score.events == []
+
+    with pytest.raises(ValueError, match="Only an accepted"):
+        hypothesis.to_music_event()
+
+    service.set_hypothesis_status("section-candidate-01", "accepted")
+    promoted = service.promote_hypothesis("section-candidate-01")
+    assert promoted.source_class == "offline_inferred_hypothesis"
+    assert promoted.accepted is True
+    assert promoted.payload["section_id"] == "candidate-breakdown"
+    assert service.score.events == [promoted]
 
 
 def test_inferred_hypothesis_is_not_mapped_until_accepted_and_opted_in() -> None:
