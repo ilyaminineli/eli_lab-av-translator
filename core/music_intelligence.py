@@ -1087,6 +1087,19 @@ class VisualScore:
             MotifRelationship,
             MAX_SCORE_HYPOTHESES,
         )
+        known_section_ids = {
+            item.section_id for item in self.sections
+        }
+        orphaned_relationships = sorted(
+            item.relationship_id
+            for item in self.motif_relationships
+            if item.section_id and item.section_id not in known_section_ids
+        )
+        if orphaned_relationships:
+            raise ValueError(
+                "Visual score motif relationships reference unknown sections: "
+                + ", ".join(orphaned_relationships)
+            )
         if (
             not isinstance(self.rejected_hypotheses, list)
             or len(self.rejected_hypotheses) > MAX_SCORE_HYPOTHESES
