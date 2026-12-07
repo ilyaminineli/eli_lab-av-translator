@@ -189,3 +189,22 @@ def test_validator_rejects_video_layers_without_deck_assets(manifest: dict) -> N
     errors = validate_manifest(invalid)
 
     assert any("references a missing video deck" in error for error in errors)
+
+
+
+def test_validator_reports_malformed_enum_types_without_crashing(manifest: dict) -> None:
+    invalid = deepcopy(manifest)
+    case = invalid["cases"][0]
+    case["visual"]["layers"][0]["source"] = []
+    case["visual"]["patterns"][0]["cycle_unit"] = []
+    cue = case["timeline"][0]
+    cue["event_type"] = "visual_event"
+    cue["target_layer_id"] = []
+    cue["visual_action"] = []
+
+    errors = validate_manifest(invalid)
+
+    assert any("unsupported source" in error for error in errors)
+    assert any("invalid cycle unit/time basis" in error for error in errors)
+    assert any("missing target layer" in error for error in errors)
+    assert any("not executable" in error for error in errors)
