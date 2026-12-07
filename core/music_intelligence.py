@@ -214,12 +214,23 @@ class MusicEvent:
             raise ValueError(f"Unsupported music event schema: {self.schema_version}.")
         self.event_id = _identifier(self.event_id, "Music event ID")
         self.source_id = _identifier(self.source_id, "Music source ID")
-        if self.source_class not in MUSIC_SOURCE_CLASSES:
+        if (
+            not isinstance(self.source_class, str)
+            or self.source_class not in MUSIC_SOURCE_CLASSES
+        ):
             raise ValueError(f"Unsupported music source class: {self.source_class!r}.")
-        if self.event_kind not in MUSIC_EVENT_KINDS:
+        if (
+            not isinstance(self.event_kind, str)
+            or self.event_kind not in MUSIC_EVENT_KINDS
+        ):
             raise ValueError(f"Unsupported music event kind: {self.event_kind!r}.")
-        if self.clock_domain not in MUSIC_CLOCK_DOMAINS:
+        if (
+            not isinstance(self.clock_domain, str)
+            or self.clock_domain not in MUSIC_CLOCK_DOMAINS
+        ):
             raise ValueError(f"Unsupported music clock domain: {self.clock_domain!r}.")
+        if not isinstance(self.musical_time, dict):
+            raise ValueError("Music event musical_time must be an object.")
         if not isinstance(self.accepted, bool):
             raise ValueError("Music event accepted state must be true or false.")
         if self.source_class == "offline_inferred_hypothesis" and not self.accepted:
@@ -246,18 +257,16 @@ class MusicEvent:
                 raise ValueError(
                     "Transport rewind destination requires exactly bar and beat."
                 )
-            raw_beat = self.musical_time["beat"]
-            if (
-                isinstance(raw_beat, bool)
-                or not isinstance(raw_beat, (int, float))
-                or not math.isfinite(float(raw_beat))
-                or not float(raw_beat).is_integer()
-            ):
+            raw_beat = _finite_number(
+                self.musical_time["beat"],
+                "Transport rewind beat",
+                1.0,
+                16.0,
+            )
+            if not raw_beat.is_integer():
                 raise ValueError("Transport rewind destinations must use whole beats.")
         if self.event_kind == "transport_resume" and self.clock_domain != "immediate":
             raise ValueError("Transport resume must use the immediate clock.")
-        if not isinstance(self.musical_time, dict):
-            raise ValueError("Music event musical_time must be an object.")
         if self.clock_domain == "immediate":
             if self.musical_time or self.performance_time_seconds is not None:
                 raise ValueError("Immediate events must not declare musical or performance time.")
@@ -293,9 +302,15 @@ class MusicEvent:
                 self.freshness_seconds, "Event freshness", 0.01, 3600.0
             )
         self.confidence = _finite_number(self.confidence, "Event confidence", 0.0, 1.0)
-        if self.duplicate_policy not in DUPLICATE_POLICIES:
+        if (
+            not isinstance(self.duplicate_policy, str)
+            or self.duplicate_policy not in DUPLICATE_POLICIES
+        ):
             raise ValueError("Duplicate policy must be reject or ignore.")
-        if self.replay_policy not in REPLAY_POLICIES:
+        if (
+            not isinstance(self.replay_policy, str)
+            or self.replay_policy not in REPLAY_POLICIES
+        ):
             raise ValueError("Unsupported event replay policy.")
         if self.event_kind == "transport_rewind" and self.replay_policy != "never":
             raise ValueError(
@@ -333,7 +348,7 @@ class MusicEvent:
             if self.source_class != "live_audio_observation":
                 raise ValueError("Audio feature events must be live audio observations.")
             feature_id = self.payload.get("feature_id")
-            if feature_id not in AUDIO_FEATURE_IDS:
+            if not isinstance(feature_id, str) or feature_id not in AUDIO_FEATURE_IDS:
                 raise ValueError("Audio feature event needs a supported feature_id.")
             _finite_number(self.payload.get("value"), "Audio feature value", 0.0, 1.0)
         required_id = STRUCTURAL_EVENT_IDS.get(self.event_kind)
