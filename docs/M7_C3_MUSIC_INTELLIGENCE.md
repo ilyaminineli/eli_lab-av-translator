@@ -52,6 +52,8 @@ The JSON Schemas document the interoperable shape; runtime validation in the Pyt
 
 ### MusicEvent
 
+Every semantic event JSON received on the SONATA route must explicitly provide `event_id`, `source_id`, `source_class`, `event_kind`, `payload`, `clock_domain`, `confidence`, `provenance`, `duplicate_policy`, `replay_policy` and `schema_version`. The receiver stamps the host-local monotonic timestamp; a remote sender's monotonic value is not trusted. Legacy persisted VisualScore decoding remains a separate migration path.
+
 Every semantic event carries:
 
 - Stable `event_id` and `source_id`.
@@ -150,7 +152,7 @@ Operator HOLD/RELEASE is a first-class `performer_action` MusicEvent (`manual_ov
 
 Dispatch uses existing application surfaces:
 
-- Motif targets are validated against `Composition.visual_motifs`, update the active motif state and publish `visual.motif.activated`.
+- Motif targets are validated against `Composition.visual_motifs`. Mapped entry events update the active motif state and publish `visual.motif.activated`; a matching authored exit clears that state and publishes `visual.motif.deactivated`.
 - Numeric visual-parameter targets pass through `_set_modulation_target`, preserving the existing target allowlist and visual mutation/lock controls.
 - Score cues publish `music.score.cue` for the visual director or other registered consumers.
 
@@ -211,7 +213,7 @@ No candidate has passed the required representative-IDM benchmark. Before select
 
 ## Operator diagnostics
 
-The new MUSIC INTELLIGENCE dock shows recent event source/class/kind, clock and confidence; the active visual motif name and count of composition objects bound to it; offline hypotheses and their review status; the latest mapping outcome; freshness of live audio observations; last rejected input; and explicit manual HOLD/RELEASE controls. Mapping rule editing and provider configuration remain a later operator workflow.
+The new MUSIC INTELLIGENCE dock shows recent event source/class/kind, clock and confidence; event ID and provenance (full event JSON is available in the event-row tooltip); the active visual motif name and count of composition objects bound to it; offline hypotheses and their review status; the latest mapping outcome; freshness of live audio observations; last rejected input; and explicit manual HOLD/RELEASE controls. Mapping rule editing and provider configuration remain a later operator workflow.
 
 ## Verification and acceptance state
 
