@@ -239,6 +239,7 @@ class VisualScorePanel(QWidget):
             score.revision != self._last_score_revision
             and self._editing_mapping_id is None
         ):
+            self.composition_changed.emit()
             self.refresh()
 
     def refresh(self) -> None:
