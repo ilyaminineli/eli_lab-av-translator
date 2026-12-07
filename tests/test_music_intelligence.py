@@ -97,6 +97,8 @@ def test_mapping_rule_validates_bounds_units_confidence_and_seed_policy() -> Non
         MappingRule(minimum_confidence=1.2).normalize()
     with pytest.raises(ValueError, match="maximum latency"):
         MappingRule(maximum_latency_ms=10_000).normalize()
+    with pytest.raises(ValueError, match="Mapping threshold"):
+        MappingRule(target_id="object-anchor", threshold=1.2).normalize()
 
 
 def test_authored_motif_entry_maps_to_pattern_cue_at_exact_musical_position() -> None:
