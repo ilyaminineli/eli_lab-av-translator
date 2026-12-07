@@ -8,6 +8,7 @@ on:
       - feature/**
       - m5-**
       - m7/**
+      - m7-**
   pull_request:
   workflow_dispatch:
 
@@ -68,6 +69,8 @@ jobs:
           scripts/build_pyinstaller.py
           scripts/package_release.py
           scripts/render_japanese_ui_proof.py
+          scripts/generate_artistic_qa_projects.py
+          scripts/validate_artistic_qa.py
           scripts/check_static_site.py
       - name: Run unit and regression tests
         run: python -m pytest -q
