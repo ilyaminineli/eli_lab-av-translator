@@ -1576,13 +1576,17 @@ class Application:
             self.performance_control.bpm = bpm
             self.performance_control.revision += 1
         elif kind == "transport_pause":
-            if (
-                self.performance_control.source_id == "sonic_pi"
-                and self._external_clock_bar_at is not None
-            ):
-                self._external_clock_paused_position = (
-                    self._external_timeline_position(now)
-                )
+            if self.performance_control.source_id == "sonic_pi":
+                if self._external_clock_bar_at is not None:
+                    position = self._external_timeline_position(now)
+                elif self.performance_timeline.armed:
+                    position = (
+                        self.performance_timeline.current_bar,
+                        self.performance_timeline.current_beat,
+                    )
+                else:
+                    position = (self._timeline_external_anchor_bar, 1)
+                self._external_clock_paused_position = position
                 self._external_clock_bar_at = None
             else:
                 self.transport.pause(now=now)
