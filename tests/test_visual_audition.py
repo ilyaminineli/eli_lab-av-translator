@@ -173,3 +173,22 @@ def test_audition_move_payload_is_accepted_by_bounded_timeline_serializer() -> N
     assert restored.payload["event"]["payload"]["position"] == pytest.approx(
         [0.35, 0.45]
     )
+
+
+@pytest.mark.parametrize(
+    "kind,parameters",
+    [
+        ("translate", {"dx": 0.26, "dy": 0.0}),
+        ("rotate", {"degrees": 181.0}),
+    ],
+)
+def test_audition_plan_rejects_motion_steps_outside_safe_envelope(
+    kind: str,
+    parameters: dict[str, float],
+) -> None:
+    composition, object_id, pattern_id = _composition_with_pattern(kind=kind)
+    composition.get_motion_gesture("gesture-primary").parameters = parameters
+    composition.visual_patterns[pattern_id].steps[0].intensity = 1.0
+
+    with pytest.raises(ValueError, match="One-shot audition"):
+        build_visual_pattern_audition(composition, pattern_id, object_id)
