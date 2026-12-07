@@ -62,6 +62,7 @@ from ui.settings_dialog import SettingsDialog
 from ui.theme import apply_application_language
 from ui.transport_bar import TransportBar
 from ui.visual_grammar_panel import VisualGrammarPanel
+from ui.visual_score_panel import VisualScorePanel
 
 _LOG = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ _DOCK_TAB_TITLES = {
     "LIVE TIMELINE": "TIME",
     "VISUAL GRAMMAR": "GRAMMAR",
     "PERCEPTUAL INTENT": "PERCEPTION",
+    "VISUAL SCORE": "SCORE",
 }
 
 
@@ -204,6 +206,12 @@ class MainWindow(QMainWindow):
             self.perceptual_context_dock,
         )
         self.tabifyDockWidget(self.visual_grammar_dock, self.perceptual_context_dock)
+
+        self.visual_score_panel = VisualScorePanel(application, self)
+        self.visual_score_dock = self._make_dock("VISUAL SCORE", self.visual_score_panel)
+        self.visual_score_dock.setMinimumWidth(300)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.visual_score_dock)
+        self.tabifyDockWidget(self.perceptual_context_dock, self.visual_score_dock)
 
         self.effects_panel = EffectsPanel(
             application.effects,
@@ -396,6 +404,9 @@ class MainWindow(QMainWindow):
         self.perceptual_context_panel.composition_changed.connect(
             self.perceptual_context_panel.refresh
         )
+        self.visual_score_panel.composition_changed.connect(
+            self.visual_score_panel.refresh
+        )
         for signal in (
             self.generators_panel.composition_changed,
             self.layer_panel.layers_changed,
@@ -406,6 +417,7 @@ class MainWindow(QMainWindow):
             self.asset_library_panel.composition_changed,
             self.visual_grammar_panel.composition_changed,
             self.perceptual_context_panel.composition_changed,
+            self.visual_score_panel.composition_changed,
             self.deck_panel.action_requested,
             self.deck_panel.loop_changed,
             self.deck_panel.lock_changed,
@@ -1348,6 +1360,7 @@ class MainWindow(QMainWindow):
             self.performance_timeline_panel.refresh(force=True)
             self.visual_grammar_panel.refresh()
             self.perceptual_context_panel.refresh()
+            self.visual_score_panel.refresh()
             event_type = str(timeline_snapshot["last_event_type"])
             if event_type in {"scene_recall", "transition_cue"}:
                 self.deck_panel.refresh()
@@ -1470,6 +1483,7 @@ class MainWindow(QMainWindow):
         self.performance_timeline_panel.refresh(force=True)
         self.visual_grammar_panel.refresh()
         self.perceptual_context_panel.refresh()
+        self.visual_score_panel.refresh()
         self.effects_panel.sync_from_settings()
         self.generators_panel.refresh()
         self.automation_panel.set_running(False, ui_text("READY"))
