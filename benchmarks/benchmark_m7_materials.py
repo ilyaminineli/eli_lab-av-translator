@@ -7,8 +7,8 @@ import platform
 import statistics
 import sys
 import time
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 
@@ -134,7 +134,10 @@ def run_benchmarks(warmups: int = 3, repeats: int = 25) -> dict[str, object]:
         "notes": [
             "These are CPU-side generation/raster timings, not end-to-end compositor FPS.",
             "Run on the target Windows machine and retain the JSON artifact for comparison.",
-            "M7-G GPU acceptance still requires a real GL 3.3 context and separate preview/projector measurements.",
+            (
+                "M7-G GPU acceptance still requires a real GL 3.3 context "
+                "and separate preview/projector measurements."
+            ),
         ],
     }
 

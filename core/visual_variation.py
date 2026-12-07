@@ -46,7 +46,10 @@ def _scalar(value: object, label: str) -> str | int | float | bool:
             raise ValueError(f"{label} must be within ±1,000,000,000.")
         return value
     if isinstance(value, float):
-        if not math.isfinite(value) or not -MAX_VARIATION_FIELD_VALUE <= value <= MAX_VARIATION_FIELD_VALUE:
+        if (
+            not math.isfinite(value)
+            or not -MAX_VARIATION_FIELD_VALUE <= value <= MAX_VARIATION_FIELD_VALUE
+        ):
             raise ValueError(f"{label} must be finite and within ±1,000,000,000.")
         return value
     if isinstance(value, str) and len(value) <= 128:
@@ -502,7 +505,7 @@ class VisualVariationEngine:
 
     @staticmethod
     def _path_seed(root_seed: int, path: str) -> int:
-        encoded = f"{root_seed}:{path}".encode("utf-8")
+        encoded = f"{root_seed}:{path}".encode()
         return int.from_bytes(hashlib.sha256(encoded).digest()[:8], "big")
 
     @staticmethod

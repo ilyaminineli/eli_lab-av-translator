@@ -132,7 +132,7 @@ class GeneratorRasterizer:
                 target_height / self.height,
             )
             if generator_type == "geometry":
-                self._draw_geometry(painter, settings)
+                self._draw_geometry(painter, settings, layer_id)
             elif generator_type == "text":
                 self._draw_text(painter, settings)
             elif generator_type == "waveform":
@@ -149,7 +149,7 @@ class GeneratorRasterizer:
                         "seed": settings.get("seed", 1138),
                     },
                 )
-                self._draw_geometry(painter, fallback_settings)
+                self._draw_geometry(painter, fallback_settings, layer_id)
         finally:
             painter.end()
         rgba = image.bits().tobytes()
@@ -209,7 +209,9 @@ class GeneratorRasterizer:
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         return pen
 
-    def _draw_geometry(self, painter: QPainter, settings: dict[str, Any]) -> None:
+    def _draw_geometry(
+        self, painter: QPainter, settings: dict[str, Any], layer_id: str
+    ) -> None:
         width = self.width
         height = self.height
         center = QPointF(width / 2.0, height / 2.0)
