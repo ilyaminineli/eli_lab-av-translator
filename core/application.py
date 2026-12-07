@@ -2264,6 +2264,10 @@ class Application:
             source_id="live_audio",
             timestamp=self._audio_last_received_at,
             freshness_seconds=1.5,
+            provenance={
+                "capture_source": self.audio_capture.source_kind,
+                "application_adapter": "AudioCapture",
+            },
         )
         audio_results = self.music_intelligence.apply_audio_mappings(
             now=self._audio_last_received_at
