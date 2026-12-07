@@ -147,6 +147,18 @@ def test_music_event_json_is_bounded_and_rejects_malformed_input() -> None:
         MusicEvent.from_json('"' + ("x" * 9000) + '"')
 
 
+def test_event_metadata_has_an_aggregate_size_limit() -> None:
+    large_metadata = {
+        f"field-{index}": "x" * 1000
+        for index in range(10)
+    }
+    with pytest.raises(ValueError, match="8 KiB limit"):
+        music_event(
+            event_id="oversized-payload",
+            payload=large_metadata,
+        ).normalize()
+
+
 def test_ingress_rejects_duplicate_and_stale_events() -> None:
     service = MusicIntelligenceService()
     event = music_event()
@@ -278,9 +290,23 @@ def test_offline_provider_results_are_stored_atomically_as_pending_hypotheses() 
                 )
             ]
 
+    provider_result = OfflineHypothesis(
+        hypothesis_id="provider-hypothesis-01",
+        event_kind="section_enter",
+        payload={"section_id": "breakdown"},
+        confidence=0.68,
+        evidence={"novelty": 0.74},
+        provenance={"model": "fixture-model"},
+    )
+    original_provider = FixtureProvider()
+
+    def return_original(source, *, provenance):
+        return [provider_result]
+
+    original_provider.analyze = return_original
     service = MusicIntelligenceService()
     identities = service.analyze_offline(
-        FixtureProvider(),
+        original_provider,
         "rehearsal.wav",
         provenance={"session": "rehearsal-01"},
     )
@@ -292,6 +318,7 @@ def test_offline_provider_results_are_stored_atomically_as_pending_hypotheses() 
     assert hypothesis.provenance["provider_id"] == "fixture-segmenter"
     assert hypothesis.provenance["analysis_mode"] == "offline"
     assert hypothesis.provenance["session"] == "rehearsal-01"
+    assert "provider_id" not in provider_result.provenance
 
 
 def test_offline_provider_invalid_batch_does_not_partially_mutate_score() -> None:
@@ -517,6 +544,18 @@ def test_visual_score_round_trip_keeps_facts_hypotheses_and_rules_separate() -> 
     assert service.score.events == []
     assert service.score.mapping_rules == []
     assert service.score.hypotheses == []
+
+
+def test_visual_score_event_identity_is_source_scoped() -> None:
+    first = music_event(event_id="shared-id")
+    second = music_event(event_id="shared-id")
+    second.source_id = "different-sequencer"
+    score = VisualScore(events=[first, second])
+    assert len(score.to_dict()["events"]) == 2
+
+    duplicate = music_event(event_id="shared-id")
+    with pytest.raises(ValueError, match="duplicate source/event IDs"):
+        VisualScore(events=[first, duplicate]).to_dict()
 
 
 def test_visual_score_persistence_is_additive_for_new_and_legacy_projects(
