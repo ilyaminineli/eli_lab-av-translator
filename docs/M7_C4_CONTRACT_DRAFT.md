@@ -418,3 +418,12 @@ A deterministic seed makes a stochastic choice reproducible; it does not authori
 ## 21. Planning failure and purity fallback
 
 The detached `plan_with_fallback()` experiment verifies a revision-matched value-only sandbox snapshot before planning, catches planner exceptions, and detects any accidental write to the retained composition. On failure it restores the previous values/revision and returns a bounded report that identifies the stage/error and prescribes `retain_last_valid_composition`. It uses no clock or timer; production planning budgets remain owned by the existing application scheduler.
+
+
+## 22. Event-driven planning trigger contract
+
+The detached `planning_triggers.py` classifier accepts only source-accepted, valid, nonduplicate semantic events. Eligible triggers include authored/structured section, phrase, motif and score-cue events; composition revisions; performer lock/override/freeze/proposal/hold/release actions; accepted C2 perceptual threshold/invalidation events; runtime safety/capability/resource-band changes; and an externally issued bounded planning opportunity from the existing Application scheduler.
+
+Raw audio frames and render frames are never planning triggers. Inferred music hypotheses are not promoted to authored triggers. Duplicate detection, source validity, and sequence order remain the responsibility of their upstream event owner; this classifier owns no queue or timebase. No C4 timer, frame-loop callback or private scheduler is permitted.
+
+The final detached suite, including this trigger contract probe and the failure/purity guard, reports 98 local passes with `compileall` successful. No live Application event integration has been implemented.
