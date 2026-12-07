@@ -380,3 +380,31 @@ def test_audio_timed_pattern_audition_is_rejected_without_authored_musical_clock
 
     assert success is False
     assert "authored musical bar/beat time" in message
+
+def test_explicit_performer_cue_can_override_automatic_window_and_reestablish_it() -> None:
+    app, object_id = _app_with_target()
+    layer = app.composition.get_layer("mapped-object-layer")
+    app.automation._manual_layer_until[layer.id] = 10_000.0
+    overridden: list[str] = []
+    app.notify_layer_manual_override = lambda layer_id: overridden.append(layer_id)
+    cue = VisualCue(
+        source_id="performer-midi",
+        source_class="performer",
+        source_record_id="performer-fade",
+        mapping_id="mapping-performer",
+        target_type="visual_object",
+        target_id=object_id,
+        target_object_ids=[object_id],
+        action="fade",
+        mode="event",
+        time_basis="performance_monotonic",
+        timestamp_monotonic=1000.0,
+        value=0.9,
+        units="opacity",
+    )
+
+    success, _message = app._execute_visual_cue(cue)
+
+    assert success is True
+    assert layer.opacity == 0.9
+    assert overridden == [layer.id]
