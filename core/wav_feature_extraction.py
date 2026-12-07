@@ -42,6 +42,10 @@ class WavFeatureFrameExtractor:
                 raise ValueError(f"WAV extractor {label} must be {low}–{high}.")
         if hop_size > frame_size:
             raise ValueError("WAV extractor hop_size cannot exceed frame_size.")
+        if frame_size * batch_size > 8_388_608:
+            raise ValueError(
+                "WAV extractor frame_size × batch_size exceeds its bounded workspace."
+            )
         self.frame_size = frame_size
         self.hop_size = hop_size
         self.batch_size = batch_size
