@@ -416,6 +416,43 @@ class PerformanceTimeline:
         self.state_revision += 1
         return item.event_id
 
+    def add_events_atomic(
+        self,
+        events: list[PerformanceTimelineEvent | dict[str, object]],
+    ) -> list[str]:
+        """Validate and append a bounded event batch without partial writes."""
+        if not isinstance(events, list) or not events:
+            raise ValueError("Atomic timeline addition requires a non-empty event list.")
+        if len(self.events) + len(events) > MAX_TMLN_EVTS:
+            raise ValueError(f"A timeline can contain at most {MAX_TMLN_EVTS} events.")
+        staged: list[PerformanceTimelineEvent] = []
+        event_ids = {item.event_id for item in self.events}
+        visual_ids = {
+            str(item.payload["event"]["event_id"])
+            for item in self.events
+            if item.event_type == "visual_event"
+        }
+        for raw in events:
+            item = (
+                PerformanceTimelineEvent.from_dict(raw.to_dict())
+                if isinstance(raw, PerformanceTimelineEvent)
+                else PerformanceTimelineEvent.from_dict(raw)
+            )
+            if item.event_id in event_ids:
+                raise ValueError(f"Duplicate timeline event ID: {item.event_id}")
+            event_ids.add(item.event_id)
+            if item.event_type == "visual_event":
+                visual_id = str(item.payload["event"]["event_id"])
+                if visual_id in visual_ids:
+                    raise ValueError(f"Duplicate visual event ID: {visual_id}")
+                visual_ids.add(visual_id)
+            staged.append(item)
+        self.events.extend(staged)
+        self._sort_events()
+        self.definition_revision += 1
+        self.state_revision += 1
+        return [item.event_id for item in staged]
+
     def update_event(
         self,
         event_id: str,
