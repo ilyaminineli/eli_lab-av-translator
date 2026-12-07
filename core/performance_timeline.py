@@ -378,6 +378,15 @@ class PerformanceTimelineEvent:
         return self.bar, self.beat
 
 
+def _embedded_music_identity(item: PerformanceTimelineEvent) -> tuple[str, str] | None:
+    if item.event_type != "music_event":
+        return None
+    event = item.payload.get("event")
+    if not isinstance(event, dict):
+        return None
+    return str(event.get("source_id", "")), str(event.get("event_id", ""))
+
+
 class PerformanceTimeline:
     """Bar/beat event list with a one-shot, transport-following playback cursor."""
 
@@ -425,6 +434,15 @@ class PerformanceTimeline:
                 for existing in self.events
             ):
                 raise ValueError(f"Duplicate visual event ID: {visual_id}")
+        music_identity = _embedded_music_identity(item)
+        if music_identity and any(
+            _embedded_music_identity(existing) == music_identity
+            for existing in self.events
+        ):
+            raise ValueError(
+                "Duplicate music event ID: "
+                f"{music_identity[0]}/{music_identity[1]}"
+            )
         self.events.append(item)
         self._sort_events()
         self.definition_revision += 1
@@ -460,6 +478,16 @@ class PerformanceTimeline:
                 for existing in self.events
             ):
                 raise ValueError(f"Duplicate visual event ID: {visual_id}")
+        music_identity = _embedded_music_identity(item)
+        if music_identity and any(
+            existing.event_id != event_id
+            and _embedded_music_identity(existing) == music_identity
+            for existing in self.events
+        ):
+            raise ValueError(
+                "Duplicate music event ID: "
+                f"{music_identity[0]}/{music_identity[1]}"
+            )
         self.events[index] = item
         self._sort_events()
         self.definition_revision += 1
@@ -642,6 +670,7 @@ class PerformanceTimeline:
         raw_events = values.get("events", []) if isinstance(values, dict) else []
         result: list[PerformanceTimelineEvent] = []
         seen: set[str] = set()
+        seen_music: set[tuple[str, str]] = set()
         if isinstance(raw_events, list):
             for raw in raw_events[:MAX_TMLN_EVTS]:
                 if not isinstance(raw, dict):
@@ -652,7 +681,12 @@ class PerformanceTimeline:
                     continue
                 if item.event_id in seen:
                     continue
+                music_identity = _embedded_music_identity(item)
+                if music_identity and music_identity in seen_music:
+                    continue
                 seen.add(item.event_id)
+                if music_identity:
+                    seen_music.add(music_identity)
                 result.append(item)
         self.events = result
         self._sort_events()
