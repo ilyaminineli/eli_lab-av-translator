@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from core.composition import Layer
 from core.layer_manager import LayerManager
-from core.visual_grammar import MotionGesture, VisualPattern
+from core.visual_grammar import MotionGesture
 
 MAX_AUDITION_RESTORE_FIELDS = 8
 MAX_AUDITION_PATTERN_STATES = 256
