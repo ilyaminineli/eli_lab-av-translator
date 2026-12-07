@@ -305,3 +305,50 @@ def test_required_safe_region_is_a_hard_candidate_constraint() -> None:
     assert evaluation.accepted is False
     assert evaluation.score == 0.0
     assert evaluation.hard_violations
+
+def test_perceptual_context_persists_through_project_set_and_embedded_scene(tmp_path) -> None:
+    from core.performance_environment import PerformanceScene, PerformanceSetStore
+    from core.project_manager import ProjectManager
+
+    composition = Composition(name="Authored perception")
+    composition.perceptual_context = PerceptualContext(
+        density_min=0.18,
+        density_max=0.58,
+        attention_mode="focused",
+        minimum_negative_space=0.32,
+        maximum_motion_activity=0.62,
+        safe_region=(0.08, 0.07, 0.84, 0.86),
+        minimum_safe_region_clearance=0.95,
+        require_safe_region_clearance=True,
+        maximum_foreground_figures=1,
+        revision=9,
+    )
+
+    project_path = tmp_path / "perceptual-context.eliav"
+    ProjectManager().save(project_path, composition)
+    restored_project, _metadata = ProjectManager().load(project_path)
+    assert restored_project.perceptual_context == composition.perceptual_context
+
+    scene = PerformanceScene(
+        scene_id="perception-scene",
+        label="Perception scene",
+        snapshot={"composition": composition.to_dict(), "decks": []},
+    )
+    set_payload = PerformanceSetStore.build_payload(
+        composition=composition.to_dict(),
+        decks=[],
+        effects={},
+        automation_settings={},
+        performance_settings={},
+        scenes=[scene],
+        midi_mappings=[],
+    )
+    set_path = tmp_path / "perceptual-context.eliset"
+    PerformanceSetStore.save(set_path, set_payload)
+    restored_set = PerformanceSetStore.load(set_path)
+    set_composition = Composition.from_dict(restored_set["composition"])
+    assert set_composition.perceptual_context == composition.perceptual_context
+
+    embedded = PerformanceScene(**restored_set["scenes"][0])
+    embedded_composition = Composition.from_dict(embedded.snapshot["composition"])
+    assert embedded_composition.perceptual_context == composition.perceptual_context
