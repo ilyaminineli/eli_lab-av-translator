@@ -55,7 +55,7 @@ def _object(
     object_id,
     *,
     layer_id=None,
-    role="support",
+    role="background_environment",
     bounds=None,
     visible=True,
     opacity=1.0,
@@ -117,9 +117,9 @@ def test_baseline_metrics_separate_coverage_overlap_and_negative_space():
 def test_role_distribution_is_authored_metadata_not_inferred_from_luminance():
     snapshot = _snapshot(
         [
-            _object("anchor", role="foreground"),
-            _object("field", role="background", luminance=0.95),
-            _object("accent", role="accent", luminance=0.02),
+            _object("anchor", role="foreground_anchor"),
+            _object("field", role="background_environment", luminance=0.95),
+            _object("accent", role="foreground_accent", luminance=0.02),
         ]
     )
     context = estimate_perceptual_context(snapshot, now_monotonic_seconds=100.1)
@@ -146,13 +146,13 @@ def test_completely_offscreen_and_invisible_objects_do_not_contribute():
 def test_object_salience_proxy_keeps_correct_object_identity_after_clipping():
     snapshot = _snapshot(
         [
-            _object("outside", role="foreground", bounds=NormalizedRect(3, 3, 0.2, 0.2)),
+            _object("outside", role="foreground_anchor", bounds=NormalizedRect(3, 3, 0.2, 0.2)),
             _object(
                 "small-background",
-                role="background",
+                role="background_environment",
                 bounds=NormalizedRect(0.1, 0.1, 0.1, 0.1),
             ),
-            _object("large-anchor", role="foreground", bounds=NormalizedRect(0.2, 0.2, 0.6, 0.6)),
+            _object("large-anchor", role="foreground_anchor", bounds=NormalizedRect(0.2, 0.2, 0.6, 0.6)),
         ]
     )
     context = estimate_perceptual_context(snapshot, now_monotonic_seconds=100.1)
@@ -237,7 +237,7 @@ def test_context_round_trip_preserves_method_source_freshness_and_evidence():
         captured_at_monotonic_seconds=99.8,
     )
     context = estimate_perceptual_context(
-        _snapshot([_object("primary", role="foreground")], raster=raster),
+        _snapshot([_object("primary", role="foreground_anchor")], raster=raster),
         now_monotonic_seconds=100.0,
     )
     restored = type(context).from_dict(context.to_dict())
@@ -418,7 +418,7 @@ def test_from_composition_reads_stable_visual_object_identity_without_mutation()
     visual = SimpleNamespace(
         object_id="object-1",
         layer_id="layer-1",
-        role="foreground",
+        role="foreground_anchor",
         material="procedural",
     )
     composition = FakeComposition(1920, 1080, [layer], {"object-1": visual})
@@ -441,8 +441,10 @@ def test_context_models_do_not_import_application_qt_renderer_or_clock_owners():
     import ast
     from pathlib import Path
 
-    source = Path(__file__).with_name("test_perceptual_intelligence.py").with_name(
-        "perceptual_intelligence.py"
+    source = (
+        Path(__file__).resolve().parents[1]
+        / "core"
+        / "perceptual_intelligence.py"
     ).read_text(encoding="utf-8")
     tree = ast.parse(source)
     forbidden = {
@@ -730,7 +732,7 @@ def test_composition_adapter_uses_content_revision_token_when_no_counter_exists(
         visual = SimpleNamespace(
             object_id="object-a",
             layer_id="layer-a",
-            role="foreground",
+            role="foreground_anchor",
             material="procedural",
         )
         return FakeComposition(1920, 1080, [layer], {"object-a": visual})
