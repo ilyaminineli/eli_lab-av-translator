@@ -7,7 +7,6 @@ from uuid import uuid4
 
 from config import VID_DECK_IDS
 from core.performance_macros import PERF_MACRO_IDS
-from core.music_intelligence import VisualCue
 from core.visual_model import VisualEvent
 from effects.settings import PSETS
 from generators.palettes import palette_names
@@ -474,19 +473,13 @@ class PerformanceTimeline:
         if isinstance(changes, PerformanceTimelineEvent):
             item = changes
         elif self.event_type == "visual_cue":
-            cue = VisualCue.from_dict(self.payload.get("cue"))
-            if cue.time_basis != "authored_music" or cue.musical_position is None:
-                raise ValueError(
-                    "Performance Timeline cues require authored-musical bar/beat time."
-                )
-            cue_bar = int(cue.musical_position["bar"])
-            cue_beat = float(cue.musical_position["beat"])
-            timeline_beat = int(cue_beat) + (1 if cue_beat > int(cue_beat) else 0)
-            if cue_bar != self.bar or timeline_beat != self.beat:
-                raise ValueError(
-                    "Visual cue position must map to its Performance Timeline bar/beat."
-                )
-            self.payload = {"cue": cue.to_dict()}
+            cue_id = str(self.payload.get("cue_id", "")).strip()
+            score_id = str(self.payload.get("score_id", "")).strip()
+            if not cue_id or len(cue_id) > 128:
+                raise ValueError("Performance Timeline visual cue requires a cue ID.")
+            if score_id and len(score_id) > 128:
+                raise ValueError("Performance Timeline visual cue score ID is too long.")
+            self.payload = {"cue_id": cue_id, "score_id": score_id}
         else:
             values = existing.to_dict()
             values.update(dict(changes))
