@@ -1748,7 +1748,6 @@ def test_legacy_performance_seconds_payload_migrates_to_typed_hypothesis_field()
     )
     assert legacy.performance_time_seconds == 17.5
     assert "performance_time_seconds" not in legacy.payload
-    legacy.set_status if hasattr(legacy, "set_status") else None
 
 
 def test_audio_observation_metadata_preserves_unknown_confidence_and_feature_provenance() -> None:
