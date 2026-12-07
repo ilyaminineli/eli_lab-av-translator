@@ -435,6 +435,25 @@ def test_timeline_music_event_uses_existing_bar_beat_cursor() -> None:
         ).normalize()
 
 
+
+def test_timeline_rejects_duplicate_embedded_music_event_ids() -> None:
+    timeline = PerformanceTimeline()
+    event = music_event(event_id="same-semantic-id")
+    for timeline_id in ("music-line-a", "music-line-b"):
+        item = PerformanceTimelineEvent(
+            event_id=timeline_id,
+            bar=1,
+            beat=1,
+            event_type="music_event",
+            payload={"event": event.to_dict()},
+        )
+        if timeline_id == "music-line-a":
+            timeline.add_event(item)
+        else:
+            with pytest.raises(ValueError, match="Duplicate music event ID"):
+                timeline.add_event(item)
+
+
 def test_sonata_music_event_route_is_additive_and_legacy_routes_remain_valid() -> None:
     adapter = OSCProtocolAdapter()
     started = adapter.decode(
@@ -552,6 +571,7 @@ def test_rewind_rearms_timeline_and_per_pass_music_events() -> None:
         clock_domain="bar_beat",
         musical_time={"bar": 1, "beat": 1},
         payload={},
+        replay_policy="never",
     )
     app.music_intelligence.ingest(event, received_at=100.0, now=100.0)
     success, _ = app._apply_music_event(event)
