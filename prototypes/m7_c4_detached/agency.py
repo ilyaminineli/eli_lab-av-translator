@@ -113,6 +113,8 @@ def authorize_candidate(
         blockers.append(f"strategy is not authorized by the VisualBrief: {strategy_id}")
     if not safety_validation_passed:
         blockers.append("runtime safety validation has not passed")
+    if candidate.stochastic_variation and not snapshot.artist.stochastic_variation_allowed:
+        blockers.append("stochastic variation is not authorized by the VisualBrief or performer")
     if candidate.kind == "hold":
         return AgencyDecision(
             authorized_for_proposal=not blockers,
