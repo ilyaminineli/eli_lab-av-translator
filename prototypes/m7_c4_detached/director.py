@@ -130,6 +130,7 @@ class PlanningSnapshot:
     track_id: str = "prototype-track"
     scene_id: str = "prototype-scene"
     phrase_id: str = "prototype-phrase"
+    stochastic_variation_allowed: bool = True
 
     def __post_init__(self) -> None:
         if self.composition_revision < 0:
@@ -141,6 +142,8 @@ class PlanningSnapshot:
             for value in (self.work_id, self.track_id, self.scene_id, self.phrase_id)
         ):
             raise ValueError("Snapshot work, track, scene and phrase IDs are required.")
+        if not isinstance(self.stochastic_variation_allowed, bool):
+            raise ValueError("Stochastic variation permission must be boolean.")
         if self.intent.trigger_id != self.trigger_id:
             raise ValueError("Snapshot and intent trigger IDs must match.")
         object.__setattr__(
@@ -192,6 +195,7 @@ class DirectorCandidate:
     summary: str
     changes: tuple[ParameterChange, ...]
     estimated_resource_cost: float
+    stochastic_variation: bool = False
 
     def __post_init__(self) -> None:
         if not self.candidate_id or not self.trigger_id or not self.summary:
@@ -206,7 +210,9 @@ class DirectorCandidate:
             "estimated_resource_cost",
             _finite_unit(self.estimated_resource_cost, "estimated_resource_cost"),
         )
-        if self.kind == "hold" and self.changes:
+        if not isinstance(self.stochastic_variation, bool):
+            raise ValueError("Candidate stochastic_variation must be boolean.")
+        if self.kind == "hold" and (self.changes or self.stochastic_variation):
             raise ValueError("A hold candidate cannot contain mutations.")
         if self.kind != "hold" and not self.changes:
             raise ValueError("A mutating candidate must contain at least one change.")
@@ -285,6 +291,7 @@ class DirectorDecision:
     object_ids: tuple[str, ...] = ()
     target_object_ids: tuple[str, ...] = ()
     parameter_changes: tuple[ParameterChange, ...] = ()
+    stochastic_variation_used: bool = False
     override_state: tuple[str, ...] = ()
     undo_payload: tuple[ParameterChange, ...] = ()
     replay_fingerprint: str = ""
@@ -351,7 +358,11 @@ class DetachedDirector:
             )
             rng = random.Random(candidate_seed)
             target = snapshot.intent.target_activity
-            jitter = rng.uniform(-0.025, 0.025)
+            jitter = (
+                rng.uniform(-0.025, 0.025)
+                if snapshot.stochastic_variation_allowed
+                else 0.0
+            )
             after = min(1.0, max(0.0, item.activity + (target - item.activity) * 0.6 + jitter))
             if math.isclose(after, item.activity, abs_tol=1e-9):
                 continue
@@ -364,6 +375,7 @@ class DetachedDirector:
                     0.08,
                     f"Adjust {item.object_id} toward the authored activity intent.",
                     seed=candidate_seed,
+                    stochastic_variation=snapshot.stochastic_variation_allowed,
                 )
             )
 
@@ -411,6 +423,8 @@ class DetachedDirector:
             reasons.append("generator version is not supported")
         if candidate.kind != "hold" and snapshot.source_confidence < MIN_ACTION_CONFIDENCE:
             reasons.append("source confidence is below the action threshold")
+        if candidate.stochastic_variation and not snapshot.stochastic_variation_allowed:
+            reasons.append("stochastic variation is not authorized by the planning snapshot")
         if candidate.estimated_resource_cost > snapshot.resource_budget:
             reasons.append("resource estimate exceeds the available budget")
         if len(candidate.changes) > MAX_CHANGES_PER_CANDIDATE:
@@ -604,6 +618,7 @@ class DetachedDirector:
             snapshot.scene_id,
             snapshot.phrase_id,
             snapshot.seed,
+            snapshot.stochastic_variation_allowed,
             snapshot.current_density,
             snapshot.resource_budget,
             tuple(
@@ -657,6 +672,7 @@ class DetachedDirector:
             object_ids=tuple(item.object_id for item in snapshot.objects),
             target_object_ids=target_ids,
             parameter_changes=selected.changes,
+            stochastic_variation_used=selected.stochastic_variation,
             override_state=override_state,
             undo_payload=selected.changes,
             replay_fingerprint=_stable_id(
@@ -680,6 +696,7 @@ class DetachedDirector:
         summary: str,
         *,
         seed: int | None = None,
+        stochastic_variation: bool = False,
     ) -> DirectorCandidate:
         change_key = ";".join(
             f"{item.object_id}:{item.path}:{item.before:.9f}:{item.after:.9f}"
@@ -706,6 +723,7 @@ class DetachedDirector:
             kind,
             change_key,
             self.generator_version,
+            stochastic_variation,
         )
         return DirectorCandidate(
             candidate_id=candidate_id,
@@ -717,6 +735,7 @@ class DetachedDirector:
             summary=summary,
             changes=changes,
             estimated_resource_cost=cost,
+            stochastic_variation=stochastic_variation,
         )
 
 
