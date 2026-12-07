@@ -478,6 +478,57 @@ class Application:
             modifier_engine.clear_layer(layer_id)
         return self.layer_manager.remove_layer(layer_id)
 
+    def on_visual_operation_committed(self, receipt: object) -> None:
+        """Attach application-owned services to newly committed layer realizations.
+
+        Composition commits are intentionally renderer-independent. This
+        application boundary performs the same post-create registration needed
+        by live generators and AUTO PERF without putting runtime handles into
+        VisualObject or Composition.
+        """
+        layer_ids = tuple(str(value) for value in getattr(receipt, "created_layer_ids", ()))
+        for layer_id in layer_ids:
+            layer = self.composition.get_layer(layer_id)
+            if layer is None:
+                _LOG.error(
+                    "Visual operation %s committed missing layer %s",
+                    getattr(receipt, "operation_id", "unknown"),
+                    layer_id,
+                )
+                continue
+            install_default_performance_macro_modifiers([layer])
+            if layer.source_type == "generator":
+                try:
+                    self._request_generator_raster(layer)
+                except (OSError, RuntimeError, TypeError, ValueError):
+                    _LOG.exception(
+                        "Could not request initial raster for visual operation layer %s",
+                        layer.id,
+                    )
+            self.events.publish("layer.added", layer=layer)
+            if layer.source_type == "generator":
+                self.events.publish("generator.added", layer=layer)
+
+        # AUTO PERF keeps a direct reference to the ordered layer list. Rebind
+        # it after the atomic multi-layer append, just as on scene/project restore.
+        try:
+            self.automation.update_layers(self.composition.layers)
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            _LOG.exception("Could not refresh AUTO PERF after visual operation")
+
+        self.events.publish(
+            "visual.operation.committed",
+            operation=str(getattr(receipt, "operation", "")),
+            operation_id=str(getattr(receipt, "operation_id", "")),
+            source_object_ids=tuple(
+                str(value) for value in getattr(receipt, "source_object_ids", ())
+            ),
+            created_object_ids=tuple(
+                str(value) for value in getattr(receipt, "created_object_ids", ())
+            ),
+            created_layer_ids=layer_ids,
+        )
+
     def reset_project(self) -> None:
         if self.performance_mode.enabled:
             self.stop_performance_mode()
