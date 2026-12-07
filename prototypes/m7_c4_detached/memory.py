@@ -83,6 +83,14 @@ class MemoryEntry:
             raise ValueError("Memory seed must be an unsigned 64-bit integer.")
         if not 0 <= self.seed <= 18_446_744_073_709_551_615:
             raise ValueError("Memory seed must be an unsigned 64-bit integer.")
+        if not isinstance(self.score_vector, (tuple, list)):
+            raise ValueError("Memory score vector must be a sequence.")
+        if not isinstance(self.evaluation_evidence, (tuple, list)):
+            raise ValueError("Memory evaluation evidence must be a sequence.")
+        if not isinstance(self.object_ids, (tuple, list)):
+            raise ValueError("Memory object references must be a sequence.")
+        if not isinstance(self.target_object_ids, (tuple, list)):
+            raise ValueError("Memory target references must be a sequence.")
         score_vector = tuple(self.score_vector)
         evaluation_evidence = tuple(self.evaluation_evidence)
         if len(score_vector) != 7:
@@ -120,10 +128,11 @@ class MemoryEntry:
             raise ValueError("Memory entry must be an object.")
         allowed = set(cls.__dataclass_fields__)
         values = {key: value for key, value in raw.items() if key in allowed}
-        values["score_vector"] = tuple(values.get("score_vector", ()))
-        values["evaluation_evidence"] = tuple(values.get("evaluation_evidence", ()))
-        values["object_ids"] = tuple(values.get("object_ids", ()))
-        values["target_object_ids"] = tuple(values.get("target_object_ids", ()))
+        for key in ("score_vector", "evaluation_evidence", "object_ids", "target_object_ids"):
+            value = values.get(key, ())
+            if not isinstance(value, (list, tuple)):
+                raise ValueError(f"Memory {key} must be a sequence.")
+            values[key] = tuple(value)
         return cls(**values)
 
 
