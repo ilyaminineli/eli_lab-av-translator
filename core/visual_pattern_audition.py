@@ -60,9 +60,15 @@ class VisualPatternAuditionService:
         for name, value in (("enabled", enabled), ("hold", hold), ("frozen", frozen)):
             if value is not None and not isinstance(value, bool):
                 raise ValueError(f"Visual pattern {name} control must be boolean.")
-        if enabled is False and state.restore_values:
-            self.cancel(pattern_id)
-        if enabled is not None:
+        if enabled is False:
+            state.enabled = False
+            if state.restore_values:
+                try:
+                    self.cancel(pattern_id)
+                except Exception as exc:
+                    state.last_result = f"disabled; restoration blocked: {exc}"
+                    raise
+        elif enabled is not None:
             state.enabled = enabled
         if hold is not None:
             state.hold = hold
