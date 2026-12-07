@@ -1,0 +1,563 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from core.application import Application
+from core.composition import Composition
+from core.event_bus import EventBus
+from core.music_intelligence import (
+    AUDIO_FEATURE_IDS,
+    AudioObservation,
+    MappingRule,
+    MusicEvent,
+    MusicIntelligenceService,
+    OfflineHypothesis,
+    VisualScore,
+)
+from core.osc_protocol import OSCProtocolAdapter
+from core.performance_control import PerformanceControlState
+from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
+from core.performance_transport import InternalTransport
+from core.visual_model import VisualMotif
+
+
+def music_event(
+    event_id: str = "event-001",
+    *,
+    event_kind: str = "motif_enter",
+    source_class: str = "authored_fact",
+    clock_domain: str = "bar_beat",
+    musical_time: dict[str, int | float] | None = None,
+    payload: dict[str, object] | None = None,
+    replay_policy: str = "per_pass",
+    duplicate_policy: str = "reject",
+) -> MusicEvent:
+    return MusicEvent(
+        event_id=event_id,
+        source_id="sonic_pi",
+        source_class=source_class,
+        event_kind=event_kind,
+        payload=payload or {"motif_id": "motif-alpha"},
+        clock_domain=clock_domain,
+        musical_time=(
+            {"bar": 1, "beat": 1.0}
+            if clock_domain == "bar_beat" and musical_time is None
+            else (musical_time or {})
+        ),
+        replay_policy=replay_policy,
+        duplicate_policy=duplicate_policy,
+    )
+
+
+def motif_mapping(
+    *,
+    rule_id: str = "map-motif-alpha",
+    source_class: str = "authored_fact",
+    allow_inferred: bool = False,
+) -> MappingRule:
+    return MappingRule(
+        rule_id=rule_id,
+        source_kind="event",
+        target_kind="visual_motif",
+        target_id="payload.motif_id",
+        source_unit="semantic_event",
+        target_unit="motif_id",
+        event_kind="motif_enter",
+        source_class=source_class,
+        mode="trigger",
+        clock_domain="any",
+        allow_inferred=allow_inferred,
+    )
+
+
+def test_music_event_requires_explicit_clock_and_bounded_confidence() -> None:
+    valid = music_event()
+    valid.normalize()
+    assert valid.musical_time == {"bar": 1, "beat": 1.0}
+
+    with pytest.raises(ValueError, match="bar and beat"):
+        MusicEvent(
+            event_id="no-time",
+            source_id="sonic_pi",
+            source_class="authored_fact",
+            event_kind="section_enter",
+        ).normalize()
+
+    with pytest.raises(ValueError, match="confidence"):
+        music_event().__class__(
+            **{
+                **music_event().to_dict(),
+                "confidence": 1.1,
+            }
+        ).normalize()
+
+    with pytest.raises(ValueError, match="Immediate"):
+        MusicEvent(
+            event_id="ambiguous-clock",
+            source_id="sonic_pi",
+            source_class="authored_fact",
+            event_kind="section_enter",
+            clock_domain="immediate",
+            musical_time={"bar": 1, "beat": 1},
+        ).normalize()
+
+
+def test_music_event_json_is_bounded_and_rejects_malformed_input() -> None:
+    event = music_event()
+    restored = MusicEvent.from_json(json.dumps(event.to_dict()))
+    assert restored.event_id == event.event_id
+
+    with pytest.raises(ValueError, match="valid JSON"):
+        MusicEvent.from_json("{not-json")
+
+    with pytest.raises(ValueError, match="8 KiB"):
+        MusicEvent.from_json('"' + ("x" * 9000) + '"')
+
+
+def test_ingress_rejects_duplicate_and_stale_events() -> None:
+    service = MusicIntelligenceService()
+    event = music_event()
+    accepted = service.ingest(event, received_at=10.0, now=10.1)
+    assert accepted is not None
+    assert accepted.monotonic_timestamp_seconds == 10.0
+
+    with pytest.raises(ValueError, match="Duplicate"):
+        service.ingest(music_event(), received_at=10.2, now=10.2)
+
+    ignored = music_event(event_id="event-ignore", duplicate_policy="ignore")
+    assert service.ingest(ignored, received_at=10.2, now=10.2) is not None
+    assert service.ingest(
+        music_event(event_id="event-ignore", duplicate_policy="ignore"),
+        received_at=10.3,
+        now=10.3,
+    ) is None
+
+    stale = music_event(event_id="stale-event")
+    stale.freshness_seconds = 0.25
+    with pytest.raises(ValueError, match="Stale"):
+        service.ingest(stale, received_at=10.0, now=10.5)
+
+
+def test_authored_motif_entry_activates_only_a_registered_target() -> None:
+    service = MusicIntelligenceService()
+    service.add_mapping_rule(motif_mapping())
+    event = music_event()
+    results = service.apply_event_mappings(
+        event,
+        visual_motif_ids={"motif-alpha"},
+        now=20.0,
+    )
+    assert len(results) == 1
+    assert results[0].target_kind == "visual_motif"
+    assert results[0].target_id == "motif-alpha"
+    assert service.active_motif_id == "motif-alpha"
+
+    assert service.apply_event_mappings(
+        event,
+        visual_motif_ids={"different-motif"},
+        now=20.0,
+    ) == []
+
+
+def test_inferred_hypothesis_is_not_mapped_until_accepted_and_opted_in() -> None:
+    service = MusicIntelligenceService()
+    service.add_mapping_rule(motif_mapping(allow_inferred=False))
+    hypothesis = OfflineHypothesis(
+        hypothesis_id="hypothesis-001",
+        event_kind="motif_enter",
+        payload={"motif_id": "motif-alpha"},
+        confidence=0.76,
+        evidence={"onset_density": 0.81},
+        provenance={"provider": "test-fixture"},
+    )
+    service.add_hypothesis(hypothesis)
+
+    with pytest.raises(ValueError, match="Only an accepted"):
+        hypothesis.to_music_event()
+
+    service.set_hypothesis_status(hypothesis.hypothesis_id, "accepted")
+    promoted = service.promote_hypothesis(hypothesis.hypothesis_id, received_at=30.0)
+    assert promoted.source_class == "offline_inferred_hypothesis"
+    assert promoted.accepted is True
+    assert service.apply_event_mappings(
+        promoted,
+        visual_motif_ids={"motif-alpha"},
+        now=30.0,
+    ) == []
+
+    opted_in = motif_mapping(
+        rule_id="allow-reviewed-inference",
+        source_class="offline_inferred_hypothesis",
+        allow_inferred=True,
+    )
+    service.add_mapping_rule(opted_in)
+    results = service.apply_event_mappings(
+        promoted,
+        visual_motif_ids={"motif-alpha"},
+        now=30.0,
+    )
+    assert len(results) == 1
+    assert results[0].source_class == "offline_inferred_hypothesis"
+
+    # Promotion is idempotent and does not append a duplicate event.
+    assert service.promote_hypothesis(hypothesis.hypothesis_id) is promoted
+
+
+def test_pending_hypotheses_are_editable_and_accepted_hypotheses_are_immutable() -> None:
+    service = MusicIntelligenceService()
+    hypothesis = OfflineHypothesis(
+        hypothesis_id="hypothesis-edit",
+        event_kind="section_enter",
+        payload={"section_id": "intro"},
+    )
+    service.add_hypothesis(hypothesis)
+    service.edit_hypothesis(
+        hypothesis.hypothesis_id,
+        {"confidence": 0.92, "payload": {"section_id": "breakdown"}},
+    )
+    edited = service.score.hypotheses[0]
+    assert edited.confidence == 0.92
+    assert edited.payload["section_id"] == "breakdown"
+
+    service.set_hypothesis_status(hypothesis.hypothesis_id, "accepted")
+    with pytest.raises(ValueError, match="Only pending"):
+        service.edit_hypothesis(hypothesis.hypothesis_id, {"confidence": 0.1})
+
+
+def test_manual_override_blocks_automatic_mapping() -> None:
+    service = MusicIntelligenceService()
+    service.add_mapping_rule(motif_mapping())
+    service.set_manual_override("motif-alpha", True)
+
+    assert service.apply_event_mappings(
+        music_event(),
+        visual_motif_ids={"motif-alpha"},
+        now=40.0,
+    ) == []
+
+    service.set_manual_override("motif-alpha", False)
+    assert service.apply_event_mappings(
+        music_event(event_id="event-after-override"),
+        visual_motif_ids={"motif-alpha"},
+        now=40.0,
+    )
+
+
+def test_audio_feature_mapping_is_fresh_unit_aware_and_non_semantic() -> None:
+    service = MusicIntelligenceService()
+    service.add_mapping_rule(
+        MappingRule(
+            rule_id="rms-to-brightness",
+            source_kind="audio_feature",
+            target_kind="visual_parameter",
+            target_id="master.brightness",
+            source_unit="normalized_amplitude",
+            target_unit="normalized_parameter",
+            feature_id="audio.rms",
+            input_min=0.0,
+            input_max=1.0,
+            output_min=0.2,
+            output_max=0.8,
+            safety_min=0.3,
+            safety_max=0.7,
+            mode="linear",
+            latency_ms=500.0,
+        )
+    )
+    observation = service.update_audio_observation(
+        {"audio.rms": 0.5},
+        timestamp=50.0,
+        freshness_seconds=1.0,
+    )
+    assert observation.fresh(50.1)
+
+    results = service.apply_audio_mappings(now=50.1)
+    assert len(results) == 1
+    assert results[0].target_id == "master.brightness"
+    assert results[0].value == pytest.approx(0.5)
+    assert results[0].source_class == "live_audio_observation"
+    assert service.apply_audio_mappings(now=51.1) == []
+
+    with pytest.raises(ValueError, match="only to numeric visual parameters"):
+        MappingRule(
+            rule_id="audio-cannot-name-motif",
+            source_kind="audio_feature",
+            target_kind="visual_motif",
+            target_id="motif-alpha",
+            source_unit="normalized_amplitude",
+            target_unit="motif_id",
+            feature_id="audio.rms",
+        ).normalize()
+
+
+def test_mapping_priority_conflict_and_safety_policies_are_deterministic() -> None:
+    service = MusicIntelligenceService()
+    for rule_id, priority, output_max in (
+        ("mapping-low", 1, 0.5),
+        ("mapping-high", 10, 1.0),
+    ):
+        service.add_mapping_rule(
+            MappingRule(
+                rule_id=rule_id,
+                source_kind="event",
+                target_kind="visual_parameter",
+                target_id="master.contrast",
+                source_unit="normalized",
+                target_unit="normalized",
+                event_kind="section_enter",
+                source_field="value",
+                mode="linear",
+                output_max=output_max,
+                priority=priority,
+                conflict_policy="highest_priority",
+            )
+        )
+    event = music_event(
+        event_id="section-event",
+        event_kind="section_enter",
+        payload={"section_id": "breakdown", "value": 0.8},
+    )
+    result = service.apply_event_mappings(event, now=60.0)
+    assert len(result) == 1
+    assert result[0].rule_id == "mapping-high"
+    assert result[0].value == pytest.approx(0.8)
+
+    service.score.mapping_rules = [
+        MappingRule(
+            rule_id="mapping-reject-a",
+            source_kind="event",
+            target_kind="visual_parameter",
+            target_id="master.contrast",
+            source_unit="normalized",
+            target_unit="normalized",
+            event_kind="section_enter",
+            source_field="value",
+            conflict_policy="reject",
+        ),
+        MappingRule(
+            rule_id="mapping-reject-b",
+            source_kind="event",
+            target_kind="visual_parameter",
+            target_id="master.contrast",
+            source_unit="normalized",
+            target_unit="normalized",
+            event_kind="section_enter",
+            source_field="value",
+            conflict_policy="reject",
+        ),
+    ]
+    assert service.apply_event_mappings(event, now=60.0) == []
+
+
+def test_replay_policy_is_explicit_and_rewind_passes_are_repeatable() -> None:
+    service = MusicIntelligenceService()
+    per_pass = music_event(event_id="per-pass")
+    service.ingest(per_pass, received_at=70.0, now=70.0)
+    assert service.prepare_execution(per_pass, now=70.1) is not None
+    assert service.prepare_execution(per_pass, now=70.2) is None
+    service.begin_pass()
+    assert service.prepare_execution(per_pass, now=70.3) is not None
+
+    once = music_event(event_id="once-only", replay_policy="once")
+    assert service.prepare_execution(once, now=70.4) is not None
+    assert service.prepare_execution(once, now=70.5) is not None
+    assert service.prepare_execution(once, now=70.6) is None
+
+    never = music_event(event_id="never-replay", replay_policy="never")
+    assert service.prepare_execution(never, now=70.7) is not None
+    assert service.prepare_execution(never, now=70.8) is None
+
+
+def test_visual_score_round_trip_keeps_facts_hypotheses_and_rules_separate() -> None:
+    score = VisualScore(
+        name="IDM rehearsal",
+        events=[music_event()],
+        mapping_rules=[motif_mapping()],
+        hypotheses=[
+            OfflineHypothesis(
+                hypothesis_id="hypothesis-pending",
+                event_kind="phrase_enter",
+                payload={"phrase_id": "phrase-a"},
+                confidence=0.61,
+            )
+        ],
+    )
+    saved = score.to_dict()
+    restored = VisualScore.from_dict(saved)
+    assert restored.name == "IDM rehearsal"
+    assert restored.events[0].source_class == "authored_fact"
+    assert restored.hypotheses[0].status == "pending"
+    assert restored.mapping_rules[0].target_kind == "visual_motif"
+
+    service = MusicIntelligenceService()
+    service.load_score(saved)
+    with pytest.raises(ValueError, match="Duplicate"):
+        service.ingest(music_event(), received_at=80.0, now=80.0)
+
+    # A legacy project with no VisualScore remains a valid empty score.
+    service.load_score({})
+    assert service.score.events == []
+    assert service.score.mapping_rules == []
+    assert service.score.hypotheses == []
+
+
+def test_timeline_music_event_uses_existing_bar_beat_cursor() -> None:
+    event = music_event(
+        event_id="timeline-event",
+        musical_time={"bar": 2, "beat": 3},
+    )
+    timeline = PerformanceTimeline()
+    timeline.add_event(
+        PerformanceTimelineEvent(
+            event_id="music-timeline-001",
+            bar=2,
+            beat=3,
+            event_type="music_event",
+            label="Motif enter",
+            payload={"event": event.to_dict()},
+        )
+    )
+    timeline.arm()
+    assert timeline.tick(2, 2, 4) == []
+    due = timeline.tick(2, 3, 4)
+    assert [item.event_type for item in due] == ["music_event"]
+    assert timeline.tick(2, 3, 4) == []
+
+    with pytest.raises(ValueError, match="bar_beat"):
+        PerformanceTimelineEvent(
+            event_type="music_event",
+            payload={
+                "event": music_event(
+                    event_id="immediate",
+                    clock_domain="immediate",
+                ).to_dict()
+            },
+        ).normalize()
+
+
+def test_sonata_music_event_route_is_additive_and_legacy_routes_remain_valid() -> None:
+    adapter = OSCProtocolAdapter()
+    started = adapter.decode(
+        "/eli_lab/v1/transport/start",
+        ("session-one", 1, 92.0, 4),
+    )
+    assert started.kind == "transport.start"
+
+    event = music_event(event_id="sonata-motif", source_id if False else None) if False else music_event(event_id="sonata-motif")
+    event_payload = json.dumps(event.to_dict(), ensure_ascii=False)
+    decoded = adapter.decode(
+        "/eli_lab/v1/music/event",
+        ("session-one", 2, event_payload),
+    )
+    assert decoded.kind == "music.event"
+    assert MusicEvent.from_json(decoded.payload["event_json"]).event_id == "sonata-motif"
+
+    legacy_tempo = adapter.decode(
+        "/eli_lab/v1/transport/tempo",
+        ("session-one", 3, 124.0),
+    )
+    assert legacy_tempo.kind == "transport.tempo"
+
+    with pytest.raises(ValueError, match="valid JSON"):
+        adapter.decode(
+            "/eli_lab/v1/music/event",
+            ("session-one", 4, "{invalid-json"),
+        )
+
+
+def test_application_dispatches_motif_entry_on_existing_timeline() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.composition = Composition()
+    app.composition.add_visual_motif(
+        VisualMotif(motif_id="motif-alpha", name="Alpha", family="contour")
+    )
+    app.performance_timeline = PerformanceTimeline()
+    app.performance_control = PerformanceControlState()
+    app.transport = InternalTransport()
+    app._external_clock_bar_at = None
+    app._external_clock_paused_position = None
+    app._timeline_external_anchor_bar = 1
+    app.music_intelligence.add_mapping_rule(motif_mapping())
+
+    event = music_event(
+        event_id="scheduled-motif",
+        musical_time={"bar": 2, "beat": 1},
+    )
+    accepted = app.music_intelligence.ingest(event, received_at=90.0, now=90.0)
+    assert accepted is not None
+    app._receive_music_event(accepted)
+    assert len(app.performance_timeline.list_events()) == 1
+    app.performance_timeline.arm(current_bar=1, current_beat=1, transport_running=True)
+    app._tick_performance_timeline(2, 1, 4)
+    assert app.music_intelligence.active_motif_id == "motif-alpha"
+    assert app.performance_timeline.snapshot()["last_event_type"] == "music_event"
+
+
+def test_tempo_change_keeps_external_bar_and_beat_position_aligned() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.composition = Composition()
+    app.performance_control = PerformanceControlState(
+        bpm=120.0,
+        beats_per_bar=4,
+        transport_running=True,
+        source_id="sonic_pi",
+    )
+    app.transport = InternalTransport(bpm=120.0)
+    app.performance_timeline = PerformanceTimeline()
+    app._timeline_external_anchor_bar = 5
+    app._external_clock_bar_at = 100.0
+    app._external_clock_paused_position = None
+
+    before = app._external_timeline_position(100.75)
+    assert before == (5, 2)
+
+    tempo_event = music_event(
+        event_id="tempo-change",
+        event_kind="tempo_change",
+        clock_domain="immediate",
+        payload={"bpm": 60.0},
+    )
+    app._apply_music_transport_semantics(tempo_event, now=100.75)
+    assert app.performance_control.bpm == 60.0
+    assert app._external_timeline_position(100.75) == before
+    assert app._external_timeline_position(101.75) == (5, 3)
+
+
+def test_rewind_rearms_timeline_and_per_pass_music_events() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.composition = Composition()
+    app.performance_control = PerformanceControlState(
+        bpm=120.0,
+        beats_per_bar=4,
+        transport_running=True,
+        source_id="sonic_pi",
+        bar_index=4,
+    )
+    app.transport = InternalTransport(bpm=120.0)
+    app.performance_timeline = PerformanceTimeline()
+    app.performance_timeline.arm(current_bar=4, current_beat=1, transport_running=True)
+    app._timeline_external_anchor_bar = 4
+    app._external_clock_bar_at = 100.0
+    app._external_clock_paused_position = None
+
+    event = music_event(
+        event_id="rewind",
+        event_kind="transport_rewind",
+        clock_domain="bar_beat",
+        musical_time={"bar": 1, "beat": 1},
+        payload={},
+    )
+    app.music_intelligence.ingest(event, received_at=100.0, now=100.0)
+    success, _ = app._apply_music_event(event)
+    assert success is True
+    assert app._timeline_external_anchor_bar == 1
+    assert app.music_intelligence.snapshot()["pass_index"] == 1
+    assert app._external_timeline_position(100.0) == (1, 1)
