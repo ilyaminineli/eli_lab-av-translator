@@ -1202,7 +1202,7 @@ class MusicIntelligenceService:
         values = self.score.hypotheses[index].to_dict()
         for key in (
             "event_kind", "payload", "confidence", "evidence", "provenance",
-            "clock_domain", "musical_time",
+            "clock_domain", "musical_time", "performance_time_seconds",
         ):
             if key in changes:
                 values[key] = changes[key]
