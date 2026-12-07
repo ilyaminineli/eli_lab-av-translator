@@ -725,6 +725,20 @@ def test_pending_hypotheses_are_editable_and_accepted_hypotheses_are_immutable()
         service.edit_hypothesis(hypothesis.hypothesis_id, {"confidence": 0.1})
 
 
+def test_external_ingress_cannot_self_accept_offline_hypotheses() -> None:
+    event = OfflineHypothesis(
+        hypothesis_id="spoofed-accepted-hypothesis",
+        event_kind="section_enter",
+        payload={"section_id": "self-declared"},
+        confidence=0.99,
+        status="accepted",
+    ).to_music_event()
+    app = Application.__new__(Application)
+
+    with pytest.raises(ValueError, match="local accepted-hypothesis review action"):
+        app._receive_music_event(event)
+
+
 def test_acceptance_is_preserved_when_hypothesis_is_late_for_live_dispatch() -> None:
     service = MusicIntelligenceService()
     hypothesis = OfflineHypothesis(
@@ -748,7 +762,8 @@ def test_acceptance_is_preserved_when_hypothesis_is_late_for_live_dispatch() -> 
         lambda **payload: observed.update(status=payload),
     )
 
-    def reject_late_event(event):
+    def reject_late_event(event, *, allow_inferred=False):
+        assert allow_inferred is True
         raise ValueError("Late music event at 2:1.")
 
     app._receive_music_event = reject_late_event
