@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -100,6 +101,33 @@ def test_music_event_requires_explicit_clock_and_bounded_confidence() -> None:
             clock_domain="immediate",
             musical_time={"bar": 1, "beat": 1},
         ).normalize()
+
+
+def test_event_fixture_catalog_covers_structured_live_and_transport_events() -> None:
+    fixture_path = Path(__file__).parent / "fixtures" / "music_event_fixtures.json"
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    service = MusicIntelligenceService()
+    events = [MusicEvent.from_dict(raw) for raw in fixture["valid_events"]]
+    assert {item.event_kind for item in events} == {
+        "section_enter", "phrase_enter", "motif_enter", "pattern_enter",
+        "tempo_change", "transport_pause", "transport_resume", "transport_rewind",
+    }
+    assert {item.source_class for item in events} == {
+        "authored_fact", "imported_structured_fact", "performer_action",
+    }
+    for index, item in enumerate(events):
+        assert service.ingest(item, received_at=200.0 + index, now=200.0 + index)
+
+    with pytest.raises(ValueError, match="Duplicate"):
+        service.ingest(
+            MusicEvent.from_dict(fixture["duplicate_event"]),
+            received_at=220.0, now=220.0,
+        )
+    with pytest.raises(ValueError, match="Stale"):
+        service.ingest(
+            MusicEvent.from_dict(fixture["stale_event"]),
+            received_at=221.0, now=221.5,
+        )
 
 
 def test_music_event_json_is_bounded_and_rejects_malformed_input() -> None:
@@ -544,6 +572,41 @@ def test_tempo_change_keeps_external_bar_and_beat_position_aligned() -> None:
     assert app.performance_control.bpm == 60.0
     assert app._external_timeline_position(100.75) == before
     assert app._external_timeline_position(101.75) == (5, 3)
+
+
+def test_pause_and_resume_preserve_external_bar_beat_position() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.composition = Composition()
+    app.performance_control = PerformanceControlState(
+        bpm=120.0, beats_per_bar=4, transport_running=True, source_id="sonic_pi",
+    )
+    app.transport = InternalTransport(bpm=120.0)
+    app.performance_timeline = PerformanceTimeline()
+    app._timeline_external_anchor_bar = 5
+    app._external_clock_bar_at = 100.0
+    app._external_clock_paused_position = None
+    expected = app._external_timeline_position(100.75)
+    assert expected == (5, 2)
+
+    app._apply_music_transport_semantics(
+        music_event(event_id="pause-external", event_kind="transport_pause",
+                    clock_domain="immediate", payload={}, replay_policy="never"),
+        now=100.75,
+    )
+    assert app._external_clock_bar_at is None
+    assert app._external_clock_paused_position == expected
+    assert app.performance_control.transport_paused is True
+
+    app._apply_music_transport_semantics(
+        music_event(event_id="resume-external", event_kind="transport_resume",
+                    clock_domain="immediate", payload={}, replay_policy="never"),
+        now=105.0,
+    )
+    assert app.performance_control.transport_running is True
+    assert app._external_timeline_position(105.0) == expected
+    assert app._external_timeline_position(105.5) == (5, 3)
 
 
 def test_rewind_rearms_timeline_and_per_pass_music_events() -> None:
