@@ -167,7 +167,7 @@ Potential providers such as librosa-based feature/segmentation pipelines, Essent
 
 The initial benchmark corpus should include sparse and dense IDM, irregular or shifting meters, half-time/double-time ambiguity, long evolving textures, abrupt edits, noise/drone passages, and tracks with no clear section boundaries. Report precision/recall or boundary F-score with a declared tolerance, per-track results, false-positive rate, CPU time versus audio duration, peak memory, and failure cases. A provider may propose a section/phrase hypothesis, but it cannot author or activate motif identity without a separate explicit mapping and operator acceptance.
 
-The operator dock's **ANALYZE FEATURE JSON** action accepts either a top-level frame array or an object with a `frames` array, limited to 8 MiB and 20,000 frames. Each frame contains at least two normalized feature values in `[0,1]` and either a `musical_time: {bar, beat}` or `performance_time_seconds`; one file must use one ordered clock domain throughout. Default settings use a four-frame baseline window, a 0.24 novelty threshold, an eight-beat minimum separation, and a confidence ceiling of 0.68. The analysis ID is derived from the file content for deterministic duplicate detection.
+The operator dock's **ANALYZE FEATURE JSON** action accepts either a top-level frame array or an object with a `frames` array, limited to 8 MiB and 20,000 frames. Each frame contains at least two normalized feature values in `[0,1]` and either a `musical_time: {bar, beat}` or `performance_time_seconds`; one file must use one ordered clock domain throughout. A bar/beat import object may declare `beats_per_bar` (1–16; default 4) so the provider validates musical beats against the authored meter. Default settings use a four-frame baseline window, a 0.24 novelty threshold, an eight-beat minimum separation, and a confidence ceiling of 0.68. The analysis ID is derived from the file content for deterministic duplicate detection.
 
 The operator dock also provides **ANALYZE PCM WAV**. `WavFeatureFrameExtractor` decodes local uncompressed integer PCM WAV (8/16/24/32-bit, 1–8 channels, 8–192 kHz), downmixes channels, and extracts RMS, peak, low/mid/high normalized band-energy shares and positive spectral flux in bounded batches. Output remains on the `performance_seconds` clock; no bar alignment is fabricated. The current limits are 256 MiB per source, 20,000 feature frames, and an 8,388,608-sample frame-size × batch-size workspace ceiling. This is local offline preparation and introduces no new package dependency; it does not provide source separation, beat tracking or semantic segmentation. The resulting feature frames are passed to the same pending-hypothesis provider and review path.
 
@@ -176,6 +176,7 @@ WAV extraction parameters (frame size, hop size and batch size) are recorded in 
 Example:
 ```json
 {
+  "beats_per_bar": 4,
   "frames": [
     {
       "musical_time": {"bar": 1, "beat": 1},
