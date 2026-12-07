@@ -47,6 +47,9 @@ class MemoryEntry:
     selected_candidate_id: str
     selected_action: str
     reason: str
+    evaluator_version: str
+    score_vector: tuple[float, ...]
+    evaluation_evidence: tuple[str, ...]
     object_ids: tuple[str, ...]
     target_object_ids: tuple[str, ...]
     seed: int
@@ -70,6 +73,7 @@ class MemoryEntry:
             ("selected_candidate_id", self.selected_candidate_id),
             ("selected_action", self.selected_action),
             ("reason", self.reason),
+            ("evaluator_version", self.evaluator_version),
             ("generator_version", self.generator_version),
             ("replay_fingerprint", self.replay_fingerprint),
         ):
@@ -79,6 +83,22 @@ class MemoryEntry:
             raise ValueError("Memory seed must be an unsigned 64-bit integer.")
         if not 0 <= self.seed <= 18_446_744_073_709_551_615:
             raise ValueError("Memory seed must be an unsigned 64-bit integer.")
+        score_vector = tuple(self.score_vector)
+        evaluation_evidence = tuple(self.evaluation_evidence)
+        if len(score_vector) != 7:
+            raise ValueError("Memory score vector must contain seven dimensions.")
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not 0.0 <= float(value) <= 1.0
+            for value in score_vector
+        ):
+            raise ValueError("Memory score values must be between 0 and 1.")
+        if len(evaluation_evidence) > 24 or any(
+            not isinstance(value, str) or not value.strip() or len(value) > 512
+            for value in evaluation_evidence
+        ):
+            raise ValueError("Memory evaluation evidence must be bounded non-empty text.")
         object_ids = tuple(self.object_ids)
         target_object_ids = tuple(self.target_object_ids)
         if len(object_ids) > 128 or len(target_object_ids) > 128:
@@ -86,6 +106,8 @@ class MemoryEntry:
         for value in object_ids + target_object_ids:
             if not isinstance(value, str) or not value.strip() or len(value) > 128:
                 raise ValueError("Memory object references must be non-empty bounded IDs.")
+        object.__setattr__(self, "score_vector", tuple(float(value) for value in score_vector))
+        object.__setattr__(self, "evaluation_evidence", evaluation_evidence)
         object.__setattr__(self, "object_ids", object_ids)
         object.__setattr__(self, "target_object_ids", target_object_ids)
 
@@ -98,6 +120,8 @@ class MemoryEntry:
             raise ValueError("Memory entry must be an object.")
         allowed = set(cls.__dataclass_fields__)
         values = {key: value for key, value in raw.items() if key in allowed}
+        values["score_vector"] = tuple(values.get("score_vector", ()))
+        values["evaluation_evidence"] = tuple(values.get("evaluation_evidence", ()))
         values["object_ids"] = tuple(values.get("object_ids", ()))
         values["target_object_ids"] = tuple(values.get("target_object_ids", ()))
         return cls(**values)
@@ -214,6 +238,17 @@ class VisualMemory:
             selected_candidate_id=decision.selected_candidate_id,
             selected_action=decision.selected_action,
             reason=decision.reason,
+            evaluator_version=decision.evaluator_version,
+            score_vector=(
+                decision.score_vector.visual_intent,
+                decision.score_vector.identity_continuity,
+                decision.score_vector.musical_relationship,
+                decision.score_vector.perceptual_hierarchy,
+                decision.score_vector.variation_fit,
+                decision.score_vector.resource_efficiency,
+                decision.score_vector.source_confidence,
+            ),
+            evaluation_evidence=decision.evaluation_evidence,
             object_ids=decision.object_ids,
             target_object_ids=decision.target_object_ids,
             seed=decision.seed,
