@@ -424,3 +424,19 @@ The current C3 run `47741748561` has completed with **failure** at Ruff. It repo
 `docs/M7_C4_ACCEPTANCE_REHEARSAL.md` now defines the first production rehearsal once the gates open. It covers the Anchor/FragmentField fixture, authored phrase-level return, breakdown omission, C2-driven perceptual-density choice, two explainable hold cases, performer agency/late override, deterministic replay, persistence/failure fallback, hard runtime/safety invariants, artistic review and a required evidence/sign-off bundle.
 
 This plan is not current test evidence. The existing `test_anchor_fragmentfield_scenario.py` remains a synthetic detached candidate-generation exercise and must not be described as the real application Anchor/FragmentField demonstration.
+
+
+## 15. Performer authority policy prototype
+
+The detached package now contains `agency.py`, which evaluates an already-generated candidate against the immutable seven-context snapshot and its validation result. It does not store override state or schedule work. Its explicit policy rules are:
+
+- Manual: the detached planner produces hold only; no automatic commit.
+- Assisted: valid proposals require explicit performer acceptance.
+- Hybrid: automatic commit is permitted only for a strategy explicitly listed in the pre-authorized hybrid strategy set; other valid proposals require performer acceptance.
+- Automatic: a validated authored/allowed strategy may be committed, but safety, stale revision, absent target, lock, freeze and override checks remain hard blockers.
+- Holds are no-mutation outcomes and are never automatic parameter commits.
+- Override release requires performer confirmation, a new planning snapshot and a new restoration proposal; the release decision itself never restores or reclaims a value.
+
+The policy checks global/work/track/scene/phrase/object/parameter freeze scopes and object/parameter/scene/work/track/phrase locks. Parameter overrides are scoped by object and parameter, including wildcard parameter ownership. A static import-boundary test keeps this module free of Application, renderer, clock/scheduler and network dependencies.
+
+The complete local detached suite now reports **64 passing tests** with `compileall` successful. This verifies only the sandbox model, not the application's current AutomationDirector override semantics or C1/C2/C3 acceptance. Production authority remains with the existing owners until an explicit accepted integration contract moves a responsibility.
