@@ -20,7 +20,8 @@ Requires Python 3.10+ and pytest. The implementation itself uses only the Python
 - stable SHA-256 seed derivation, per-target reproducible PRNG streams and bounded deterministic candidate generation;
 - explicit `hold` candidate, including manual mode, weak-confidence and already-satisfied-target cases;
 - validation before candidate evaluation, including resource budgets as hard gates;
-- multi-dimensional score vector, deliberately not a universal scalar quality score;
+- multi-dimensional score vector and per-candidate evidence, deliberately not a universal scalar quality score;
+- versioned evaluator provenance carried into decisions and memory records;
 - proposal, preview, accept, reject, commit, expire and undo transitions;
 - commit-time revision, lock and manual-override rechecks;
 - validation of every target before any sandbox write;
@@ -29,7 +30,7 @@ Requires Python 3.10+ and pytest. The implementation itself uses only the Python
 
 ## Current test result
 
-**34 focused prototype tests passed locally** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
+**35 focused prototype tests passed locally** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
 
 ## Deliberate limitations
 
