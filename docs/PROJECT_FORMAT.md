@@ -92,3 +92,16 @@ A `VisualMotifVariation` is a standalone, self-verifying candidate record, not p
 Each variation rule targets exactly one path already declared in `VisualMotif.allowed_variations`. Uniform rules declare `value_type` (`integer` or `number`) and finite bounds; choice rules declare 2–32 unique scalar values of the same type as the authored field. Invariant paths are never eligible. A SHA-256-derived root seed includes motif identity/revision, stable object identity, optional pattern identity/revision, authored seeds and seed salt. A separate hash-derived random stream per field makes output independent of rule order. Candidate deserialization validates both the rule bounds/choices and the deterministic ID.
 
 Candidate generation is pure and does not mutate the motif, Composition, VisualObject or Layer. Applying or accepting a candidate is a later explicit mutation operation.
+
+## Visual Score extension (M7-C3)
+
+The current project schema remains version 2. Application performance settings may contain an additive `visual_score` object with:
+
+- `schema_version` and authored score name.
+- `events`: versioned MusicEvent records with source identity/class, event kind, bounded payload, provenance, explicit clock domain and musical position, confidence, freshness/duration metadata, duplicate policy and replay policy.
+- `mapping_rules`: bounded source-to-visual target declarations, units, ranges, clock, mode, latency/smoothing, priority/conflict policy and safety bounds.
+- `hypotheses`: offline-inferred structural proposals with evidence, provenance, confidence and a separate pending/accepted/rejected review status.
+
+The VisualScore is separate from `Composition.visual_motifs`: a musical motif fact refers to a musical entity and only maps to a visual motif through an explicit rule. A hypothesis remains inferred after acceptance and requires explicit mapping opt-in. Audio observations are runtime values and are not serialized as authored events.
+
+Legacy projects without `app_state.performance_settings.visual_score` load with an empty VisualScore. New fields are additive; project schema v2 is unchanged. Host monotonic timestamps and live audio observations are not treated as portable wall-clock values across process restarts and are re-established from new runtime observations. Events with musical time retain their authored bar/beat identity.
