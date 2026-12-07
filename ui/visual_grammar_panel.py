@@ -59,6 +59,7 @@ class VisualGrammarPanel(QWidget):
         self.tabs.addTab(self.motif_list, "MOTIFS")
         self.tabs.addTab(self.gesture_list, "GESTURES")
         self.tabs.addTab(self.pattern_list, "PATTERNS")
+        self.tabs.currentChanged.connect(lambda _index: self._selection_changed())
         layout.addWidget(self.tabs, 3)
 
         self.detail = QPlainTextEdit(self)
