@@ -324,7 +324,7 @@ Memory updates require a `CandidateSession` in `committed` state whose candidate
 
 The prototype's fingerprint now includes all authored VisualIntent values and operating mode, not merely the intent ID, so reusing an intent ID while changing its targets does not make two different planning states appear identical. Candidate seed receipts now store the exact per-target PRNG seed used to produce a candidate, rather than a trigger-wide or post-hoc seed. Undo checks late lock and manual-override ownership in addition to revision/value conflicts.
 
-The detached test suite currently reports 33 passing tests after `compileall`. These remain sandbox unit tests only. They are not C1/C2/C3 acceptance evidence and do not establish production memory persistence or atomic mutation behaviour.
+The detached test suite currently reports 39 passing tests after `compileall`. These remain sandbox unit tests only. They are not C1/C2/C3 acceptance evidence and do not establish production memory persistence or atomic mutation behaviour.
 
 
 ## 11. Commit + memory failure rehearsal
