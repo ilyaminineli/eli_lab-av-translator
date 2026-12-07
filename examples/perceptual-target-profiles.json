@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "description": "Illustrative artist-authored C2 profiles. Values are starting points for the authored work, not universal perceptual limits.",
+  "profiles": [
+    {
+      "profile_id": "sparse-breakdown",
+      "name": "Sparse breakdown / negative space",
+      "intent": "Create a deliberate low-density region while preserving the primary visual proposition and leaving perceptual breathing room.",
+      "revision": 1,
+      "targets": [
+        {
+          "metric_id": "screen_coverage",
+          "preferred_minimum": 0.08,
+          "preferred_maximum": 0.42,
+          "soft_margin": 0.12,
+          "hard_minimum": 0.02,
+          "hard_maximum": 0.58,
+          "minimum_confidence": 0.4,
+          "priority": 100,
+          "required": true
+        },
+        {
+          "metric_id": "negative_space_estimate",
+          "preferred_minimum": 0.58,
+          "preferred_maximum": 0.92,
+          "soft_margin": 0.1,
+          "minimum_confidence": 0.4,
+          "priority": 90,
+          "required": true
+        },
+        {
+          "metric_id": "motion_activity",
+          "preferred_minimum": 0.0,
+          "preferred_maximum": 0.28,
+          "soft_margin": 0.12,
+          "minimum_confidence": 0.5,
+          "priority": 60,
+          "required": false
+        },
+        {
+          "metric_id": "foreground_role_fraction",
+          "preferred_minimum": 0.15,
+          "preferred_maximum": 0.7,
+          "minimum_confidence": 0.9,
+          "priority": 50,
+          "required": false
+        }
+      ]
+    },
+    {
+      "profile_id": "dense-peak-controlled-overload",
+      "name": "Intentional dense peak / controlled overload",
+      "intent": "Permit a deliberately dense, high-coverage peak. Density is an authored compositional strategy here, not a quality defect. The hard limits protect only explicit output constraints.",
+      "revision": 1,
+      "targets": [
+        {
+          "metric_id": "screen_coverage",
+          "preferred_minimum": 0.72,
+          "preferred_maximum": 0.98,
+          "soft_margin": 0.12,
+          "hard_maximum": 1.0,
+          "minimum_confidence": 0.4,
+          "priority": 100,
+          "required": true
+        },
+        {
+          "metric_id": "approximate_overlap",
+          "preferred_minimum": 0.18,
+          "preferred_maximum": 0.82,
+          "soft_margin": 0.1,
+          "minimum_confidence": 0.4,
+          "priority": 80,
+          "required": true
+        },
+        {
+          "metric_id": "luminance_contrast_range",
+          "preferred_minimum": 0.25,
+          "preferred_maximum": 0.92,
+          "soft_margin": 0.12,
+          "minimum_confidence": 0.75,
+          "priority": 65,
+          "required": false
+        },
+        {
+          "metric_id": "dominant_object_salience",
+          "preferred_minimum": 0.12,
+          "preferred_maximum": 0.58,
+          "minimum_confidence": 0.8,
+          "priority": 45,
+          "required": false
+        }
+      ]
+    },
+    {
+      "profile_id": "archive-reading",
+      "name": "Text-heavy archive / reading state",
+      "intent": "Keep archive text readable and within the actual output safe region while allowing surrounding imagery to remain compositionally present.",
+      "revision": 1,
+      "targets": [
+        {
+          "metric_id": "text_safe_region_compliance",
+          "preferred_minimum": 1.0,
+          "preferred_maximum": 1.0,
+          "hard_minimum": 1.0,
+          "minimum_confidence": 0.95,
+          "priority": 100,
+          "required": true
+        },
+        {
+          "metric_id": "text_legibility_proxy",
+          "preferred_minimum": 0.85,
+          "preferred_maximum": 1.0,
+          "hard_minimum": 0.65,
+          "minimum_confidence": 0.75,
+          "priority": 95,
+          "required": true
+        },
+        {
+          "metric_id": "screen_coverage",
+          "preferred_minimum": 0.12,
+          "preferred_maximum": 0.65,
+          "soft_margin": 0.12,
+          "minimum_confidence": 0.4,
+          "priority": 30,
+          "required": false
+        },
+        {
+          "metric_id": "negative_space_estimate",
+          "preferred_minimum": 0.25,
+          "preferred_maximum": 0.78,
+          "minimum_confidence": 0.4,
+          "priority": 20,
+          "required": false
+        }
+      ]
+    }
+  ]
+}
