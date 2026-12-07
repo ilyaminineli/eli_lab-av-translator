@@ -616,6 +616,8 @@ class MusicIntelligenceService:
         self._seen_event_ids: OrderedDict[tuple[str, str], None] = OrderedDict()
         self._once_replayed_ids: set[tuple[str, str]] = set()
         self._pass_replayed_ids: set[tuple[str, str]] = set()
+        self._execution_counts: dict[tuple[str, str], int] = {}
+        self._executed_this_pass: set[tuple[str, str]] = set()
         self._pass_index = 0
         self._smoothing_state: dict[str, tuple[float, float]] = {}
         self._recent_results: list[MusicMappingResult] = []
@@ -629,6 +631,8 @@ class MusicIntelligenceService:
         self._seen_event_ids.clear()
         self._once_replayed_ids.clear()
         self._pass_replayed_ids.clear()
+        self._execution_counts.clear()
+        self._executed_this_pass.clear()
         self._pass_index = 0
         self._smoothing_state.clear()
         self._recent_results.clear()
@@ -777,30 +781,39 @@ class MusicIntelligenceService:
         self._pass_replayed_ids.clear()
         return self._pass_index
 
+    def prepare_execution(
+        self,
+        event: MusicEvent,
+        *,
+        now: float | None = None,
+    ) -> MusicEvent | None:
+        """Claim one execution according to its explicit pass/replay policy."""
+        item = event if isinstance(event, MusicEvent) else MusicEvent.from_dict(event)
+        item.normalize()
+        key = (item.source_id, item.event_id)
+        count = self._execution_counts.get(key, 0)
+        policy = item.replay_policy
+        if policy == "never" and count >= 1:
+            return None
+        if policy == "once" and count >= 2:
+            return None
+        if policy == "per_pass" and key in self._executed_this_pass:
+            return None
+        self._execution_counts[key] = count + 1
+        self._executed_this_pass.add(key)
+        stamp = time.monotonic() if now is None else _finite_number(now, "Execution timestamp", 0.0)
+        prepared = MusicEvent.from_dict(item.to_dict())
+        prepared.monotonic_timestamp_seconds = stamp
+        return prepared
+
     def replay_event(self, source_id: str, event_id: str, *, now: float | None = None) -> MusicEvent:
         key = (_identifier(source_id, "Music source ID"), _identifier(event_id, "Music event ID"))
         item = next((value for value in self.score.events if (value.source_id, value.event_id) == key), None)
         if item is None:
             raise KeyError(f"Unknown music event: {source_id}/{event_id}")
-        policy = item.replay_policy
-        if policy == "never":
-            raise ValueError("This event is not replayable.")
-        if policy == "once" and key in self._once_replayed_ids:
-            raise ValueError("This event has already been replayed once.")
-        if policy == "per_pass" and key in self._pass_replayed_ids:
-            raise ValueError("This event has already been replayed in the current pass.")
-        replay = MusicEvent.from_dict(item.to_dict())
-        replay.duplicate_policy = "ignore"
-        replay.monotonic_timestamp_seconds = None
-        replayed = self.ingest(replay, received_at=now, now=now)
+        replayed = self.prepare_execution(item, now=now)
         if replayed is None:
-            # Ingest's event identity remains stable; replay is an execution, not a new source fact.
-            replayed = replay
-            replayed.monotonic_timestamp_seconds = time.monotonic() if now is None else float(now)
-        if policy == "once":
-            self._once_replayed_ids.add(key)
-        elif policy == "per_pass":
-            self._pass_replayed_ids.add(key)
+            raise ValueError("The event's replay policy does not permit another execution.")
         return replayed
 
     def update_audio_observation(
