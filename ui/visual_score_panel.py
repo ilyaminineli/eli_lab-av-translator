@@ -229,6 +229,7 @@ class VisualScorePanel(QWidget):
         return row
 
     def refresh(self) -> None:
+        self._editing_mapping_id = None
         score = self.application.composition.visual_score
         self.mapping_list.clear()
         for rule in score.mapping_rules:
@@ -289,6 +290,9 @@ class VisualScorePanel(QWidget):
         if not isinstance(data, tuple) or len(data) != 2:
             return
         kind, record_id = data
+        self._editing_mapping_id = (
+            str(record_id) if kind == "mapping" else None
+        )
         score = self.application.composition.visual_score
         records = {
             "mapping": score.mapping_rules,
