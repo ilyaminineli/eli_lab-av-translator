@@ -14,7 +14,7 @@ from director import (
 )
 
 
-MEMORY_SCHEMA_VERSION = 1
+MEMORY_SCHEMA_VERSION = 2
 MAX_MEMORY_LIMIT = 4096
 
 
