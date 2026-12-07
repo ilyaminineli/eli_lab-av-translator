@@ -246,10 +246,11 @@ class FeatureNoveltyHypothesisProvider:
                 "candidate_kind": "phrase_boundary",
             }
             musical_time = dict(frame.get("musical_time", {}))
-            if clock_domain == "performance_seconds":
-                payload["performance_time_seconds"] = frame[
-                    "performance_time_seconds"
-                ]
+            performance_time_seconds = (
+                float(frame["performance_time_seconds"])
+                if clock_domain == "performance_seconds"
+                else None
+            )
 
             hypotheses.append(
                 OfflineHypothesis(
@@ -275,6 +276,7 @@ class FeatureNoveltyHypothesisProvider:
                     status="pending",
                     clock_domain=clock_domain,
                     musical_time=musical_time,
+                    performance_time_seconds=performance_time_seconds,
                 )
             )
             last_position = position
