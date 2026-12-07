@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMessageBox,
@@ -85,6 +86,30 @@ class MusicIntelligencePanel(QWidget):
         self.mapping_label.setWordWrap(True)
         root.addWidget(self.mapping_label)
 
+        self.override_input = QLineEdit(self)
+        self.override_input.setPlaceholderText(
+            "Manual override target ID · e.g. motif-alpha or master.brightness"
+        )
+        self.override_input.setClearButtonEnabled(True)
+        root.addWidget(self.override_input)
+
+        override_actions = QHBoxLayout()
+        self.override_button = QPushButton("HOLD MANUAL")
+        self.release_override_button = QPushButton("RELEASE")
+        self.override_button.clicked.connect(
+            lambda: self._set_manual_override(True)
+        )
+        self.release_override_button.clicked.connect(
+            lambda: self._set_manual_override(False)
+        )
+        override_actions.addWidget(self.override_button)
+        override_actions.addWidget(self.release_override_button)
+        root.addLayout(override_actions)
+
+        self.override_state_label = QLabel("MANUAL OVERRIDES · none")
+        self.override_state_label.setWordWrap(True)
+        root.addWidget(self.override_state_label)
+
         self.audio_label = QLabel("LIVE AUDIO · unavailable")
         self.audio_label.setWordWrap(True)
         root.addWidget(self.audio_label)
@@ -121,6 +146,22 @@ class MusicIntelligencePanel(QWidget):
             json.dumps(item, ensure_ascii=False, indent=2)
         )
         self._loading = False
+
+    def _set_manual_override(self, active: bool) -> None:
+        target_id = self.override_input.text().strip()
+        if not target_id:
+            QMessageBox.information(
+                self,
+                "Manual override",
+                "Enter a visual target ID first.",
+            )
+            return
+        try:
+            self.application.set_music_manual_override(target_id, active)
+        except (KeyError, TypeError, ValueError) as exc:
+            QMessageBox.warning(self, "Manual override failed", str(exc))
+            return
+        self.refresh(force=True)
 
     def _save_hypothesis(self) -> None:
         if not self._selected_hypothesis_id:
@@ -211,6 +252,11 @@ class MusicIntelligencePanel(QWidget):
         if selected_item is not None and not self.hypothesis_editor.hasFocus():
             self._select_hypothesis(selected_item)
 
+        overrides = snapshot.get("manual_overrides", [])
+        self.override_state_label.setText(
+            "MANUAL OVERRIDES · "
+            + (", ".join(overrides) if overrides else "none")
+        )
         mappings = snapshot.get("mapping_results", [])
         if mappings:
             latest = mappings[-1]
