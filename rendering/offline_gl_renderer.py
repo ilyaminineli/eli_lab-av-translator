@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import moderngl
@@ -281,6 +283,7 @@ class OfflineOpenGLFrameRenderer:
             from PySide6.QtGui import QOpenGLContext
 
             self._qt_context = QOpenGLContext()
+            self._qt_context.setScreen(surface.screen())
             self._qt_context.setFormat(surface.format())
             if not self._qt_context.create() or not self._qt_context.isValid():
                 raise RuntimeError("Could not create the dedicated offline GL context.")
@@ -388,3 +391,34 @@ class OfflineOpenGLFrameRenderer:
 
     def __exit__(self, exc_type, exc, traceback) -> None:
         self.close()
+
+
+
+def render_composition_sequence(
+    composition: Composition,
+    contract: OfflineRenderContract,
+    surface: Any,
+    output_dir: str | Path,
+    *,
+    effects: EffectSettings | None = None,
+    resume: bool = False,
+    cancel_check: Callable[[], bool] | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+):
+    """Render a frozen composition through its own GL context into a PNG sequence."""
+    from rendering.offline_sequence import render_image_sequence
+
+    with OfflineOpenGLFrameRenderer(
+        composition,
+        contract,
+        surface,
+        effects=effects,
+    ) as renderer:
+        return render_image_sequence(
+            contract,
+            renderer,
+            output_dir,
+            resume=resume,
+            cancel_check=cancel_check,
+            progress_callback=progress_callback,
+        )
