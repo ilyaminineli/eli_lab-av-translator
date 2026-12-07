@@ -118,3 +118,18 @@ Each audition cue is a one-shot `visual_event` with an audition ID, pattern/step
 The Composition metadata key `visual_auditions` stores only the original and expected values of the supported transform fields for each target object. This lets cancellation remove remaining cues and restore prior values only when the layer is still unlocked and still matches the audition's last applied state. An intervening manual edit or lock wins. This metadata is serialized with Composition snapshots; it contains no clock handle, renderer resource or GPU state.
 
 The timeline payload sanitizer allows a maximum nesting depth of four levels so a bounded two-coordinate transform target can be embedded in a VisualEvent. Existing item-count, key-count, string-length and scalar validation remain in force.
+
+## Perceptual context extension (M7-C2)
+
+The current project schema remains version 2 and performance-set format remains version 1. Composition may include an additive `perceptual_context` object with its own `schema_version` (currently 1). It stores authored targets only:
+
+- `density_min` / `density_max`: normalized desired density band.
+- `attention_mode`: unconstrained, focused, hierarchical, distributed, ambiguous or overload.
+- `minimum_negative_space` and `maximum_motion_activity`.
+- Optional `minimum_contrast_ratio` / `maximum_contrast_ratio`.
+- Normalized `safe_region` rectangle, `minimum_safe_region_clearance` and optional hard rejection.
+- Optional `maximum_foreground_figures`, intentional-overload flag and authored revision.
+
+Legacy compositions without `perceptual_context` load with unconstrained defaults; no universal sparse-style preference is implied. The field is carried by .eliav, .eliset and embedded scene snapshots through Composition serialization.
+
+`PerceptualEstimate` is a derived, on-demand snapshot and is not stored as authoritative project state. It reports the metadata-heuristic source, confidence, resolution, age/freshness, metric confidence and truncation status with its measurements. Runtime renderer state, sampled pixels, GPU buffers and audience analytics are not written into the project. Optional future image-derived estimates must preserve their source, confidence, resolution and freshness as explicit evidence.
