@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import pytest
 
+from core.application import Application
 from core.composition import Composition, Layer
+from core.event_bus import EventBus
 from core.project_manager import ProjectManager
 from core.visual_model import (
     VisualIdentity,
@@ -313,3 +315,28 @@ def test_visual_operations_reject_application_owned_overlay_runtime_without_muta
         )
 
     assert composition.to_dict() == before
+
+def test_application_registers_generator_operation_layers_with_runtime_services() -> None:
+    composition, _motif_id, (source_id,) = _composition_with_motif()
+    receipt = VisualOperationEngine(composition).duplicate_visual_object(source_id)
+
+    automation_state: dict[str, object] = {}
+    app = object.__new__(Application)
+    app.composition = composition
+    app.events = EventBus()
+    app.automation = type(
+        "AutomationStub",
+        (),
+        {"update_layers": lambda _self, layers: automation_state.update(layers=layers)},
+    )()
+    raster_requests: list[str] = []
+    app._request_generator_raster = lambda layer: raster_requests.append(layer.id)
+
+    app.on_visual_operation_committed(receipt)
+
+    child_layer_id = receipt.created_layer_ids[0]
+    child_layer = composition.get_layer(child_layer_id)
+    assert child_layer is not None
+    assert raster_requests == [child_layer_id]
+    assert automation_state["layers"] is composition.layers
+    assert child_layer.performance_modifiers
