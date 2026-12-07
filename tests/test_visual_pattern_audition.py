@@ -5,7 +5,6 @@ import pytest
 from core.composition import Composition, Layer
 from core.layer_manager import LayerManager
 from core.visual_grammar import MotionGesture, VisualPattern, VisualPatternStep
-from core.visual_model import VisualEvent
 from core.visual_pattern_audition import VisualPatternAuditionService
 
 
