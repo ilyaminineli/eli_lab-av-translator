@@ -426,6 +426,7 @@ class ModulationMatrix:
     routes: list[ModulationRoute] = field(default_factory=list)
     _runtime: dict[str, _RouteRuntime] = field(default_factory=dict, repr=False)
     _manual_until: dict[str, float] = field(default_factory=dict, repr=False)
+    _manual_latched: set[str] = field(default_factory=set, repr=False)
     _last_active_targets: set[str] = field(default_factory=set, repr=False)
     _outputs: dict[str, float] = field(default_factory=dict, repr=False)
 
@@ -476,13 +477,22 @@ class ModulationMatrix:
     def manual_override(
         self,
         target_id: str,
-        duration_seconds: float = 3.0,
+        duration_seconds: float | None = 3.0,
         now: float | None = None,
     ) -> None:
         if target_id not in TARGET_SPECS:
             return
+        if duration_seconds is None:
+            self._manual_latched.add(target_id)
+            self._manual_until.pop(target_id, None)
+            return
+        self._manual_latched.discard(target_id)
         stamp = time.monotonic() if now is None else float(now)
-        self._manual_until[target_id] = stamp + max(0.0, float(duration_seconds))
+        duration = max(0.0, float(duration_seconds))
+        if duration <= 0.0:
+            self._manual_until.pop(target_id, None)
+        else:
+            self._manual_until[target_id] = stamp + duration
 
     @staticmethod
     def _map_value(route: ModulationRoute, source_value: float) -> float:
@@ -512,7 +522,7 @@ class ModulationMatrix:
             if not route.enabled:
                 continue
             manual_until = self._manual_until.get(route.target_id, 0.0)
-            if stamp < manual_until:
+            if route.target_id in self._manual_latched or stamp < manual_until:
                 continue
             raw = sources.get(route.source_id)
             runtime = self._runtime.setdefault(route.route_id, _RouteRuntime())
@@ -561,6 +571,7 @@ class ModulationMatrix:
     def reset_runtime(self) -> None:
         self._runtime.clear()
         self._manual_until.clear()
+        self._manual_latched.clear()
         self._last_active_targets.clear()
         self._outputs.clear()
 
