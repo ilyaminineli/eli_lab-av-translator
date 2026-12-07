@@ -53,6 +53,7 @@ from ui.icons import icon_button
 from ui.layer_panel import LayerPanel
 from ui.media_browser import MediaBrowser
 from ui.modulator_bank_panel import ModulatorBankPanel
+from ui.music_intelligence_panel import MusicIntelligencePanel
 from ui.output_window import OutputWindowManager
 from ui.performance_control_panel import PerformanceControlPanel
 from ui.performance_timeline_panel import PerformanceTimelinePanel
@@ -71,6 +72,7 @@ _DOCK_TAB_TITLES = {
     "AUDIO / CTRL": "AUDIO",
     "MOD BANK": "MOD",
     "LIVE TIMELINE": "TIME",
+    "MUSIC INTELLIGENCE": "MUSIC",
 }
 
 
@@ -234,6 +236,21 @@ class MainWindow(QMainWindow):
             self.performance_timeline_dock,
         )
         self.tabifyDockWidget(self.modulator_bank_dock, self.performance_timeline_dock)
+
+        self.music_intelligence_panel = MusicIntelligencePanel(application, self)
+        self.music_intelligence_dock = self._make_dock(
+            "MUSIC INTELLIGENCE",
+            self.music_intelligence_panel,
+        )
+        self.music_intelligence_dock.setMinimumWidth(270)
+        self.addDockWidget(
+            Qt.DockWidgetArea.RightDockWidgetArea,
+            self.music_intelligence_dock,
+        )
+        self.tabifyDockWidget(
+            self.performance_timeline_dock,
+            self.music_intelligence_dock,
+        )
         self.layer_dock.raise_()
         self.setCentralWidget(self._build_workspace())
 
@@ -420,6 +437,7 @@ class MainWindow(QMainWindow):
             self.performance_control_panel.refresh_monitor
         )
         self._status_timer.timeout.connect(self.performance_timeline_panel.refresh)
+        self._status_timer.timeout.connect(self.music_intelligence_panel.refresh)
         self._status_timer.start()
 
         # Rhythm pulses are shorter than the status refresh interval. Keep
