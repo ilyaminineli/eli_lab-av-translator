@@ -180,3 +180,14 @@ def test_resume_recreates_a_missing_frame_and_verifies_its_expected_checksum(
     assert resumed.complete
     assert renderer.rendered == [1]
     assert (output / "frame_000001.png").is_file()
+
+
+def test_sequence_rejects_output_profile_that_is_not_png_rgba8(tmp_path) -> None:
+    contract = _contract(output_profile="mp4-h264")
+    with pytest.raises(ValueError, match="PNG image sequences require output profile"):
+        render_image_sequence(
+            contract,
+            _DeterministicRenderer(),
+            tmp_path / "wrong-profile",
+        )
+    assert not (tmp_path / "wrong-profile" / "render_manifest.json").exists()
