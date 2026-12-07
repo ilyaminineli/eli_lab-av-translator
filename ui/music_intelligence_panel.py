@@ -231,15 +231,17 @@ class MusicIntelligencePanel(QWidget):
             payload = json.loads(raw_text)
             if isinstance(payload, dict):
                 frames = payload.get("frames")
+                beats_per_bar = payload.get("beats_per_bar", 4)
             else:
                 frames = payload
+                beats_per_bar = 4
             if not isinstance(frames, list):
                 raise ValueError(
                     "Feature JSON must be a frame array or an object with a frames array."
                 )
             analysis_id = hashlib.sha256(raw_bytes).hexdigest()[:16]
             identities = self.application.analyze_offline_music(
-                FeatureNoveltyHypothesisProvider(),
+                FeatureNoveltyHypothesisProvider(beats_per_bar=beats_per_bar),
                 frames,
                 provenance={
                     "analysis_id": analysis_id,
