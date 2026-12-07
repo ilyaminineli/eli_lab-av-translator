@@ -81,6 +81,16 @@ def test_music_event_requires_explicit_clock_and_bounded_confidence() -> None:
     valid.normalize()
     assert valid.musical_time == {"bar": 1, "beat": 1.0}
 
+    with pytest.raises(ValueError, match="requires a stable motif_id"):
+        music_event(payload={}).normalize()
+
+    with pytest.raises(ValueError, match="requires phrase_id"):
+        OfflineHypothesis(
+            hypothesis_id="missing-phrase-id",
+            event_kind="phrase_enter",
+            payload={},
+        ).normalize()
+
     with pytest.raises(ValueError, match="bar and beat"):
         MusicEvent(
             event_id="no-time",
