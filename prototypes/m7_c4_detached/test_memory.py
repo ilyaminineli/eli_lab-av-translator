@@ -208,6 +208,10 @@ def test_memory_round_trip_preserves_horizons_and_replay_provenance():
 
     assert restored.to_dict() == memory.to_dict()
     assert restored.immediate[0].replay_fingerprint == plan.decision.replay_fingerprint
+    assert (
+        restored.immediate[0].stochastic_variation_used
+        == plan.decision.stochastic_variation_used
+    )
 
 
 def test_memory_rejects_oversized_histories_and_unknown_schema():
@@ -236,7 +240,7 @@ def test_memory_rejects_oversized_histories_and_unknown_schema():
         VisualMemory.from_dict(payload)
 
     payload = memory.to_dict()
-    payload["schema_version"] = 2
+    payload["schema_version"] = 3
     with pytest.raises(ValueError, match="schema version"):
         VisualMemory.from_dict(payload)
 
