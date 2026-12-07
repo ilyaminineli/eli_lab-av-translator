@@ -74,6 +74,18 @@ jobs:
           scripts/check_static_site.py
       - name: Run unit and regression tests
         run: python -m pytest -q
+      - name: Validate Artistic QA rehearsal manifest
+        run: python scripts/validate_artistic_qa.py
+      - name: Generate Artistic QA rehearsal projects and synthetic deck footage
+        run: python scripts/generate_artistic_qa_projects.py
+      - name: Upload Artistic QA rehearsal fixture package
+        uses: actions/upload-artifact@v4
+        with:
+          name: artistic-qa-rehearsal-fixtures
+          path: |
+            artistic-qa/projects/**
+            test-footage/**
+          if-no-files-found: error
       - name: Prepare a test-only Japanese font
         shell: pwsh
         run: |
