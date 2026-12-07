@@ -99,6 +99,8 @@ class VisualScorePanel(QWidget):
         self.source_type = QComboBox(self)
         self.source_type.addItems(sorted(MAPPING_SOURCE_TYPES))
         self.source_key = QLineEdit("motif_entry", self)
+        self.source_value_key = QLineEdit(self)
+        self.source_value_key.setPlaceholderText("Optional numeric/category payload key")
         self.source_class = QComboBox(self)
         self.source_class.addItems(
             [
@@ -154,6 +156,7 @@ class VisualScorePanel(QWidget):
 
         form.addRow("Source type", self.source_type)
         form.addRow("Source key", self.source_key)
+        form.addRow("Source value key", self.source_value_key)
         form.addRow("Source class", self.source_class)
         form.addRow("Target type", self.target_type)
         form.addRow("Target ID", self.target_id)
@@ -318,6 +321,7 @@ class VisualScorePanel(QWidget):
             source_type=self.source_type.currentText(),
             source_key=self.source_key.text(),
             source_classes=[self.source_class.currentText()],
+            source_value_key=self.source_value_key.text().strip(),
             target_type=self.target_type.currentText(),
             target_id=self.target_id.text(),
             target_object_ids=target_objects,
