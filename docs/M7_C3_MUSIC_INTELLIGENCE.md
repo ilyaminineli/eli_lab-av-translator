@@ -211,7 +211,7 @@ No candidate has passed the required representative-IDM benchmark. Before select
 
 ## Operator diagnostics
 
-The new MUSIC INTELLIGENCE dock shows recent event source/class/kind, clock and confidence; offline hypotheses and their review status; the latest mapping outcome; freshness of live audio observations; last rejected input; and explicit manual HOLD/RELEASE controls. Mapping rule editing and provider configuration remain a later operator workflow.
+The new MUSIC INTELLIGENCE dock shows recent event source/class/kind, clock and confidence; the active visual motif name and count of composition objects bound to it; offline hypotheses and their review status; the latest mapping outcome; freshness of live audio observations; last rejected input; and explicit manual HOLD/RELEASE controls. Mapping rule editing and provider configuration remain a later operator workflow.
 
 ## Verification and acceptance state
 
@@ -227,11 +227,11 @@ The branch adds focused tests for:
 - VisualScore round-trip and missing-score legacy project defaults.
 - Duplicate embedded semantic event IDs on the existing timeline.
 
-Windows Quality must still pass against the final branch head. A software test pass is not a sustained live-rehearsal, machine-performance or venue safety certification.
+Windows Quality passed on commit `7ddb0598e9b7ac0d212e5e864418bdf4dd0a2fd8` (run #1298): Python compilation, Ruff, all 148 unit/regression tests, Japanese font preparation, typography rendering and artifact upload succeeded. This verifies the tested branch head; subsequent commits require a fresh run. A software test pass is not a sustained live-rehearsal, machine-performance or venue safety certification.
 
 ### Explicit remaining work
 
-1. Run and repair Windows Quality on the final commit, including compile, Ruff, all tests and the typography proof.
+1. Keep Windows Quality green on subsequent branch commits; the 7 December 2026 run #1298 passed all 148 tests and the typography proof.
 2. Validate the actual SONATA producer contract and one full rehearsal trace, including tempo change, pause/resume, rewind, duplicate and stale delivery. Preserve the raw OSC capture and the corresponding accepted event/timeline trace.
 3. Run a licensed IDM corpus evaluation before adding an offline analysis dependency.
 4. Extend the existing timeline for declared fractional beat subdivisions if the music generator needs them; do not add a parallel scheduler.
