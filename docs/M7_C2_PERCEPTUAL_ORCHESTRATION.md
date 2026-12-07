@@ -116,6 +116,8 @@ A metric is fresh only when its captured time is not in the future relative to n
 | latent_role_fraction | ratio of visible objects | C1-authored VisualObject roles | Authored role distribution |
 | unassigned_role_fraction | ratio of visible objects | C1-authored VisualObject roles | Explicitly unassigned roles |
 
+Role fractions use the exact C1 VisualObject role vocabulary: `foreground_anchor`, `foreground_accent`, `foreground_motif`, `midground_motion`, `midground_structure`, `background_environment`, `background_memory`, `transition_material`, `spatial_boundary`, `latent_object`, `negative_space` and `unassigned`. Their perceptual aggregates are disjoint: foreground includes anchor/motif; accent includes foreground_accent/transition_material; midground and background combine their corresponding C1 roles; spatial_boundary and negative_space remain distinct. The fractions therefore sum to 1 when all visible objects have one valid C1 role.
+
 Current composition-only geometry metrics use conservative confidence 0.45. The dominant salience proxy uses 0.3. Raster evidence takes precedence over metadata-derived luminance/edge/texture/motion when the same metric is available. Optional object hints carry their own confidence. These defaults are implementation labels, not calibrated psychovisual truth.
 
 ### 4.4 Raster evidence
