@@ -26,6 +26,12 @@
           "items": {
             "$ref": "#/$defs/frame"
           }
+        },
+        "beats_per_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "default": 4
         }
       }
     }
