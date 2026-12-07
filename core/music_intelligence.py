@@ -225,6 +225,12 @@ class MusicEvent:
             or self.event_kind not in MUSIC_EVENT_KINDS
         ):
             raise ValueError(f"Unsupported music event kind: {self.event_kind!r}.")
+        if not isinstance(self.accepted, bool):
+            raise ValueError("Music event accepted state must be true or false.")
+        if self.source_class == "offline_inferred_hypothesis" and not self.accepted:
+            raise ValueError(
+                "Unaccepted offline hypotheses must remain outside the MusicEvent stream."
+            )
         if (
             not isinstance(self.clock_domain, str)
             or self.clock_domain not in MUSIC_CLOCK_DOMAINS
@@ -232,12 +238,6 @@ class MusicEvent:
             raise ValueError(f"Unsupported music clock domain: {self.clock_domain!r}.")
         if not isinstance(self.musical_time, dict):
             raise ValueError("Music event musical_time must be an object.")
-        if not isinstance(self.accepted, bool):
-            raise ValueError("Music event accepted state must be true or false.")
-        if self.source_class == "offline_inferred_hypothesis" and not self.accepted:
-            raise ValueError(
-                "Unaccepted offline hypotheses must remain outside the MusicEvent stream."
-            )
         if self.event_kind == "transport_pause" and self.clock_domain != "immediate":
             raise ValueError("Transport pause must use the immediate clock.")
         transport_commands = {
