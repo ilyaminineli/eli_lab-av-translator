@@ -44,6 +44,23 @@ METRIC_UNITS = {
 }
 
 
+def _content_revision_token(
+    canvas_width: int,
+    canvas_height: int,
+    objects: tuple[PerceptualObjectSample, ...],
+) -> int:
+    payload = json.dumps(
+        {
+            "canvas": [canvas_width, canvas_height],
+            "objects": [asdict(item) for item in objects],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    token = int.from_bytes(hashlib.sha256(payload).digest()[:8], "big")
+    return token or 1
+
+
 def _identifier(value: object, label: str, maximum: int = 128) -> str:
     if not isinstance(value, str):
         raise ValueError(f"{label} must be a string.")
@@ -393,11 +410,27 @@ class PerceptualSceneSnapshot:
                     text_contrast_ratio=settings.get("text_contrast_ratio"),
                 )
             )
+        canvas_width = int(getattr(composition, "width", 0))
+        canvas_height = int(getattr(composition, "height", 0))
+        source_revision = getattr(composition, "revision", None)
+        if (
+            isinstance(source_revision, bool)
+            or not isinstance(source_revision, int)
+            or source_revision < 0
+        ):
+            # The current Composition model has no monotonic revision counter.
+            # Use a stable content token so a later planning snapshot cannot be
+            # mistaken for the same state solely because both revisions are 0.
+            composition_revision = _content_revision_token(
+                canvas_width, canvas_height, tuple(samples)
+            )
+        else:
+            composition_revision = source_revision
         return cls(
             scene_id=scene_id,
-            composition_revision=int(getattr(composition, "revision", 0)),
-            canvas_width=int(getattr(composition, "width", 0)),
-            canvas_height=int(getattr(composition, "height", 0)),
+            composition_revision=composition_revision,
+            canvas_width=canvas_width,
+            canvas_height=canvas_height,
             output_profile=output_profile,
             objects=tuple(samples),
             captured_at_monotonic_seconds=captured_at_monotonic_seconds,
