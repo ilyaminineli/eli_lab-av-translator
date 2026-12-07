@@ -21,6 +21,7 @@ on:
       - tests/test_signal_visuals.py
       - tests/test_spatial_mesh.py
       - benchmarks/benchmark_m7_materials.py
+      - benchmarks/validate_m7_gpu.py
       - .github/workflows/m7-material-quality.yml
 
 jobs:
@@ -52,6 +53,7 @@ jobs:
           ui/layer_panel.py
           ui/performance_view.py
           benchmarks/benchmark_m7_materials.py
+          benchmarks/validate_m7_gpu.py
 
       - name: Lint M7 material modules and tests
         run: >

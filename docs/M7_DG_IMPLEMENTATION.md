@@ -64,7 +64,9 @@ The existing `FeedbackEngine` remains the live temporal accumulator. It owns a f
 
 ### Remaining M7-E acceptance
 
-Routed per-layer echo ownership, named history routing and independent per-Layer history-lifetime controls remain open. Ordered stage add/remove/reorder/enable controls, named Riso/Worn printmaking presets, and seeded grain/displacement editing are available in the Layer FX panel. The CPU history helper is not wired to the live compositor. Confirm GLSL visual quality and GPU cost on target hardware before acceptance.
+The live compositor now routes one temporal stage per Layer through an output-local GPU `LayerFeedbackBank`. `echo` adds a decayed prior source frame; `stutter` blends toward a selected prior frame. Delay is bounded to 1–5 frames, decay to 0–1, and the Layer panel exposes route settings, capture freeze/resume and reset. Each Compositor has its own GL-context-bound history textures and source framebuffers; source replacement, Layer removal, reset generation, memory pressure and Compositor release all have explicit cleanup paths. The existing CPU `LayerHistoryBank` remains a reference utility and is not the live feedback store.
+
+Remaining M7-E acceptance is visual rehearsal across representative compositions, confirming stage ordering and mask/alpha behavior, and measuring the cost of multiple temporal Layers on the intended GPU. The separate output-level `FeedbackEngine` remains independent from Layer-routed echo/stutter.
 
 ## M7-F — Signal as visual material
 
@@ -138,6 +140,16 @@ The test suite does not prove shader compilation on every driver, preview/projec
 | M7-G | GL 3.3 displaced mesh renderer and 2D fallback | native driver/shader checks, dual-output lifecycle and target-GPU measurements |
 
 No milestone is marked complete by this foundation commit.
+
+## Target-machine GPU validation
+
+Run on the intended Windows/GPU machine from the repository root:
+
+```powershell
+python benchmarks/validate_m7_gpu.py --iterations 120 --output artifacts/m7-gpu-validation.json
+```
+
+This creates two independent headless OpenGL 3.3 contexts on separate worker threads, compiles the compositor and spatial renderer shaders on both, and measures GPU Layer-history copy plus `ctx.finish()` at 1280×720 and 1920×1080. It records the actual vendor, renderer, GL version and per-output median/p95/max copy latency. The JSON report is a GPU microbenchmark, not an end-to-end AVTranslator frame-rate or long-session acceptance result. Run it on the target device and attach the report before closing M7-G.
 
 ## Reproducible CPU benchmark
 
