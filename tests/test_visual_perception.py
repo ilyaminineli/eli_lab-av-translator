@@ -432,6 +432,13 @@ def test_visual_object_role_is_explicitly_authorable_and_changes_estimated_hiera
     with pytest.raises(ValueError, match="Unsupported visual object role"):
         composition.set_visual_object_role(visual_object.object_id, "automatic_guess")
 
+    composition.get_layer(layer.id).locked = True
+    before = composition.get_visual_object(visual_object.object_id).to_dict()
+    with pytest.raises(PermissionError, match="locked"):
+        composition.set_visual_object_role(visual_object.object_id, "background_memory")
+    assert composition.get_visual_object(visual_object.object_id).to_dict() == before
+
+
 def test_perceptual_layout_gate_preserves_locked_and_manual_override_precedence() -> None:
     class FixedRandom:
         def random(self) -> float:
