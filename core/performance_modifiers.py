@@ -265,6 +265,7 @@ class LayerPerformanceModifierEngine:
         self._base_values: dict[tuple[str, str], float] = {}
         self._active_targets: set[tuple[str, str]] = set()
         self._manual_until: dict[tuple[str, str], float] = {}
+        self._manual_latched: set[tuple[str, str]] = set()
         self._live_values: dict[tuple[str, str], float] = {}
 
     def set_mutation_adapter(self, adapter) -> None:
@@ -303,14 +304,23 @@ class LayerPerformanceModifierEngine:
         layer_id: str,
         target_ids: set[str],
         modifier_records: list[dict[str, object]],
-        duration_seconds: float = 3.0,
+        duration_seconds: float | None = 3.0,
         now: float | None = None,
     ) -> None:
         stamp = time.monotonic() if now is None else float(now)
         affected_ids: set[str] = set()
         for target_id in target_ids:
             key = (layer_id, target_id)
-            self._manual_until[key] = stamp + max(0.0, float(duration_seconds))
+            if duration_seconds is None:
+                self._manual_latched.add(key)
+                self._manual_until.pop(key, None)
+            else:
+                self._manual_latched.discard(key)
+                duration = max(0.0, float(duration_seconds))
+                if duration <= 0.0:
+                    self._manual_until.pop(key, None)
+                else:
+                    self._manual_until[key] = stamp + duration
             self._base_values.pop(key, None)
             self._active_targets.discard(key)
             for raw in modifier_records:
@@ -351,6 +361,7 @@ class LayerPerformanceModifierEngine:
             if (
                 modifier.enabled
                 and source_available
+                and (layer_id, modifier.target_id) not in self._manual_latched
                 and stamp >= self._manual_until.get((layer_id, modifier.target_id), 0.0)
             ):
                 result.add(modifier.target_id)
@@ -380,6 +391,7 @@ class LayerPerformanceModifierEngine:
         self._base_values.clear()
         self._active_targets.clear()
         self._manual_until.clear()
+        self._manual_latched.clear()
         self._live_values.clear()
 
     def clear_layer(self, layer_id: str) -> None:
@@ -396,6 +408,9 @@ class LayerPerformanceModifierEngine:
             key: value
             for key, value in self._manual_until.items()
             if key[0] != layer_id
+        }
+        self._manual_latched = {
+            key for key in self._manual_latched if key[0] != layer_id
         }
         self._live_values = {
             key: value for key, value in self._live_values.items() if key[0] != layer_id
@@ -443,7 +458,10 @@ class LayerPerformanceModifierEngine:
                 if not modifier.enabled:
                     continue
                 target_key = (layer_id, modifier.target_id)
-                if stamp < self._manual_until.get(target_key, 0.0):
+                if (
+                    target_key in self._manual_latched
+                    or stamp < self._manual_until.get(target_key, 0.0)
+                ):
                     continue
                 runtime_key = (layer_id, modifier.modifier_id)
                 configured_runtime_keys.add(runtime_key)
