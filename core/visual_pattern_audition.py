@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from collections.abc import Callable
+from dataclasses import dataclass, field
 import math
 
 from core.composition import Layer
@@ -9,6 +9,7 @@ from core.layer_manager import LayerManager
 from core.visual_grammar import MotionGesture, VisualPattern
 
 MAX_AUDITION_RESTORE_FIELDS = 8
+MAX_AUDITION_PATTERN_STATES = 256
 
 
 @dataclass
@@ -53,7 +54,13 @@ class VisualPatternAuditionService:
     def state(self, pattern_id: str) -> VisualPatternControlState:
         if self.composition.get_visual_pattern(pattern_id) is None:
             raise KeyError(f"Unknown visual pattern: {pattern_id}")
-        return self._states.setdefault(pattern_id, VisualPatternControlState())
+        if pattern_id not in self._states:
+            if len(self._states) >= MAX_AUDITION_PATTERN_STATES:
+                raise ValueError(
+                    f"Audition state is limited to {MAX_AUDITION_PATTERN_STATES} patterns."
+                )
+            self._states[pattern_id] = VisualPatternControlState()
+        return self._states[pattern_id]
 
     def set_controls(
         self,
@@ -146,7 +153,9 @@ class VisualPatternAuditionService:
             # computing the candidate and the cancellation snapshot.
             layer = self.composition.get_layer(layer.id)
             if layer is None:
-                raise KeyError("The audition target Layer was removed by its override callback.")
+                raise KeyError(
+                    "The audition target Layer was removed by its override callback."
+                )
             if layer.locked:
                 raise PermissionError(f"Layer {layer.id!r} is locked.")
 
