@@ -121,6 +121,9 @@ def test_memory_records_a_committed_decision_at_all_three_horizons():
     assert entries[2].horizon_key == "work-alpha"
     assert memory.counts() == {"immediate": 1, "track": 1, "work": 1}
     assert entries[2].decision_id == plan.decision.decision_id
+    assert entries[2].evaluator_version == plan.decision.evaluator_version
+    assert len(entries[2].score_vector) == 7
+    assert entries[2].evaluation_evidence == plan.decision.evaluation_evidence
 
 
 def test_memory_entry_is_idempotent_for_the_same_committed_decision():
