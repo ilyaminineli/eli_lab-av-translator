@@ -67,12 +67,19 @@ class VisualIntent:
     target_activity: float
     target_density: float
     variation_target: float = 0.15
+    intent_id: str = ""
 
     def __post_init__(self) -> None:
         if not self.trigger_id.strip():
             raise ValueError("VisualIntent trigger_id cannot be empty.")
         if not self.proposition.strip():
             raise ValueError("VisualIntent proposition cannot be empty.")
+        if not self.intent_id.strip():
+            object.__setattr__(
+                self,
+                "intent_id",
+                _stable_id("intent", self.trigger_id, self.proposition),
+            )
         object.__setattr__(
             self, "target_activity", _finite_unit(self.target_activity, "target_activity")
         )
@@ -118,12 +125,17 @@ class PlanningSnapshot:
     seed: int
     mode: OperatingMode
     objects: tuple[ObjectSnapshot, ...]
+    work_id: str = "prototype-work"
+    track_id: str = "prototype-track"
+    scene_id: str = "prototype-scene"
 
     def __post_init__(self) -> None:
         if self.composition_revision < 0:
             raise ValueError("composition_revision cannot be negative.")
         if not self.trigger_id.strip() or not self.source_class.strip():
             raise ValueError("Snapshot trigger and source class are required.")
+        if not all(value.strip() for value in (self.work_id, self.track_id, self.scene_id)):
+            raise ValueError("Snapshot work, track and scene IDs are required.")
         if self.intent.trigger_id != self.trigger_id:
             raise ValueError("Snapshot and intent trigger IDs must match.")
         object.__setattr__(
@@ -253,6 +265,19 @@ class DirectorDecision:
     generator_version: str
     candidate_summaries: tuple[CandidateSummary, ...]
     score_vector: ScoreVector
+    decision_id: str = ""
+    snapshot_id: str = ""
+    intent_id: str = ""
+    intent_proposition: str = ""
+    work_id: str = ""
+    track_id: str = ""
+    scene_id: str = ""
+    object_ids: tuple[str, ...] = ()
+    target_object_ids: tuple[str, ...] = ()
+    parameter_changes: tuple[ParameterChange, ...] = ()
+    override_state: tuple[str, ...] = ()
+    undo_payload: tuple[ParameterChange, ...] = ()
+    replay_fingerprint: str = ""
 
 
 @dataclass(frozen=True)
@@ -521,6 +546,40 @@ class DetachedDirector:
                 )
         else:
             reason = selected.summary
+        snapshot_fingerprint = _stable_id(
+            "snapshot",
+            snapshot.composition_revision,
+            snapshot.trigger_id,
+            snapshot.source_class,
+            snapshot.source_confidence,
+            snapshot.intent.intent_id,
+            snapshot.work_id,
+            snapshot.track_id,
+            snapshot.scene_id,
+            snapshot.seed,
+            snapshot.current_density,
+            snapshot.resource_budget,
+            tuple(
+                (
+                    item.object_id,
+                    item.activity,
+                    item.role,
+                    item.locked,
+                    item.mutable,
+                    tuple(sorted(item.manual_override_fields)),
+                )
+                for item in snapshot.objects
+            ),
+        )
+        target_ids = tuple(sorted({change.object_id for change in selected.changes}))
+        override_state = tuple(sorted(
+            [f"locked:{item.object_id}" for item in snapshot.objects if item.locked]
+            + [
+                f"override:{item.object_id}.{path}"
+                for item in snapshot.objects
+                for path in item.manual_override_fields
+            ]
+        ))
         decision = DirectorDecision(
             trigger_id=snapshot.trigger_id,
             source_class=snapshot.source_class,
@@ -532,6 +591,31 @@ class DetachedDirector:
             generator_version=selected.generator_version,
             candidate_summaries=summaries,
             score_vector=selected_evaluation.scores,
+            decision_id=_stable_id(
+                "decision",
+                snapshot_fingerprint,
+                selected.candidate_id,
+                selected.kind,
+                selected.seed,
+                selected.generator_version,
+            ),
+            snapshot_id=snapshot_fingerprint,
+            intent_id=snapshot.intent.intent_id,
+            intent_proposition=snapshot.intent.proposition,
+            work_id=snapshot.work_id,
+            track_id=snapshot.track_id,
+            scene_id=snapshot.scene_id,
+            object_ids=tuple(item.object_id for item in snapshot.objects),
+            target_object_ids=target_ids,
+            parameter_changes=selected.changes,
+            override_state=override_state,
+            undo_payload=selected.changes,
+            replay_fingerprint=_stable_id(
+                snapshot_fingerprint,
+                selected.candidate_id,
+                selected.seed,
+                selected.generator_version,
+            ),
         )
         return PlanResult(candidates, validations, evaluations, decision)
 
