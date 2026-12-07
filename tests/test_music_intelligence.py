@@ -177,6 +177,7 @@ def test_unaccepted_offline_section_hypothesis_stays_reviewable_and_unmapped() -
         _music_rule(
             mapping_id="mapping-section-entry",
             source_key="section_enter",
+            source_classes=["offline_analysis_hypothesis"],
         )
     )
     engine = MusicIntelligenceEngine(score)
