@@ -1261,6 +1261,53 @@ class Application:
                 )
         return cues
 
+    def accept_audio_hypothesis(
+        self,
+        observation_id: str,
+        *,
+        reviewer: str = "operator",
+        now_monotonic: float | None = None,
+    ) -> list[VisualCue]:
+        """Accept an inferred observation explicitly, preserving its inferred source class."""
+        cues = self.music_intelligence.accept_audio_hypothesis(
+            observation_id,
+            reviewer=reviewer,
+            now_monotonic=now_monotonic,
+        )
+        for cue in cues:
+            success, message = self._execute_visual_cue(cue)
+            self.events.publish(
+                "visual.cue.executed",
+                cue=cue.to_dict(),
+                success=success,
+                message=message,
+            )
+        self.events.publish(
+            "visual.score.updated",
+            action="audio_hypothesis_accepted",
+            source_record_id=observation_id,
+            cue_ids=[cue.cue_id for cue in cues],
+        )
+        return cues
+
+    def reject_audio_hypothesis(
+        self,
+        observation_id: str,
+        *,
+        reviewer: str = "operator",
+    ) -> bool:
+        rejected = self.music_intelligence.reject_audio_hypothesis(
+            observation_id,
+            reviewer=reviewer,
+        )
+        if rejected:
+            self.events.publish(
+                "visual.score.updated",
+                action="audio_hypothesis_rejected",
+                record_id=observation_id,
+            )
+        return rejected
+
     def reject_music_hypothesis(
         self,
         event_id: str,
