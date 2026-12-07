@@ -367,6 +367,42 @@ def test_pending_hypotheses_are_editable_and_accepted_hypotheses_are_immutable()
         service.edit_hypothesis(hypothesis.hypothesis_id, {"confidence": 0.1})
 
 
+def test_acceptance_is_preserved_when_hypothesis_is_late_for_live_dispatch() -> None:
+    service = MusicIntelligenceService()
+    hypothesis = OfflineHypothesis(
+        hypothesis_id="accepted-late-hypothesis",
+        event_kind="section_enter",
+        payload={"section_id": "earlier"},
+        musical_time={"bar": 2, "beat": 1},
+        confidence=0.8,
+    )
+    service.add_hypothesis(hypothesis)
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = service
+    observed: dict[str, object] = {}
+    app.events.subscribe(
+        "music.event.dispatch_rejected",
+        lambda **payload: observed.update(dispatch=payload),
+    )
+    app.events.subscribe(
+        "music.hypothesis.status",
+        lambda **payload: observed.update(status=payload),
+    )
+
+    def reject_late_event(event):
+        raise ValueError("Late music event at 2:1.")
+
+    app._receive_music_event = reject_late_event
+    app.set_music_hypothesis_status(hypothesis.hypothesis_id, "accepted")
+
+    assert service.score.hypotheses[0].status == "accepted"
+    assert service.score.events[0].source_class == "offline_inferred_hypothesis"
+    assert "Late music event" in observed["dispatch"]["message"]
+    assert observed["status"]["status"] == "accepted"
+    assert observed["status"]["dispatch_error"] == observed["dispatch"]["message"]
+
+
 def test_manual_override_blocks_automatic_mapping() -> None:
     service = MusicIntelligenceService()
     service.add_mapping_rule(motif_mapping())
