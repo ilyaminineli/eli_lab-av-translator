@@ -29,12 +29,16 @@ OFFLINE_COMPOSITOR_VERSION = "glsl330-compositor-v1"
 OFFLINE_RENDERER_VERSION = "render-engine-explicit-time-v1"
 
 
+def _normalized_effects(effects: EffectSettings | None) -> EffectSettings:
+    return EffectSettings.from_dict((effects or EffectSettings()).to_dict())
+
+
 def project_render_sha256(
     composition: Composition,
     effects: EffectSettings | None = None,
 ) -> str:
     """Hash the complete immutable visual state accepted by this renderer."""
-    selected_effects = effects or EffectSettings()
+    selected_effects = _normalized_effects(effects)
     return canonical_sha256(
         {
             "composition": composition.to_dict(),
@@ -86,7 +90,7 @@ def validate_offline_composition(
                 f"{layer.name}: unsupported generator {layer.generator_type!r}"
             )
 
-    selected_effects = effects or EffectSettings()
+    selected_effects = _normalized_effects(effects)
     if (
         selected_effects.feedback_enabled
         and selected_effects.feedback_amount > 0.0001
@@ -124,7 +128,7 @@ def build_offline_render_contract(
     assets: tuple[AssetManifestEntry, ...] = (),
     start_frame: int = 0,
 ) -> OfflineRenderContract:
-    selected_effects = effects or EffectSettings()
+    selected_effects = _normalized_effects(effects)
     validate_offline_composition(composition, selected_effects)
     return OfflineRenderContract(
         project_revision=project_revision,
@@ -423,23 +427,27 @@ class OfflineOpenGLFrameRenderer:
             raise RuntimeError(
                 "Offline OpenGL resources must be released on the context owner thread."
             )
-        if self._target_framebuffer is not None:
-            self._target_framebuffer.release()
-            self._target_framebuffer = None
-        if self._target_texture is not None:
-            self._target_texture.release()
-            self._target_texture = None
-        if self._engine is not None:
-            self._engine.release()
-            self._engine = None
-        if self._qt_context is not None:
-            self._qt_context.doneCurrent()
-            self._qt_context.destroy()
-            self._qt_context = None
-        if self._lease_acquired:
-            self.surface_lease.release_context()
-            self._lease_acquired = False
-        self._closed = True
+        try:
+            if self._target_framebuffer is not None:
+                self._target_framebuffer.release()
+                self._target_framebuffer = None
+            if self._target_texture is not None:
+                self._target_texture.release()
+                self._target_texture = None
+            if self._engine is not None:
+                self._engine.release()
+                self._engine = None
+        finally:
+            try:
+                if self._qt_context is not None:
+                    self._qt_context.doneCurrent()
+                    self._qt_context.destroy()
+                    self._qt_context = None
+            finally:
+                if self._lease_acquired:
+                    self.surface_lease.release_context()
+                    self._lease_acquired = False
+                self._closed = True
 
     def __enter__(self) -> OfflineOpenGLFrameRenderer:
         self._assert_owner_thread()
