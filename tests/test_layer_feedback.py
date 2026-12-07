@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from collections import deque
-
 import pytest
 
 from rendering.layer_feedback import LayerFeedbackBank

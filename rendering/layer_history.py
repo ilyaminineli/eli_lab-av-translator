@@ -8,7 +8,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-
 MAX_LAYER_HISTORY_COUNT = 8
 MAX_LAYER_HISTORY_FRAMES = 5
 MAX_LAYER_HISTORY_FRAME_BYTES = 8 * 1024 * 1024

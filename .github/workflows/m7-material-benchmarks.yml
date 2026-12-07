@@ -28,7 +28,7 @@ jobs:
 
       - name: Measure CPU material workloads
         run: >
-          python benchmarks/benchmark_m7_materials.py
+          python -m benchmarks.benchmark_m7_materials
           --warmups 1
           --repeats 5
           --output artifacts/m7-material-benchmark.json

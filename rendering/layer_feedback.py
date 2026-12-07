@@ -7,7 +7,6 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Any
 
-
 MAX_LAYER_FEEDBACK_LAYERS = 8
 MAX_LAYER_FEEDBACK_FRAMES = 5
 MAX_LAYER_FEEDBACK_FRAME_BYTES = 8 * 1024 * 1024
@@ -45,8 +44,9 @@ class LayerFeedbackBank:
     """Bounded, GPU-only delayed texture history scoped to one GL context.
 
     The bank copies source textures with a cached source framebuffer and
-    Context.copy_framebuffer: it never reads pixels back to CPU memory. Construct one bank per Compositor/output. Every
-    copied texture is created and released by that same context.
+    Context.copy_framebuffer; it never reads pixels back to CPU memory.
+    Construct one bank per Compositor/output. Every copied texture is created
+    and released by that same context.
     """
 
     def __init__(
