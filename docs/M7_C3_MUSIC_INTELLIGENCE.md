@@ -128,6 +128,8 @@ A `MappingRule` declares:
 
 Conflict policies are `highest_priority`, `last_wins`, `reject` and `manual_override`. Multiple rules for one target resolve deterministically; reject wins over an ambiguous mixed policy, and operator overrides suppress automatic results. Audio rules support linear/gate numeric modulation only.
 
+Operator HOLD/RELEASE is a first-class `performer_action` MusicEvent (`manual_override`) with a stable event ID, explicit target, active state, immediate clock and `replay_policy=never`. It is retained in VisualScore event history for inspection, but the active latch itself is runtime operator state and is not restored as an automatic action on project load. The Application wrapper synchronizes the C3 mapping service with the existing `ModulationMatrix`, `LayerPerformanceModifierEngine` and `AutomationDirector` manual-override engines. HOLD suppresses competing automatic writes until explicit RELEASE; project reset clears runtime latches with the existing engines.
+
 Dispatch uses existing application surfaces:
 
 - Motif targets are validated against `Composition.visual_motifs`, update the active motif state and publish `visual.motif.activated`.
@@ -158,7 +160,7 @@ No candidate has passed the required representative-IDM benchmark. Before select
 
 ## Operator diagnostics
 
-The new MUSIC INTELLIGENCE dock shows recent event source/class/kind, clock and confidence; offline hypotheses and their review status; the latest mapping outcome; and freshness of live audio observations. Manual override targets can be held through the application music-intelligence API. Mapping rule editing and provider configuration remain a later operator workflow.
+The new MUSIC INTELLIGENCE dock shows recent event source/class/kind, clock and confidence; offline hypotheses and their review status; the latest mapping outcome; freshness of live audio observations; last rejected input; and explicit manual HOLD/RELEASE controls. Mapping rule editing and provider configuration remain a later operator workflow.
 
 ## Verification and acceptance state
 
