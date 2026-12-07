@@ -11,6 +11,7 @@ from core.visual_grammar import (
     VisualPattern,
 )
 from core.visual_model import VisualMotif, VisualObject
+from core.visual_perception import PerceptualContext
 
 
 @dataclass
@@ -143,6 +144,7 @@ class Composition:
     visual_motifs: dict[str, VisualMotif] = field(default_factory=dict)
     motion_gestures: dict[str, MotionGesture] = field(default_factory=dict)
     visual_patterns: dict[str, VisualPattern] = field(default_factory=dict)
+    perceptual_context: PerceptualContext = field(default_factory=PerceptualContext)
 
     def __post_init__(self) -> None:
         # Rebuild the registry through the same checks used by add_layer so
@@ -152,11 +154,18 @@ class Composition:
         initial_motifs = dict(self.visual_motifs)
         initial_gestures = dict(self.motion_gestures)
         initial_patterns = dict(self.visual_patterns)
+        initial_perceptual_context = self.perceptual_context
         self.layers = []
         self.visual_objects = {}
         self.visual_motifs = {}
         self.motion_gestures = {}
         self.visual_patterns = {}
+        self.perceptual_context = (
+            initial_perceptual_context
+            if isinstance(initial_perceptual_context, PerceptualContext)
+            else PerceptualContext.from_dict(initial_perceptual_context)
+        )
+        self.perceptual_context.normalize()
         for layer in initial_layers:
             visual_object = initial_objects.pop(layer.visual_object_id, None)
             if visual_object is not None and not isinstance(visual_object, VisualObject):
@@ -543,6 +552,7 @@ class Composition:
                 self.visual_patterns[key].to_dict()
                 for key in sorted(self.visual_patterns)
             ],
+            "perceptual_context": self.perceptual_context.to_dict(),
         }
 
     @classmethod
@@ -631,4 +641,7 @@ class Composition:
             visual_motifs=visual_motifs,
             motion_gestures=motion_gestures,
             visual_patterns=visual_patterns,
+            perceptual_context=PerceptualContext.from_dict(
+                data.get("perceptual_context")
+            ),
         )
