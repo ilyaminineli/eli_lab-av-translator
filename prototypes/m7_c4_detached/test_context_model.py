@@ -17,6 +17,7 @@ from context_model import (
     RuntimeContext,
     VisualCompositionContext,
     VisualObjectContext,
+    VisualMemoryContext,
 )
 from director import OperatingMode
 
@@ -139,6 +140,18 @@ def _snapshot():
         perceptual=perceptual,
         artist=artist,
         runtime=runtime,
+        memory=VisualMemoryContext(
+            work_key="work-jihanki",
+            track_key="track-archive",
+            phrase_key="phrase-04",
+            immediate_entry_ids=("decision-18",),
+            track_entry_ids=("decision-12", "decision-18"),
+            work_entry_ids=("decision-08", "decision-18"),
+            recent_decision_ids=("decision-17", "decision-18"),
+            immediate_capacity=8,
+            track_capacity=32,
+            work_capacity=64,
+        ),
     )
 
 
@@ -301,3 +314,29 @@ def test_context_model_has_no_application_clock_renderer_or_network_imports():
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported.add(node.module.split(".", 1)[0])
     assert imported.isdisjoint(forbidden_roots)
+
+
+
+def test_visual_memory_context_keeps_bounded_horizon_references():
+    snapshot = _snapshot()
+    serialized = snapshot.to_dict()
+    memory = serialized["memory"]
+
+    assert memory["work_key"] == "work-jihanki"
+    assert memory["track_key"] == "track-archive"
+    assert memory["phrase_key"] == "phrase-04"
+    assert memory["immediate_entry_ids"] == ("decision-18",)
+    assert memory["track_entry_ids"] == ("decision-12", "decision-18")
+    assert memory["work_entry_ids"] == ("decision-08", "decision-18")
+    assert len(memory["recent_decision_ids"]) <= memory["track_capacity"]
+
+
+def test_visual_memory_context_rejects_entries_beyond_horizon_capacity():
+    with pytest.raises(ValueError, match="Immediate memory references exceed"):
+        VisualMemoryContext(
+            work_key="work",
+            track_key="track",
+            phrase_key="phrase",
+            immediate_entry_ids=("a", "b"),
+            immediate_capacity=1,
+        )
