@@ -220,7 +220,9 @@ class VisualLineage:
         ):
             raise ValueError("Visual lineage variation seed must be unsigned 64-bit.")
         if not isinstance(self.variation_values, dict) or len(self.variation_values) > 64:
-            raise ValueError("Visual lineage variation values must be an object of at most 64 entries.")
+            raise ValueError(
+                "Visual lineage variation values must be an object of at most 64 entries."
+            )
         clean_variations: dict[str, str | int | float | bool] = {}
         for raw_path, raw_value in self.variation_values.items():
             path = str(raw_path).strip()
