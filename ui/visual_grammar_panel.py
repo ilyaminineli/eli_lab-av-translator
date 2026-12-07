@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
@@ -71,6 +69,9 @@ class VisualGrammarPanel(QWidget):
         operations.addWidget(self.return_button)
         layout.addLayout(operations)
 
+        self.refresh_button = QPushButton("REFRESH", self)
+        layout.addWidget(self.refresh_button)
+
         self.status = QLabel("Select a motif, realization and pattern.", self)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -94,6 +95,7 @@ class VisualGrammarPanel(QWidget):
         self.freeze_button.toggled.connect(
             lambda value: self._set_control("frozen", value)
         )
+        self.refresh_button.clicked.connect(self.refresh)
         self.audition_button.clicked.connect(self._audition)
         self.cancel_button.clicked.connect(self._cancel)
         self.duplicate_button.clicked.connect(self._duplicate)
