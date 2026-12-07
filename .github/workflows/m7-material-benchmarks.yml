@@ -9,6 +9,7 @@ on:
       - benchmarks/benchmark_m7_materials.py
       - generators/materials.py
       - rendering/signal_visuals.py
+      - .github/workflows/m7-material-benchmarks.yml
 
 jobs:
   cpu-material-benchmarks:
