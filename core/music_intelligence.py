@@ -701,7 +701,7 @@ class MappingRule:
         ):
             raise ValueError("Mapping priority must be an integer from -1000 to 1000.")
         if not isinstance(self.allow_inferred, bool) or not isinstance(self.enabled, bool):
-            raise ValueError("Mapping enabled and allow_inferred values must be boolean.")
+            raise ValueError("Mapping rule flags must be booleans.")
         if (
             not isinstance(self.conflict_policy, str)
             or self.conflict_policy not in MAPPING_CONFLICT_POLICIES
