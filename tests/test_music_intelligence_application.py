@@ -359,3 +359,24 @@ def test_axis_mapped_move_cue_updates_only_the_authored_axis_with_bounds() -> No
 
     assert success is True
     assert layer.position == (0.82, 0.7)
+
+def test_audio_timed_pattern_audition_is_rejected_without_authored_musical_clock() -> None:
+    app, object_id = _app_with_target()
+    cue = VisualCue(
+        source_id="loopback",
+        source_class="live_audio_observation",
+        source_record_id="audio-pattern-cue",
+        mapping_id="mapping-audio-pattern",
+        target_type="visual_pattern",
+        target_id="pattern-without-score-time",
+        target_object_ids=[object_id],
+        action="pattern_audition",
+        mode="gesture",
+        time_basis="performance_monotonic",
+        timestamp_monotonic=900.0,
+    )
+
+    success, message = app._execute_visual_cue(cue)
+
+    assert success is False
+    assert "authored musical bar/beat time" in message
