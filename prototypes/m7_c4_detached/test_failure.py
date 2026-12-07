@@ -91,9 +91,10 @@ def test_planner_mutation_is_detected_and_rolled_back():
     assert {key: value.activity for key, value in state.objects.items()} == before
 
 
-def test_stale_snapshot_is_rejected_before_planning():
+def test_stale_snapshot_is_rejected_without_rewinding_retained_composition():
     snapshot, state = _inputs()
     state.revision += 1
+    retained_revision = state.revision
 
     class NeverCalled:
         def plan(self, _snapshot):
@@ -104,7 +105,8 @@ def test_stale_snapshot_is_rejected_before_planning():
     assert outcome.failure.stage == "snapshot"
     assert outcome.failure.error_type == "StalePlanningSnapshot"
     assert outcome.failure.fallback_action == "retain_last_valid_composition"
-    assert state.revision == snapshot.composition_revision
+    assert state.revision == retained_revision
+    assert outcome.failure.retained_revision == retained_revision
 
 
 def test_failure_guard_has_no_application_clock_renderer_or_network_imports():
