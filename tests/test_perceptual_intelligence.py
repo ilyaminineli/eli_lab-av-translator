@@ -706,3 +706,49 @@ def test_optional_missing_after_metric_does_not_create_hard_blocker():
     )
     assert comparison.missing_after == ("luminance_contrast_range",)
     assert comparison.new_hard_blockers == ()
+
+
+def test_composition_adapter_uses_content_revision_token_when_no_counter_exists():
+    def make_composition(opacity):
+        layer = SimpleNamespace(
+            id="layer-a",
+            visual_object_id="object-a",
+            position=(0.5, 0.5),
+            scale=(0.4, 0.3),
+            rotation=0.0,
+            opacity=opacity,
+            visible=True,
+            z_index=0,
+            source_type="generator",
+            generator_type="geometry",
+            generator_settings={},
+        )
+        visual = SimpleNamespace(
+            object_id="object-a",
+            layer_id="layer-a",
+            role="foreground",
+            material="procedural",
+        )
+        return FakeComposition(1920, 1080, [layer], {"object-a": visual})
+
+    first = PerceptualSceneSnapshot.from_composition(
+        make_composition(1.0),
+        scene_id="scene",
+        output_profile=_profile(),
+        captured_at_monotonic_seconds=1.0,
+    )
+    repeated = PerceptualSceneSnapshot.from_composition(
+        make_composition(1.0),
+        scene_id="scene",
+        output_profile=_profile(),
+        captured_at_monotonic_seconds=2.0,
+    )
+    changed = PerceptualSceneSnapshot.from_composition(
+        make_composition(0.5),
+        scene_id="scene",
+        output_profile=_profile(),
+        captured_at_monotonic_seconds=3.0,
+    )
+
+    assert first.composition_revision == repeated.composition_revision
+    assert first.composition_revision != changed.composition_revision
