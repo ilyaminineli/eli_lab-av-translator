@@ -291,3 +291,14 @@ def test_memory_rejects_unbounded_or_empty_identity_fields():
     payload["track"][0]["object_ids"] = ["x" * 129]
     with pytest.raises(ValueError, match="bounded IDs"):
         VisualMemory.from_dict(payload)
+
+
+def test_memory_rejects_scalar_values_for_sequence_fields():
+    snapshot = _snapshot()
+    session, decision = _commit(snapshot)
+    memory = VisualMemory()
+    memory.record_committed(snapshot, decision, session)
+    payload = memory.to_dict()
+    payload["work"][0]["object_ids"] = "Anchor"
+    with pytest.raises(ValueError, match="object_ids must be a sequence"):
+        VisualMemory.from_dict(payload)
