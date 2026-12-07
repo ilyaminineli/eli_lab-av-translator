@@ -408,3 +408,8 @@ The full Anchor/FragmentField acceptance rehearsal and evidence bundle are speci
 `prototypes/m7_c4_detached/agency.py` proposes an explicit authority resolver for the four operating modes. Manual mode remains hold-only; assisted mode requires performer acceptance; hybrid mode auto-commits only explicitly pre-authorized strategies; automatic mode may commit an allowed validated strategy. Every mode still respects safety validation, stale revisions, target existence, locks, scoped freeze and active overrides. Holds are no-mutation decisions and never become autonomous parameter writes.
 
 Safe override release is a separate performer-confirmed decision. It requires a new snapshot and a new restoration proposal; it does not reclaim or restore the parameter immediately. This policy object never owns or stores live override state and contains no clock, scheduler, application or renderer dependency.
+
+
+## 20. Stochastic variation authorization
+
+A deterministic seed makes a stochastic choice reproducible; it does not authorize that choice. Every snapshot must carry explicit VisualBrief/performer permission. Candidate generation may use seeded stochastic variation only when that permission is true; validation and the agency/commit boundary recheck it. Decisions and memory records retain whether stochastic variation was used, the exact seed and generator version. A change in permission changes snapshot identity and invalidates the prior proposal. Manual/assisted/hybrid/automatic modes do not weaken this permission requirement.
