@@ -255,7 +255,10 @@ def run_sequence() -> dict[str, object]:
         )
         if not executed:
             raise RuntimeError(f"Fragment breakdown event failed: {message}")
-    if any(layer.opacity > 0.12 for layer in fractured.created_layers):
+    if any(
+        composition.get_layer(layer.id).opacity > 0.12
+        for layer in fractured.created_layers
+    ):
         raise RuntimeError("The FragmentField breakdown did not reduce fragment opacity.")
 
     return_rules = [
