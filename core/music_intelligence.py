@@ -1,0 +1,957 @@
+from __future__ import annotations
+
+import json
+import math
+import re
+import time
+from collections import OrderedDict
+from dataclasses import asdict, dataclass, field
+from typing import Any, Protocol
+from uuid import uuid4
+
+MUSIC_EVENT_SCHEMA_VERSION = 1
+VISUAL_SCORE_SCHEMA_VERSION = 1
+MAX_SCORE_EVENTS = 2048
+MAX_HYPOTHESES = 512
+MAX_MAPPING_RULES = 256
+MAX_EVENT_JSON_BYTES = 8192
+MAX_SEEN_EVENT_IDS = 4096
+
+MUSIC_SOURCE_CLASSES = frozenset(
+    {
+        "authored_fact",
+        "imported_structured_fact",
+        "offline_inferred_hypothesis",
+        "live_audio_observation",
+        "performer_action",
+    }
+)
+MUSIC_EVENT_KINDS = frozenset(
+    {
+        "section_enter",
+        "section_exit",
+        "phrase_enter",
+        "phrase_exit",
+        "motif_enter",
+        "motif_exit",
+        "pattern_enter",
+        "pattern_exit",
+        "tempo_change",
+        "transport_pause",
+        "transport_resume",
+        "transport_rewind",
+        "audio_feature",
+    }
+)
+MUSIC_CLOCK_DOMAINS = frozenset({"immediate", "performance_seconds", "bar_beat"})
+DUPLICATE_POLICIES = frozenset({"reject", "ignore"})
+REPLAY_POLICIES = frozenset({"never", "once", "per_pass", "idempotent"})
+HYPOTHESIS_STATUSES = frozenset({"pending", "accepted", "rejected"})
+MAPPING_SOURCE_KINDS = frozenset({"event", "audio_feature"})
+MAPPING_TARGET_KINDS = frozenset({"visual_motif", "visual_parameter", "score_cue"})
+MAPPING_MODES = frozenset({"trigger", "linear", "gate"})
+MAPPING_CONFLICT_POLICIES = frozenset(
+    {"highest_priority", "last_wins", "reject", "manual_override"}
+)
+AUDIO_FEATURE_IDS = frozenset(
+    {
+        "audio.rms",
+        "audio.peak",
+        "audio.low",
+        "audio.mid",
+        "audio.high",
+        "audio.onset",
+        "audio.beat_confidence",
+        "audio.bpm_normalized",
+    }
+)
+_IDENTIFIER = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
+
+
+def _identifier(value: object, label: str) -> str:
+    result = str(value or "").strip()
+    if not _IDENTIFIER.fullmatch(result):
+        raise ValueError(f"{label} must be a short stable identifier.")
+    return result
+
+
+def _finite_number(value: object, label: str, low: float | None = None, high: float | None = None) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{label} must be numeric.")
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"{label} must be finite.")
+    if low is not None and result < low:
+        raise ValueError(f"{label} is below its permitted range.")
+    if high is not None and result > high:
+        raise ValueError(f"{label} is above its permitted range.")
+    return result
+
+
+def _json_value(value: object, depth: int = 0) -> object:
+    """Copy a deliberately small JSON value; reject opaque objects and huge payloads."""
+    if depth > 4:
+        raise ValueError("Music event data is nested too deeply.")
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        if abs(value) > 2_147_483_647:
+            raise ValueError("Music event integer is outside its permitted range.")
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("Music event numbers must be finite.")
+        return value
+    if isinstance(value, str):
+        if len(value) > 1024:
+            raise ValueError("Music event text is limited to 1024 characters.")
+        return value
+    if isinstance(value, (list, tuple)):
+        if len(value) > 64:
+            raise ValueError("Music event lists are limited to 64 items.")
+        return [_json_value(item, depth + 1) for item in value]
+    if isinstance(value, dict):
+        if len(value) > 32:
+            raise ValueError("Music event objects are limited to 32 fields.")
+        result: dict[str, object] = {}
+        for raw_key, item in value.items():
+            key = str(raw_key).strip()
+            if not key or len(key) > 64:
+                raise ValueError("Music event data contains an invalid field name.")
+            result[key] = _json_value(item, depth + 1)
+        return result
+    raise ValueError("Music event data must contain JSON-compatible values.")
+
+
+def _read_path(values: dict[str, Any], path: str) -> object:
+    current: object = values
+    for part in str(path).split("."):
+        if not isinstance(current, dict) or part not in current:
+            raise KeyError(path)
+        current = current[part]
+    return current
+
+
+@dataclass
+class MusicEvent:
+    """A semantic music event with explicit provenance and independent clock metadata.
+
+    monotonic_timestamp_seconds is assigned by the receiving process. It is a local
+    monotonic arrival timestamp, not a remote sender's clock and not musical time.
+    """
+
+    event_id: str
+    source_id: str
+    source_class: str
+    event_kind: str
+    payload: dict[str, Any] = field(default_factory=dict)
+    clock_domain: str = "bar_beat"
+    musical_time: dict[str, int | float] = field(default_factory=dict)
+    performance_time_seconds: float | None = None
+    monotonic_timestamp_seconds: float | None = None
+    duration_seconds: float | None = None
+    freshness_seconds: float | None = None
+    confidence: float = 1.0
+    provenance: dict[str, Any] = field(default_factory=dict)
+    duplicate_policy: str = "reject"
+    replay_policy: str = "per_pass"
+    accepted: bool = False
+    schema_version: int = MUSIC_EVENT_SCHEMA_VERSION
+
+    def normalize(self) -> None:
+        if self.schema_version > MUSIC_EVENT_SCHEMA_VERSION or self.schema_version < 1:
+            raise ValueError(f"Unsupported music event schema: {self.schema_version}.")
+        self.event_id = _identifier(self.event_id, "Music event ID")
+        self.source_id = _identifier(self.source_id, "Music source ID")
+        if self.source_class not in MUSIC_SOURCE_CLASSES:
+            raise ValueError(f"Unsupported music source class: {self.source_class!r}.")
+        if self.event_kind not in MUSIC_EVENT_KINDS:
+            raise ValueError(f"Unsupported music event kind: {self.event_kind!r}.")
+        if self.clock_domain not in MUSIC_CLOCK_DOMAINS:
+            raise ValueError(f"Unsupported music clock domain: {self.clock_domain!r}.")
+        if not isinstance(self.accepted, bool):
+            raise ValueError("Music event accepted state must be true or false.")
+        if self.source_class == "offline_inferred_hypothesis" and self.accepted is False:
+            # Unaccepted hypotheses are stored in OfflineHypothesis, not the live event stream.
+            pass
+        if self.clock_domain == "immediate":
+            if self.musical_time or self.performance_time_seconds is not None:
+                raise ValueError("Immediate events must not declare musical or performance time.")
+        elif self.clock_domain == "performance_seconds":
+            if self.performance_time_seconds is None:
+                raise ValueError("Performance-time events require performance_time_seconds.")
+            self.performance_time_seconds = _finite_number(
+                self.performance_time_seconds, "Performance time", 0.0, 86_400_000.0
+            )
+            if self.musical_time:
+                raise ValueError("Performance-time events must not also declare bar/beat.")
+        else:
+            if set(self.musical_time) != {"bar", "beat"}:
+                raise ValueError("Bar/beat events require exactly bar and beat.")
+            bar = self.musical_time["bar"]
+            beat = self.musical_time["beat"]
+            if isinstance(bar, bool) or not isinstance(bar, int) or not 1 <= bar <= 1_000_000:
+                raise ValueError("Musical bar must be an integer from 1 to 1,000,000.")
+            beat_value = _finite_number(beat, "Musical beat", 1.0, 16.0)
+            self.musical_time = {"bar": bar, "beat": beat_value}
+            if self.performance_time_seconds is not None:
+                raise ValueError("Bar/beat events must not also declare performance seconds.")
+        if self.monotonic_timestamp_seconds is not None:
+            self.monotonic_timestamp_seconds = _finite_number(
+                self.monotonic_timestamp_seconds, "Monotonic timestamp", 0.0
+            )
+        if self.duration_seconds is not None:
+            self.duration_seconds = _finite_number(
+                self.duration_seconds, "Event duration", 0.0, 86_400.0
+            )
+        if self.freshness_seconds is not None:
+            self.freshness_seconds = _finite_number(
+                self.freshness_seconds, "Event freshness", 0.01, 3600.0
+            )
+        self.confidence = _finite_number(self.confidence, "Event confidence", 0.0, 1.0)
+        if self.duplicate_policy not in DUPLICATE_POLICIES:
+            raise ValueError("Duplicate policy must be reject or ignore.")
+        if self.replay_policy not in REPLAY_POLICIES:
+            raise ValueError("Unsupported event replay policy.")
+        if not isinstance(self.payload, dict) or not isinstance(self.provenance, dict):
+            raise ValueError("Music event payload and provenance must be objects.")
+        self.payload = dict(_json_value(self.payload))
+        self.provenance = dict(_json_value(self.provenance))
+        if self.event_kind == "tempo_change":
+            _finite_number(self.payload.get("bpm"), "Tempo", 20.0, 300.0)
+        if self.event_kind == "audio_feature":
+            feature_id = self.payload.get("feature_id")
+            if feature_id not in AUDIO_FEATURE_IDS:
+                raise ValueError("Audio feature event needs a supported feature_id.")
+            _finite_number(self.payload.get("value"), "Audio feature value", 0.0, 1.0)
+        for key in ("section_id", "phrase_id", "motif_id", "pattern_id"):
+            if key in self.payload:
+                self.payload[key] = _identifier(self.payload[key], key.replace("_", " "))
+
+    def to_dict(self) -> dict[str, Any]:
+        self.normalize()
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, values: object) -> MusicEvent:
+        if not isinstance(values, dict):
+            raise ValueError("Music event must be an object.")
+        allowed = set(cls.__dataclass_fields__)
+        result = cls(**{key: value for key, value in values.items() if key in allowed})
+        result.normalize()
+        return result
+
+    @classmethod
+    def from_json(cls, raw: str) -> MusicEvent:
+        if not isinstance(raw, str):
+            raise ValueError("Music event OSC payload must be a JSON string.")
+        if len(raw.encode("utf-8")) > MAX_EVENT_JSON_BYTES:
+            raise ValueError("Music event OSC payload exceeds the 8 KiB limit.")
+        try:
+            value = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeError) as exc:
+            raise ValueError("Music event OSC payload is not valid JSON.") from exc
+        return cls.from_dict(value)
+
+
+@dataclass
+class OfflineHypothesis:
+    """A proposed musical interpretation that remains distinct from authored fact."""
+
+    hypothesis_id: str = field(default_factory=lambda: uuid4().hex)
+    event_kind: str = "section_enter"
+    payload: dict[str, Any] = field(default_factory=dict)
+    confidence: float = 0.5
+    evidence: dict[str, Any] = field(default_factory=dict)
+    provenance: dict[str, Any] = field(default_factory=dict)
+    status: str = "pending"
+    clock_domain: str = "bar_beat"
+    musical_time: dict[str, int | float] = field(
+        default_factory=lambda: {"bar": 1, "beat": 1.0}
+    )
+
+    def normalize(self) -> None:
+        self.hypothesis_id = _identifier(self.hypothesis_id, "Hypothesis ID")
+        if self.event_kind not in {
+            "section_enter",
+            "section_exit",
+            "phrase_enter",
+            "phrase_exit",
+            "motif_enter",
+            "motif_exit",
+            "pattern_enter",
+            "pattern_exit",
+        }:
+            raise ValueError("Offline hypotheses must describe musical structure.")
+        if self.status not in HYPOTHESIS_STATUSES:
+            raise ValueError("Hypothesis status must be pending, accepted or rejected.")
+        if self.clock_domain not in {"bar_beat", "performance_seconds"}:
+            raise ValueError("Offline hypotheses need a musical or performance clock.")
+        self.confidence = _finite_number(self.confidence, "Hypothesis confidence", 0.0, 1.0)
+        if not all(isinstance(item, dict) for item in (self.payload, self.evidence, self.provenance)):
+            raise ValueError("Hypothesis payload, evidence and provenance must be objects.")
+        self.payload = dict(_json_value(self.payload))
+        self.evidence = dict(_json_value(self.evidence))
+        self.provenance = dict(_json_value(self.provenance))
+        if self.clock_domain == "bar_beat":
+            if set(self.musical_time) != {"bar", "beat"}:
+                raise ValueError("Bar/beat hypothesis requires bar and beat.")
+            bar = self.musical_time["bar"]
+            if isinstance(bar, bool) or not isinstance(bar, int) or bar < 1:
+                raise ValueError("Hypothesis bar must be a positive integer.")
+            self.musical_time = {
+                "bar": bar,
+                "beat": _finite_number(self.musical_time["beat"], "Hypothesis beat", 1.0, 16.0),
+            }
+        else:
+            seconds = self.payload.get("performance_time_seconds")
+            _finite_number(seconds, "Hypothesis performance time", 0.0, 86_400_000.0)
+            self.musical_time = {}
+
+    def to_dict(self) -> dict[str, Any]:
+        self.normalize()
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, values: object) -> OfflineHypothesis:
+        if not isinstance(values, dict):
+            raise ValueError("Offline hypothesis must be an object.")
+        allowed = set(cls.__dataclass_fields__)
+        result = cls(**{key: value for key, value in values.items() if key in allowed})
+        result.normalize()
+        return result
+
+    def to_music_event(self, source_id: str = "offline_analysis") -> MusicEvent:
+        self.normalize()
+        if self.status != "accepted":
+            raise ValueError("Only an accepted hypothesis can enter the music event stream.")
+        return MusicEvent(
+            event_id=self.hypothesis_id,
+            source_id=source_id,
+            source_class="offline_inferred_hypothesis",
+            event_kind=self.event_kind,
+            payload=dict(self.payload),
+            clock_domain=self.clock_domain,
+            musical_time=dict(self.musical_time),
+            performance_time_seconds=(
+                float(self.payload["performance_time_seconds"])
+                if self.clock_domain == "performance_seconds"
+                else None
+            ),
+            confidence=self.confidence,
+            provenance={
+                **self.provenance,
+                "hypothesis_id": self.hypothesis_id,
+                "operator_acceptance": True,
+            },
+            accepted=True,
+            duplicate_policy="ignore",
+            replay_policy="per_pass",
+        )
+
+
+@dataclass
+class MappingRule:
+    """Declarative, unit-aware mapping from semantic events or audio features."""
+
+    rule_id: str
+    source_kind: str
+    target_kind: str
+    target_id: str
+    source_unit: str
+    target_unit: str
+    event_kind: str = ""
+    source_class: str = ""
+    source_id: str = ""
+    feature_id: str = ""
+    source_field: str = "value"
+    input_min: float = 0.0
+    input_max: float = 1.0
+    output_min: float = 0.0
+    output_max: float = 1.0
+    mode: str = "linear"
+    clock_domain: str = "immediate"
+    latency_ms: float = 100.0
+    smoothing_ms: float = 0.0
+    priority: int = 0
+    conflict_policy: str = "highest_priority"
+    safety_min: float = 0.0
+    safety_max: float = 1.0
+    allow_inferred: bool = False
+    enabled: bool = True
+
+    def normalize(self) -> None:
+        self.rule_id = _identifier(self.rule_id, "Mapping rule ID")
+        if self.source_kind not in MAPPING_SOURCE_KINDS:
+            raise ValueError("Mapping source kind must be event or audio_feature.")
+        if self.target_kind not in MAPPING_TARGET_KINDS:
+            raise ValueError("Unsupported mapping target kind.")
+        self.target_id = str(self.target_id).strip()
+        if not self.target_id or len(self.target_id) > 128:
+            raise ValueError("Mapping target ID must contain 1–128 characters.")
+        self.source_unit = str(self.source_unit).strip()
+        self.target_unit = str(self.target_unit).strip()
+        if not self.source_unit or not self.target_unit:
+            raise ValueError("Mapping rules must declare source and target units.")
+        if len(self.source_unit) > 32 or len(self.target_unit) > 32:
+            raise ValueError("Mapping units must be at most 32 characters.")
+        if self.source_kind == "event":
+            if self.event_kind not in MUSIC_EVENT_KINDS:
+                raise ValueError("Event mapping needs a supported event_kind.")
+            if self.source_class and self.source_class not in MUSIC_SOURCE_CLASSES:
+                raise ValueError("Mapping has an unsupported source_class.")
+            self.source_id = str(self.source_id).strip()
+            if self.source_id:
+                self.source_id = _identifier(self.source_id, "Mapping source ID")
+            if not self.source_field or len(self.source_field) > 96:
+                raise ValueError("Mapping source_field is invalid.")
+        else:
+            if self.feature_id not in AUDIO_FEATURE_IDS:
+                raise ValueError("Audio-feature mapping needs a supported feature_id.")
+            if self.target_kind != "visual_parameter":
+                raise ValueError("Audio observations may map only to numeric visual parameters.")
+            if self.mode == "trigger":
+                raise ValueError("Audio-feature mappings must use linear or gate mode.")
+        if self.mode not in MAPPING_MODES:
+            raise ValueError("Unsupported mapping mode.")
+        if self.mode == "trigger" and self.source_kind != "event":
+            raise ValueError("Trigger mappings require semantic events.")
+        if self.clock_domain not in MUSIC_CLOCK_DOMAINS:
+            raise ValueError("Mapping clock domain is invalid.")
+        for name in ("input_min", "input_max", "output_min", "output_max", "safety_min", "safety_max"):
+            setattr(self, name, _finite_number(getattr(self, name), name))
+        if self.input_max <= self.input_min:
+            raise ValueError("Mapping input_max must be greater than input_min.")
+        if self.safety_max < self.safety_min:
+            raise ValueError("Mapping safety_max must be greater than or equal to safety_min.")
+        if self.mode == "trigger" and self.target_kind != "visual_motif" and self.output_min == self.output_max:
+            raise ValueError("Numeric trigger output must have a non-zero configured range.")
+        self.latency_ms = _finite_number(self.latency_ms, "Mapping latency", 0.0, 5000.0)
+        self.smoothing_ms = _finite_number(self.smoothing_ms, "Mapping smoothing", 0.0, 5000.0)
+        if isinstance(self.priority, bool) or not isinstance(self.priority, int) or not -1000 <= self.priority <= 1000:
+            raise ValueError("Mapping priority must be an integer from -1000 to 1000.")
+        if not isinstance(self.allow_inferred, bool) or not isinstance(self.enabled, bool):
+            raise ValueError("Mapping enabled and allow_inferred values must be boolean.")
+        if self.conflict_policy not in MAPPING_CONFLICT_POLICIES:
+            raise ValueError("Unsupported mapping conflict policy.")
+
+    def matches_event(self, event: MusicEvent) -> bool:
+        self.normalize()
+        return (
+            self.enabled
+            and self.source_kind == "event"
+            and self.event_kind == event.event_kind
+            and (not self.source_class or self.source_class == event.source_class)
+            and (not self.source_id or self.source_id == event.source_id)
+            and (event.clock_domain == self.clock_domain or self.clock_domain == "immediate")
+            and (
+                event.source_class != "offline_inferred_hypothesis"
+                or (self.allow_inferred and event.accepted)
+            )
+        )
+
+    def resolve_target(self, payload: dict[str, Any]) -> str:
+        value: object = self.target_id
+        if self.target_id.startswith("payload."):
+            value = _read_path(payload, self.target_id[8:])
+        return _identifier(value, "Resolved mapping target")
+
+    def map_value(self, source_value: object | None = None) -> float:
+        self.normalize()
+        if self.mode == "trigger":
+            mapped = self.output_max
+        else:
+            value = _finite_number(source_value, "Mapping source value")
+            clamped = max(self.input_min, min(self.input_max, value))
+            if self.mode == "gate":
+                mapped = self.output_max if clamped >= self.input_min else self.output_min
+            else:
+                fraction = (clamped - self.input_min) / (self.input_max - self.input_min)
+                mapped = self.output_min + fraction * (self.output_max - self.output_min)
+        return max(self.safety_min, min(self.safety_max, mapped))
+
+    def to_dict(self) -> dict[str, Any]:
+        self.normalize()
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, values: object) -> MappingRule:
+        if not isinstance(values, dict):
+            raise ValueError("Mapping rule must be an object.")
+        allowed = set(cls.__dataclass_fields__)
+        result = cls(**{key: value for key, value in values.items() if key in allowed})
+        result.normalize()
+        return result
+
+
+@dataclass
+class MusicMappingResult:
+    rule_id: str
+    target_kind: str
+    target_id: str
+    value: float
+    source_event_id: str
+    source_class: str
+    confidence: float
+    clock_domain: str
+    monotonic_timestamp_seconds: float
+    latency_ms: float
+    status: str = "applied"
+    message: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class AudioObservation:
+    """Latest measured audio features; never a musical section or motif assertion."""
+
+    source_id: str
+    monotonic_timestamp_seconds: float
+    features: dict[str, float]
+    freshness_seconds: float = 1.5
+
+    def normalize(self) -> None:
+        self.source_id = _identifier(self.source_id, "Audio observation source ID")
+        self.monotonic_timestamp_seconds = _finite_number(
+            self.monotonic_timestamp_seconds, "Audio observation timestamp", 0.0
+        )
+        self.freshness_seconds = _finite_number(
+            self.freshness_seconds, "Audio observation freshness", 0.05, 10.0
+        )
+        if not isinstance(self.features, dict) or len(self.features) > len(AUDIO_FEATURE_IDS):
+            raise ValueError("Audio observation features must be a bounded object.")
+        clean: dict[str, float] = {}
+        for key, value in self.features.items():
+            if key not in AUDIO_FEATURE_IDS:
+                raise ValueError(f"Unsupported audio observation feature: {key!r}.")
+            clean[key] = _finite_number(value, key, 0.0, 1.0)
+        self.features = clean
+
+    def fresh(self, now: float | None = None) -> bool:
+        stamp = time.monotonic() if now is None else float(now)
+        return stamp >= self.monotonic_timestamp_seconds and (
+            stamp - self.monotonic_timestamp_seconds <= self.freshness_seconds
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        self.normalize()
+        return asdict(self)
+
+
+@dataclass
+class VisualScore:
+    """Persistable semantic events, mappings and reviewable offline hypotheses."""
+
+    name: str = "Untitled Visual Score"
+    events: list[MusicEvent] = field(default_factory=list)
+    mapping_rules: list[MappingRule] = field(default_factory=list)
+    hypotheses: list[OfflineHypothesis] = field(default_factory=list)
+    schema_version: int = VISUAL_SCORE_SCHEMA_VERSION
+
+    def normalize(self) -> None:
+        if self.schema_version > VISUAL_SCORE_SCHEMA_VERSION or self.schema_version < 1:
+            raise ValueError(f"Unsupported VisualScore schema: {self.schema_version}.")
+        self.name = str(self.name).strip()[:128] or "Untitled Visual Score"
+        if len(self.events) > MAX_SCORE_EVENTS or len(self.mapping_rules) > MAX_MAPPING_RULES or len(self.hypotheses) > MAX_HYPOTHESES:
+            raise ValueError("VisualScore exceeds its bounded collection limits.")
+        self.events = [item if isinstance(item, MusicEvent) else MusicEvent.from_dict(item) for item in self.events]
+        self.mapping_rules = [item if isinstance(item, MappingRule) else MappingRule.from_dict(item) for item in self.mapping_rules]
+        self.hypotheses = [item if isinstance(item, OfflineHypothesis) else OfflineHypothesis.from_dict(item) for item in self.hypotheses]
+        for values, label, key in (
+            (self.events, "music event", "event_id"),
+            (self.mapping_rules, "mapping rule", "rule_id"),
+            (self.hypotheses, "hypothesis", "hypothesis_id"),
+        ):
+            identities = [getattr(item, key) for item in values]
+            if len(identities) != len(set(identities)):
+                raise ValueError(f"VisualScore contains duplicate {label} IDs.")
+
+    def to_dict(self) -> dict[str, Any]:
+        self.normalize()
+        return {
+            "schema_version": self.schema_version,
+            "name": self.name,
+            "events": [item.to_dict() for item in self.events],
+            "mapping_rules": [item.to_dict() for item in self.mapping_rules],
+            "hypotheses": [item.to_dict() for item in self.hypotheses],
+        }
+
+    @classmethod
+    def from_dict(cls, values: object) -> VisualScore:
+        if not isinstance(values, dict):
+            raise ValueError("VisualScore must be an object.")
+        result = cls(
+            name=str(values.get("name", "Untitled Visual Score")),
+            events=values.get("events", []) if isinstance(values.get("events", []), list) else [],
+            mapping_rules=values.get("mapping_rules", []) if isinstance(values.get("mapping_rules", []), list) else [],
+            hypotheses=values.get("hypotheses", []) if isinstance(values.get("hypotheses", []), list) else [],
+            schema_version=int(values.get("schema_version", VISUAL_SCORE_SCHEMA_VERSION)),
+        )
+        result.normalize()
+        return result
+
+
+class OfflineAnalysisProvider(Protocol):
+    """Replaceable offline analyzer contract; implementations are never required live."""
+
+    provider_id: str
+
+    def analyze(self, source: object, *, provenance: dict[str, Any]) -> list[OfflineHypothesis]:
+        """Return hypotheses; implementations must not promote them to authored facts."""
+        ...
+
+
+class MusicIntelligenceService:
+    """Bounded event, hypothesis, observation and mapping state around existing clocks."""
+
+    def __init__(self, score: VisualScore | None = None) -> None:
+        self.score = score or VisualScore()
+        self.score.normalize()
+        self.latest_audio_observation: AudioObservation | None = None
+        self.active_motif_id = ""
+        self.manual_overrides: set[str] = set()
+        self._seen_event_ids: OrderedDict[tuple[str, str], None] = OrderedDict()
+        self._once_replayed_ids: set[tuple[str, str]] = set()
+        self._pass_replayed_ids: set[tuple[str, str]] = set()
+        self._pass_index = 0
+        self._smoothing_state: dict[str, tuple[float, float]] = {}
+        self._recent_results: list[MusicMappingResult] = []
+        self.last_error = ""
+
+    def reset(self) -> None:
+        self.score = VisualScore()
+        self.latest_audio_observation = None
+        self.active_motif_id = ""
+        self.manual_overrides.clear()
+        self._seen_event_ids.clear()
+        self._once_replayed_ids.clear()
+        self._pass_replayed_ids.clear()
+        self._pass_index = 0
+        self._smoothing_state.clear()
+        self._recent_results.clear()
+        self.last_error = ""
+
+    def load_score(self, values: object) -> None:
+        self.score = VisualScore.from_dict(values)
+        # monotonic clocks do not survive process restarts; re-stamp only on replay.
+        for event in self.score.events:
+            event.monotonic_timestamp_seconds = None
+        self.latest_audio_observation = None
+        self.active_motif_id = ""
+        self.manual_overrides.clear()
+        self._seen_event_ids.clear()
+        self._once_replayed_ids.clear()
+        self._pass_replayed_ids.clear()
+        self._pass_index = 0
+        self._smoothing_state.clear()
+        self._recent_results.clear()
+        self.last_error = ""
+
+    def add_mapping_rule(self, rule: MappingRule | dict[str, Any]) -> str:
+        item = rule if isinstance(rule, MappingRule) else MappingRule.from_dict(rule)
+        item.normalize()
+        if any(existing.rule_id == item.rule_id for existing in self.score.mapping_rules):
+            raise ValueError(f"Duplicate mapping rule ID: {item.rule_id}")
+        if len(self.score.mapping_rules) >= MAX_MAPPING_RULES:
+            raise ValueError("VisualScore has reached its mapping-rule limit.")
+        self.score.mapping_rules.append(item)
+        self.score.normalize()
+        return item.rule_id
+
+    def update_mapping_rule(self, rule_id: str, changes: dict[str, Any]) -> None:
+        index = next((i for i, item in enumerate(self.score.mapping_rules) if item.rule_id == rule_id), None)
+        if index is None:
+            raise KeyError(f"Unknown mapping rule: {rule_id}")
+        values = self.score.mapping_rules[index].to_dict()
+        values.update(dict(changes))
+        values["rule_id"] = rule_id
+        candidate = MappingRule.from_dict(values)
+        self.score.mapping_rules[index] = candidate
+        self.score.normalize()
+
+    def remove_mapping_rule(self, rule_id: str) -> bool:
+        before = len(self.score.mapping_rules)
+        self.score.mapping_rules = [item for item in self.score.mapping_rules if item.rule_id != str(rule_id)]
+        self._smoothing_state.pop(str(rule_id), None)
+        return len(self.score.mapping_rules) != before
+
+    def ingest_json(self, raw: str, *, received_at: float | None = None, now: float | None = None) -> MusicEvent | None:
+        return self.ingest(
+            MusicEvent.from_json(raw),
+            received_at=received_at,
+            now=now,
+        )
+
+    def ingest(
+        self,
+        event: MusicEvent,
+        *,
+        received_at: float | None = None,
+        now: float | None = None,
+    ) -> MusicEvent | None:
+        item = event if isinstance(event, MusicEvent) else MusicEvent.from_dict(event)
+        item.normalize()
+        stamp = time.monotonic() if received_at is None else _finite_number(received_at, "Received timestamp", 0.0)
+        current = time.monotonic() if now is None else _finite_number(now, "Current monotonic time", 0.0)
+        if stamp > current + 0.25:
+            raise ValueError("Music event arrival timestamp is in the future.")
+        if item.freshness_seconds is not None and current - stamp > item.freshness_seconds:
+            raise ValueError("Stale music event was rejected before mapping.")
+        item.monotonic_timestamp_seconds = stamp
+        key = (item.source_id, item.event_id)
+        if key in self._seen_event_ids:
+            self._seen_event_ids.move_to_end(key)
+            if item.duplicate_policy == "ignore":
+                return None
+            raise ValueError(f"Duplicate music event ID: {item.source_id}/{item.event_id}")
+        if len(self.score.events) >= MAX_SCORE_EVENTS:
+            raise ValueError("VisualScore has reached its event-history limit.")
+        self._seen_event_ids[key] = None
+        while len(self._seen_event_ids) > MAX_SEEN_EVENT_IDS:
+            self._seen_event_ids.popitem(last=False)
+        self.score.events.append(item)
+        self.score.normalize()
+        self.last_error = ""
+        return item
+
+    def add_hypothesis(self, hypothesis: OfflineHypothesis | dict[str, Any]) -> str:
+        item = hypothesis if isinstance(hypothesis, OfflineHypothesis) else OfflineHypothesis.from_dict(hypothesis)
+        item.normalize()
+        if any(existing.hypothesis_id == item.hypothesis_id for existing in self.score.hypotheses):
+            raise ValueError(f"Duplicate hypothesis ID: {item.hypothesis_id}")
+        if len(self.score.hypotheses) >= MAX_HYPOTHESES:
+            raise ValueError("VisualScore has reached its hypothesis limit.")
+        self.score.hypotheses.append(item)
+        self.score.normalize()
+        return item.hypothesis_id
+
+    def edit_hypothesis(self, hypothesis_id: str, changes: dict[str, Any]) -> None:
+        index = next((i for i, item in enumerate(self.score.hypotheses) if item.hypothesis_id == hypothesis_id), None)
+        if index is None:
+            raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
+        values = self.score.hypotheses[index].to_dict()
+        for key in ("event_kind", "payload", "confidence", "evidence", "provenance", "clock_domain", "musical_time"):
+            if key in changes:
+                values[key] = changes[key]
+        values["status"] = self.score.hypotheses[index].status
+        values["hypothesis_id"] = hypothesis_id
+        self.score.hypotheses[index] = OfflineHypothesis.from_dict(values)
+        self.score.normalize()
+
+    def set_hypothesis_status(self, hypothesis_id: str, status: str) -> None:
+        if status not in HYPOTHESIS_STATUSES:
+            raise ValueError("Hypothesis status must be pending, accepted or rejected.")
+        item = next((value for value in self.score.hypotheses if value.hypothesis_id == hypothesis_id), None)
+        if item is None:
+            raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
+        item.status = status
+        item.normalize()
+
+    def promote_hypothesis(self, hypothesis_id: str, *, received_at: float | None = None) -> MusicEvent:
+        item = next((value for value in self.score.hypotheses if value.hypothesis_id == hypothesis_id), None)
+        if item is None:
+            raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
+        event = item.to_music_event()
+        promoted = self.ingest(event, received_at=received_at)
+        if promoted is None:
+            raise ValueError("Accepted hypothesis was already promoted.")
+        return promoted
+
+    def set_manual_override(self, target_id: str, active: bool = True) -> None:
+        key = _identifier(target_id, "Manual override target ID")
+        if active:
+            self.manual_overrides.add(key)
+        else:
+            self.manual_overrides.discard(key)
+
+    def begin_pass(self) -> int:
+        """Advance the replay pass; per-pass events become eligible once again."""
+        self._pass_index += 1
+        self._pass_replayed_ids.clear()
+        return self._pass_index
+
+    def replay_event(self, source_id: str, event_id: str, *, now: float | None = None) -> MusicEvent:
+        key = (_identifier(source_id, "Music source ID"), _identifier(event_id, "Music event ID"))
+        item = next((value for value in self.score.events if (value.source_id, value.event_id) == key), None)
+        if item is None:
+            raise KeyError(f"Unknown music event: {source_id}/{event_id}")
+        policy = item.replay_policy
+        if policy == "never":
+            raise ValueError("This event is not replayable.")
+        if policy == "once" and key in self._once_replayed_ids:
+            raise ValueError("This event has already been replayed once.")
+        if policy == "per_pass" and key in self._pass_replayed_ids:
+            raise ValueError("This event has already been replayed in the current pass.")
+        replay = MusicEvent.from_dict(item.to_dict())
+        replay.duplicate_policy = "ignore"
+        replay.monotonic_timestamp_seconds = None
+        replayed = self.ingest(replay, received_at=now, now=now)
+        if replayed is None:
+            # Ingest's event identity remains stable; replay is an execution, not a new source fact.
+            replayed = replay
+            replayed.monotonic_timestamp_seconds = time.monotonic() if now is None else float(now)
+        if policy == "once":
+            self._once_replayed_ids.add(key)
+        elif policy == "per_pass":
+            self._pass_replayed_ids.add(key)
+        return replayed
+
+    def update_audio_observation(
+        self,
+        features: dict[str, float],
+        *,
+        source_id: str = "live_audio",
+        timestamp: float | None = None,
+        freshness_seconds: float = 1.5,
+    ) -> AudioObservation:
+        observation = AudioObservation(
+            source_id=source_id,
+            monotonic_timestamp_seconds=time.monotonic() if timestamp is None else timestamp,
+            features=dict(features),
+            freshness_seconds=freshness_seconds,
+        )
+        observation.normalize()
+        self.latest_audio_observation = observation
+        return observation
+
+    def apply_event_mappings(
+        self,
+        event: MusicEvent,
+        *,
+        visual_motif_ids: set[str] | None = None,
+        now: float | None = None,
+    ) -> list[MusicMappingResult]:
+        current = time.monotonic() if now is None else float(now)
+        candidates: list[tuple[int, MappingRule, str, float]] = []
+        motifs = visual_motif_ids or set()
+        for index, rule in enumerate(self.score.mapping_rules):
+            if not rule.matches_event(event):
+                continue
+            try:
+                target_id = rule.resolve_target(event.payload)
+                source_value = None
+                if rule.mode != "trigger":
+                    source_value = _read_path(event.payload, rule.source_field)
+                value = rule.map_value(source_value)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if rule.target_kind == "visual_motif" and target_id not in motifs:
+                continue
+            candidates.append((index, rule, target_id, value))
+        return self._resolve_mappings(candidates, event=event, now=current)
+
+    def apply_audio_mappings(self, *, now: float | None = None) -> list[MusicMappingResult]:
+        current = time.monotonic() if now is None else float(now)
+        observation = self.latest_audio_observation
+        if observation is None or not observation.fresh(current):
+            return []
+        candidates: list[tuple[int, MappingRule, str, float]] = []
+        dt_by_rule: dict[str, float] = {}
+        for index, rule in enumerate(self.score.mapping_rules):
+            if not rule.enabled or rule.source_kind != "audio_feature":
+                continue
+            if rule.feature_id not in observation.features:
+                continue
+            age_ms = max(0.0, (current - observation.monotonic_timestamp_seconds) * 1000.0)
+            if rule.latency_ms > 0.0 and age_ms > rule.latency_ms:
+                continue
+            value = rule.map_value(observation.features[rule.feature_id])
+            if rule.smoothing_ms > 0.0:
+                previous = self._smoothing_state.get(rule.rule_id)
+                if previous is not None:
+                    previous_value, previous_at = previous
+                    dt = max(0.0, current - previous_at)
+                    alpha = 1.0 - math.exp(-dt / max(0.001, rule.smoothing_ms / 1000.0))
+                    value = previous_value + alpha * (value - previous_value)
+                self._smoothing_state[rule.rule_id] = (value, current)
+            candidates.append((index, rule, rule.target_id, value))
+        synthetic = MusicEvent(
+            event_id=f"audio-{int(observation.monotonic_timestamp_seconds * 1000)}",
+            source_id=observation.source_id,
+            source_class="live_audio_observation",
+            event_kind="audio_feature",
+            payload={"feature_id": "audio.rms", "value": observation.features.get("audio.rms", 0.0)},
+            clock_domain="immediate",
+            monotonic_timestamp_seconds=observation.monotonic_timestamp_seconds,
+            confidence=1.0,
+            duplicate_policy="ignore",
+        )
+        return self._resolve_mappings(candidates, event=synthetic, now=current)
+
+    def _resolve_mappings(
+        self,
+        candidates: list[tuple[int, MappingRule, str, float]],
+        *,
+        event: MusicEvent,
+        now: float,
+    ) -> list[MusicMappingResult]:
+        grouped: dict[tuple[str, str], list[tuple[int, MappingRule, float]]] = {}
+        for index, rule, target_id, value in candidates:
+            grouped.setdefault((rule.target_kind, target_id), []).append((index, rule, value))
+        results: list[MusicMappingResult] = []
+        for (target_kind, target_id), values in grouped.items():
+            if target_id in self.manual_overrides or any(
+                rule.conflict_policy == "manual_override" for _, rule, _ in values
+            ):
+                continue
+            policy = values[0][1].conflict_policy
+            if len(values) > 1 and policy == "reject":
+                continue
+            if policy == "highest_priority":
+                selected = max(values, key=lambda item: (item[1].priority, -item[0]))
+            else:
+                selected = max(values, key=lambda item: item[0])
+            _, rule, value = selected
+            if rule.latency_ms > 0.0 and event.monotonic_timestamp_seconds is not None:
+                age_ms = max(0.0, (now - event.monotonic_timestamp_seconds) * 1000.0)
+                if age_ms > rule.latency_ms:
+                    continue
+            if target_kind == "visual_motif":
+                self.active_motif_id = target_id
+            results.append(
+                MusicMappingResult(
+                    rule_id=rule.rule_id,
+                    target_kind=target_kind,
+                    target_id=target_id,
+                    value=value,
+                    source_event_id=event.event_id,
+                    source_class=event.source_class,
+                    confidence=event.confidence,
+                    clock_domain=event.clock_domain,
+                    monotonic_timestamp_seconds=event.monotonic_timestamp_seconds or now,
+                    latency_ms=rule.latency_ms,
+                )
+            )
+        self._recent_results.extend(results)
+        self._recent_results = self._recent_results[-64:]
+        return results
+
+    def snapshot(self, *, now: float | None = None) -> dict[str, Any]:
+        current = time.monotonic() if now is None else float(now)
+        events = self.score.events[-12:]
+        observation = self.latest_audio_observation
+        return {
+            "active_motif_id": self.active_motif_id,
+            "pass_index": self._pass_index,
+            "event_count": len(self.score.events),
+            "mapping_rule_count": len(self.score.mapping_rules),
+            "hypothesis_count": len(self.score.hypotheses),
+            "pending_hypothesis_count": sum(item.status == "pending" for item in self.score.hypotheses),
+            "manual_overrides": sorted(self.manual_overrides),
+            "latest_event": events[-1].to_dict() if events else None,
+            "recent_events": [item.to_dict() for item in events],
+            "hypotheses": [item.to_dict() for item in self.score.hypotheses[-32:]],
+            "mapping_results": [item.to_dict() for item in self._recent_results[-16:]],
+            "audio_observation": (
+                {
+                    **observation.to_dict(),
+                    "age_seconds": max(0.0, current - observation.monotonic_timestamp_seconds),
+                    "fresh": observation.fresh(current),
+                }
+                if observation is not None
+                else None
+            ),
+            "last_error": self.last_error,
+        }
