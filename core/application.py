@@ -1499,8 +1499,19 @@ class Application:
         return self.music_intelligence.snapshot()
 
     def set_music_manual_override(self, target_id: str, active: bool = True) -> None:
-        """Give an operator override precedence over semantic and audio mappings."""
+        """Hold/release a target across C3, modulation and layer automation systems."""
+        if not isinstance(active, bool):
+            raise ValueError("Manual override state must be boolean.")
         self.music_intelligence.set_manual_override(target_id, active)
+        self.notify_manual_override(
+            target_id,
+            duration_seconds=None if active else 0.0,
+        )
+        self.events.publish(
+            "music.manual_override",
+            target_id=target_id,
+            active=active,
+        )
 
     def edit_music_hypothesis(
         self,
