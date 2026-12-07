@@ -21,9 +21,13 @@ from PySide6.QtWidgets import (
 
 from core.music_intelligence import (
     MAPPING_ACTIONS,
+    MAPPING_CONFLICT_POLICIES,
+    MAPPING_CURVES,
     MAPPING_MODES,
+    MAPPING_SEED_POLICIES,
     MAPPING_SOURCE_TYPES,
     MAPPING_TARGET_TYPES,
+    MISSING_DATA_BEHAVIORS,
     MappingRule,
 )
 
@@ -124,6 +128,24 @@ class VisualScorePanel(QWidget):
         self.minimum_confidence = self._number(0.0, 1.0, 0.0)
         self.latency = self._number(0.0, 5000.0, 100.0)
         self.stale_after = self._number(0.0, 3600.0, 2.0)
+        self.curve = QComboBox(self)
+        self.curve.addItems(sorted(MAPPING_CURVES))
+        self.smoothing = self._number(0.0, 10_000.0, 0.0)
+        self.threshold = QLineEdit(self)
+        self.threshold.setPlaceholderText("Optional normalized threshold")
+        self.hysteresis = self._number(0.0, 1.0, 0.0)
+        self.update_rate = self._number(0.1, 240.0, 30.0)
+        self.conflict_policy = QComboBox(self)
+        self.conflict_policy.addItems(sorted(MAPPING_CONFLICT_POLICIES))
+        self.seed_policy = QComboBox(self)
+        self.seed_policy.addItems(sorted(MAPPING_SEED_POLICIES))
+        self.seed = QLineEdit(self)
+        self.seed.setPlaceholderText("Optional unsigned 64-bit seed")
+        self.missing_behavior = QComboBox(self)
+        self.missing_behavior.addItems(sorted(MISSING_DATA_BEHAVIORS))
+        self.payload_json = QPlainTextEdit(self)
+        self.payload_json.setPlaceholderText('Optional target payload JSON, e.g. {"opacity": 0.8}')
+        self.payload_json.setMaximumHeight(70)
         self.priority = QSpinBox(self)
         self.priority.setRange(0, 100)
         self.priority.setValue(50)
@@ -145,6 +167,16 @@ class VisualScorePanel(QWidget):
         form.addRow("Minimum confidence", self.minimum_confidence)
         form.addRow("Maximum latency ms", self.latency)
         form.addRow("Stale after seconds", self.stale_after)
+        form.addRow("Curve", self.curve)
+        form.addRow("Smoothing ms", self.smoothing)
+        form.addRow("Normalized threshold", self.threshold)
+        form.addRow("Hysteresis", self.hysteresis)
+        form.addRow("Update rate Hz", self.update_rate)
+        form.addRow("Conflict policy", self.conflict_policy)
+        form.addRow("Seed policy", self.seed_policy)
+        form.addRow("Fixed seed", self.seed)
+        form.addRow("Missing / stale behaviour", self.missing_behavior)
+        form.addRow("Target payload JSON", self.payload_json)
         form.addRow("Priority", self.priority)
         form.addRow("Intent", self.intent)
         layout.addLayout(form)
@@ -270,6 +302,18 @@ class VisualScorePanel(QWidget):
             for value in self.target_objects.text().split(",")
             if value.strip()
         ]
+        try:
+            raw_payload = self.payload_json.toPlainText().strip()
+            target_payload = json.loads(raw_payload) if raw_payload else {}
+            if not isinstance(target_payload, dict):
+                raise ValueError("Target payload must be a JSON object.")
+            raw_threshold = self.threshold.text().strip()
+            raw_seed = self.seed.text().strip()
+            threshold = float(raw_threshold) if raw_threshold else None
+            seed = int(raw_seed) if raw_seed else None
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            self.status.setText(f"Mapping input is invalid · {exc}")
+            return
         rule = MappingRule(
             source_type=self.source_type.currentText(),
             source_key=self.source_key.text(),
@@ -288,6 +332,16 @@ class VisualScorePanel(QWidget):
             stale_after_seconds=self.stale_after.value(),
             priority=self.priority.value(),
             intent=self.intent.text(),
+            curve=self.curve.currentText(),
+            smoothing_ms=self.smoothing.value(),
+            threshold=threshold,
+            hysteresis=self.hysteresis.value(),
+            update_rate_hz=self.update_rate.value(),
+            conflict_policy=self.conflict_policy.currentText(),
+            seed_policy=self.seed_policy.currentText(),
+            seed=seed,
+            missing_data_behavior=self.missing_behavior.currentText(),
+            target_payload=target_payload,
         )
         try:
             self.application.add_music_mapping_rule(rule)
