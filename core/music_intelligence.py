@@ -751,6 +751,8 @@ class MappingRule:
             self.enabled, bool
         ):
             raise ValueError("Mapping rule flags must be booleans.")
+        if self.source_id is None:
+            self.source_id = ""
         if not isinstance(self.source_id, str):
             raise ValueError("Mapping source ID must be a string.")
         if self.source_id:
