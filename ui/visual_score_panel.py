@@ -40,6 +40,7 @@ class VisualScorePanel(QWidget):
     def __init__(self, application, parent=None) -> None:
         super().__init__(parent)
         self.application = application
+        self._editing_mapping_id: str | None = None
         self._build_ui()
         self.refresh()
 
@@ -193,9 +194,12 @@ class VisualScorePanel(QWidget):
         add_row = QHBoxLayout()
         self.add_mapping_button = QPushButton("ADD MAPPING RULE")
         self.add_mapping_button.clicked.connect(self._add_mapping)
+        self.update_mapping_button = QPushButton("UPDATE SELECTED RULE")
+        self.update_mapping_button.clicked.connect(self._update_mapping)
         self.remove_mapping_button = QPushButton("REMOVE SELECTED RULE")
         self.remove_mapping_button.clicked.connect(self._remove_mapping)
         add_row.addWidget(self.add_mapping_button)
+        add_row.addWidget(self.update_mapping_button)
         add_row.addWidget(self.remove_mapping_button)
         self.detail = QPlainTextEdit(self)
         self.detail.setReadOnly(True)
@@ -307,42 +311,41 @@ class VisualScorePanel(QWidget):
             self.detail.setPlainText(
                 json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
             )
+            if kind == "mapping":
+                self._editing_mapping_id = selected.mapping_id
+                self._load_mapping_rule(selected)
 
-    def _add_mapping(self) -> None:
+    def _build_mapping_rule(self) -> MappingRule:
         target_objects = [
             value.strip()
             for value in self.target_objects.text().split(",")
             if value.strip()
         ]
-        try:
-            raw_payload = self.payload_json.toPlainText().strip()
-            target_payload = json.loads(raw_payload) if raw_payload else {}
-            if not isinstance(target_payload, dict):
-                raise ValueError("Target payload must be a JSON object.")
-            raw_threshold = self.threshold.text().strip()
-            raw_seed = self.seed.text().strip()
-            raw_safety_clamp = self.safety_clamp.text().strip()
-            threshold = float(raw_threshold) if raw_threshold else None
-            seed = int(raw_seed) if raw_seed else None
-            safety_clamp_value = (
-                json.loads(raw_safety_clamp)
-                if raw_safety_clamp
-                else None
-            )
-            if safety_clamp_value is not None and (
-                not isinstance(safety_clamp_value, list)
-                or len(safety_clamp_value) != 2
-            ):
-                raise ValueError("Safety clamp must be a JSON pair [min, max].")
-            safety_clamp = (
-                tuple(safety_clamp_value)
-                if safety_clamp_value is not None
-                else None
-            )
-        except (ValueError, TypeError, json.JSONDecodeError) as exc:
-            self.status.setText(f"Mapping input is invalid · {exc}")
-            return
-        rule = MappingRule(
+        raw_payload = self.payload_json.toPlainText().strip()
+        target_payload = json.loads(raw_payload) if raw_payload else {}
+        if not isinstance(target_payload, dict):
+            raise ValueError("Target payload must be a JSON object.")
+        raw_threshold = self.threshold.text().strip()
+        raw_seed = self.seed.text().strip()
+        raw_safety_clamp = self.safety_clamp.text().strip()
+        threshold = float(raw_threshold) if raw_threshold else None
+        seed = int(raw_seed) if raw_seed else None
+        safety_clamp_value = (
+            json.loads(raw_safety_clamp)
+            if raw_safety_clamp
+            else None
+        )
+        if safety_clamp_value is not None and (
+            not isinstance(safety_clamp_value, list)
+            or len(safety_clamp_value) != 2
+        ):
+            raise ValueError("Safety clamp must be a JSON pair [min, max].")
+        safety_clamp = (
+            tuple(safety_clamp_value)
+            if safety_clamp_value is not None
+            else None
+        )
+        return MappingRule(
             source_type=self.source_type.currentText(),
             source_key=self.source_key.text(),
             source_classes=[self.source_class.currentText()],
@@ -374,14 +377,74 @@ class VisualScorePanel(QWidget):
             safety_clamp=safety_clamp,
             target_payload=target_payload,
         )
+
+    def _load_mapping_rule(self, rule: MappingRule) -> None:
+        self.source_type.setCurrentText(rule.source_type)
+        self.source_key.setText(rule.source_key)
+        self.source_value_key.setText(rule.source_value_key)
+        self.source_entity_id.setText(rule.source_entity_id)
+        if rule.source_classes:
+            self.source_class.setCurrentText(rule.source_classes[0])
+        self.target_type.setCurrentText(rule.target_type)
+        self.target_id.setText(rule.target_id)
+        self.target_objects.setText(", ".join(rule.target_object_ids))
+        self.action.setCurrentText(rule.action)
+        self.mode.setCurrentText(rule.mode)
+        self.input_units.setText(rule.input_units)
+        self.output_units.setText(rule.output_units)
+        self.input_min.setValue(rule.input_range[0])
+        self.input_max.setValue(rule.input_range[1])
+        self.output_min.setValue(rule.output_range[0])
+        self.output_max.setValue(rule.output_range[1])
+        self.minimum_confidence.setValue(rule.minimum_confidence)
+        self.latency.setValue(rule.maximum_latency_ms)
+        self.stale_after.setValue(rule.stale_after_seconds)
+        self.curve.setCurrentText(rule.curve)
+        self.smoothing.setValue(rule.smoothing_ms)
+        self.threshold.setText("" if rule.threshold is None else str(rule.threshold))
+        self.hysteresis.setValue(rule.hysteresis)
+        self.update_rate.setValue(rule.update_rate_hz)
+        self.conflict_policy.setCurrentText(rule.conflict_policy)
+        self.seed_policy.setCurrentText(rule.seed_policy)
+        self.seed.setText("" if rule.seed is None else str(rule.seed))
+        self.missing_behavior.setCurrentText(rule.missing_data_behavior)
+        self.safety_clamp.setText(
+            "" if rule.safety_clamp is None else json.dumps(list(rule.safety_clamp))
+        )
+        self.payload_json.setPlainText(
+            json.dumps(rule.target_payload, ensure_ascii=False, indent=2)
+        )
+        self.priority.setValue(rule.priority)
+        self.intent.setText(rule.intent)
+
+    def _add_mapping(self) -> None:
         try:
+            rule = self._build_mapping_rule()
             self.application.add_music_mapping_rule(rule)
-        except (TypeError, ValueError, KeyError) as exc:
+        except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
             self.status.setText(f"Mapping rule not added · {exc}")
             return
         self.composition_changed.emit()
         self.refresh()
         self.status.setText(f"Mapping rule added · {rule.mapping_id}")
+
+    def _update_mapping(self) -> None:
+        mapping_id = self._editing_mapping_id
+        if not mapping_id:
+            self.status.setText("Select a mapping rule before updating it.")
+            return
+        try:
+            rule = self._build_mapping_rule()
+            rule.mapping_id = mapping_id
+            updated = self.application.update_music_mapping_rule(rule)
+        except (TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
+            self.status.setText(f"Mapping rule not updated · {exc}")
+            return
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText(
+            f"Mapping rule updated · {updated.mapping_id} · revision {updated.revision}"
+        )
 
     def _remove_mapping(self) -> None:
         item = self.mapping_list.currentItem()
@@ -393,6 +456,7 @@ class VisualScorePanel(QWidget):
         if not self.application.remove_music_mapping_rule(mapping_id):
             self.status.setText("Mapping rule was not found.")
             return
+        self._editing_mapping_id = None
         self.composition_changed.emit()
         self.refresh()
         self.status.setText(f"Mapping rule removed · {mapping_id}")
