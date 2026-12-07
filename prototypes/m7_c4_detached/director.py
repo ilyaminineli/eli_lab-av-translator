@@ -128,14 +128,18 @@ class PlanningSnapshot:
     work_id: str = "prototype-work"
     track_id: str = "prototype-track"
     scene_id: str = "prototype-scene"
+    phrase_id: str = "prototype-phrase"
 
     def __post_init__(self) -> None:
         if self.composition_revision < 0:
             raise ValueError("composition_revision cannot be negative.")
         if not self.trigger_id.strip() or not self.source_class.strip():
             raise ValueError("Snapshot trigger and source class are required.")
-        if not all(value.strip() for value in (self.work_id, self.track_id, self.scene_id)):
-            raise ValueError("Snapshot work, track and scene IDs are required.")
+        if not all(
+            value.strip()
+            for value in (self.work_id, self.track_id, self.scene_id, self.phrase_id)
+        ):
+            raise ValueError("Snapshot work, track, scene and phrase IDs are required.")
         if self.intent.trigger_id != self.trigger_id:
             raise ValueError("Snapshot and intent trigger IDs must match.")
         object.__setattr__(
@@ -272,6 +276,7 @@ class DirectorDecision:
     work_id: str = ""
     track_id: str = ""
     scene_id: str = ""
+    phrase_id: str = ""
     object_ids: tuple[str, ...] = ()
     target_object_ids: tuple[str, ...] = ()
     parameter_changes: tuple[ParameterChange, ...] = ()
@@ -556,6 +561,7 @@ class DetachedDirector:
             snapshot.work_id,
             snapshot.track_id,
             snapshot.scene_id,
+            snapshot.phrase_id,
             snapshot.seed,
             snapshot.current_density,
             snapshot.resource_budget,
@@ -605,6 +611,7 @@ class DetachedDirector:
             work_id=snapshot.work_id,
             track_id=snapshot.track_id,
             scene_id=snapshot.scene_id,
+            phrase_id=snapshot.phrase_id,
             object_ids=tuple(item.object_id for item in snapshot.objects),
             target_object_ids=target_ids,
             parameter_changes=selected.changes,
