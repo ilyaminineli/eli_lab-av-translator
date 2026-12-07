@@ -54,6 +54,7 @@ class VisualOperationEngine:
         offset: tuple[float, float] = (0.035, 0.035),
     ) -> VisualOperationReceipt:
         layer, visual_object = self._source(object_id)
+        source_expectations = self._source_expectations([(layer, visual_object)])
         dx, dy = self._pair(offset, "Duplicate offset", minimum=-4.0, maximum=4.0)
         changes = {"position", "z_index"} if dx or dy else {"z_index"}
         visual_object.mutation_contract.validate("duplicate", changes)
@@ -67,12 +68,18 @@ class VisualOperationEngine:
             source_object_ids=[visual_object.object_id],
             changes={"position": position, "z_index": layer.z_index + 1},
             name=f"Copy · {layer.name}",
+            operation_parameters={
+                "offset_x": dx,
+                "offset_y": dy,
+                "z_index": layer.z_index + 1,
+            },
         )
         return self._commit(
             "duplicate",
             operation_id,
             [visual_object.object_id],
             [(child_layer, child_object)],
+            source_expectations=source_expectations,
         )
 
     def fracture_visual_object(
@@ -82,6 +89,7 @@ class VisualOperationEngine:
         fragments: list[dict[str, object]] | None = None,
     ) -> VisualOperationReceipt:
         layer, visual_object = self._source(object_id)
+        source_expectations = self._source_expectations([(layer, visual_object)])
         specs = fragments if fragments is not None else self._default_fragments()
         if not isinstance(specs, list) or not 2 <= len(specs) <= MAX_FRACTURE_FRAGMENTS:
             raise ValueError(
@@ -155,9 +163,24 @@ class VisualOperationEngine:
                 source_object_ids=source_ids,
                 changes=child_changes,
                 name=f"Fragment {index + 1} · {layer.name}",
+                operation_parameters={
+                    "offset_x": offset[0],
+                    "offset_y": offset[1],
+                    "scale_factor": scale_factor,
+                    "rotation_offset": rotation_offset,
+                    "opacity_multiplier": opacity_multiplier,
+                    "child_index": index + 1,
+                    "child_count": len(specs),
+                },
             )
             pairs.append((child_layer, child_object))
-        return self._commit("fracture", operation_id, source_ids, pairs)
+        return self._commit(
+            "fracture",
+            operation_id,
+            source_ids,
+            pairs,
+            source_expectations=source_expectations,
+        )
 
     def assemble_visual_objects(
         self,
@@ -167,6 +190,7 @@ class VisualOperationEngine:
         motif_id: str | None = None,
     ) -> VisualOperationReceipt:
         sources = self._sources(object_ids, minimum=2)
+        source_expectations = self._source_expectations(sources)
         source_ids = [visual_object.object_id for _layer, visual_object in sources]
         operation_id = uuid4().hex
         selected_motif_id = self._assembly_motif_id(sources, motif_id)
@@ -199,9 +223,22 @@ class VisualOperationEngine:
                 changes=changes,
                 name=f"Assembly · {layer.name}",
                 motif_id=selected_motif_id,
+                operation_parameters={
+                    "position_x": position[0],
+                    "position_y": position[1],
+                    "z_index": layer.z_index + index + 1,
+                    "source_index": index + 1,
+                    "source_count": len(sources),
+                },
             )
             pairs.append((child_layer, child_object))
-        return self._commit("assemble", operation_id, source_ids, pairs)
+        return self._commit(
+            "assemble",
+            operation_id,
+            source_ids,
+            pairs,
+            source_expectations=source_expectations,
+        )
 
     def motif_return(
         self,
@@ -213,6 +250,7 @@ class VisualOperationEngine:
         seed_salt: int = 0,
     ) -> VisualOperationReceipt:
         sources = self._sources(object_ids)
+        source_expectations = self._source_expectations(sources)
         motif = self.composition.get_visual_motif(motif_id)
         if motif is None:
             raise ValueError(f"Cannot return to unknown visual motif: {motif_id!r}")
@@ -262,6 +300,10 @@ class VisualOperationEngine:
                 changes={"z_index": layer.z_index + len(pairs) + 1},
                 name=f"Motif return · {motif.name}",
                 motif_id=motif.motif_id,
+                operation_parameters={
+                    "seed_salt": seed_salt,
+                    "variation_rule_count": len(selected_rules),
+                },
             )
             child_object.identity = VisualIdentity.from_dict(
                 motif.identity.__dict__
@@ -272,7 +314,13 @@ class VisualOperationEngine:
             self._assert_invariants(child_object, motif)
             child_object.normalize()
             pairs.append((child_layer, child_object))
-        receipt = self._commit("motif_return", operation_id, source_ids, pairs)
+        receipt = self._commit(
+            "motif_return",
+            operation_id,
+            source_ids,
+            pairs,
+            source_expectations=source_expectations,
+        )
         return VisualOperationReceipt(
             operation_id=receipt.operation_id,
             operation=receipt.operation,
@@ -281,6 +329,16 @@ class VisualOperationEngine:
             created_layer_ids=receipt.created_layer_ids,
             variation_ids=tuple(variation_ids),
         )
+
+    @staticmethod
+    def _source_expectations(
+        sources: list[tuple[Layer, VisualObject]],
+    ) -> dict[str, tuple[str, int]]:
+        """Snapshot source layer/object identity and revision before staging."""
+        return {
+            layer.id: (visual_object.object_id, visual_object.revision)
+            for layer, visual_object in sources
+        }
 
     def _source(self, object_id: str) -> tuple[Layer, VisualObject]:
         sources = self._sources([object_id], minimum=1)
@@ -333,6 +391,7 @@ class VisualOperationEngine:
         changes: dict[str, object],
         name: str,
         motif_id: str | None = None,
+        operation_parameters: dict[str, str | int | float | bool] | None = None,
     ) -> tuple[Layer, VisualObject]:
         source_object.mutation_contract.validate(operation, set(changes))
         layer = deepcopy(source_layer)
@@ -356,6 +415,13 @@ class VisualOperationEngine:
             origin=operation,
             source_object_ids=list(dict.fromkeys(source_object_ids)),
             operation_id=operation_id,
+            transformation={
+                "duplication": "duplicate",
+                "fracture": "fracture",
+                "assembly": "assemble",
+                "motif_return": "motif_return",
+            }[operation],
+            operation_parameters=dict(operation_parameters or {}),
         )
         visual_object.normalize()
         return layer, visual_object
@@ -367,12 +433,43 @@ class VisualOperationEngine:
         source_ids: list[str],
         pairs: list[tuple[Layer, VisualObject]],
         variation_ids: list[str] | None = None,
+        *,
+        source_expectations: dict[str, tuple[str, int]] | None = None,
     ) -> VisualOperationReceipt:
         if not pairs:
             raise ValueError("A visual operation must produce at least one realization.")
         objects = {item.object_id: item for _layer, item in pairs}
         if len(objects) != len(pairs):
             raise ValueError("Visual operation generated duplicate object identities.")
+
+        # Candidate construction is detached. Revalidate every source at the
+        # commit boundary so a removed/replaced/revised/locked source cannot
+        # produce children based on stale state.
+        for layer_id, (expected_object_id, expected_revision) in (
+            source_expectations or {}
+        ).items():
+            current_layer = self.composition.get_layer(layer_id)
+            if current_layer is None:
+                raise KeyError(
+                    f"Source layer was removed before commit: {layer_id}"
+                )
+            if current_layer.locked:
+                raise PermissionError(f"Source layer {layer_id!r} is locked.")
+            current_object = self.composition.get_visual_object(expected_object_id)
+            if (
+                current_object is None
+                or current_object.layer_id != layer_id
+                or current_layer.visual_object_id != expected_object_id
+            ):
+                raise RuntimeError(
+                    f"Source layer {layer_id!r} changed its VisualObject association "
+                    "while the operation was staged."
+                )
+            if current_object.revision != expected_revision:
+                raise RuntimeError(
+                    f"Source layer {layer_id!r} changed while the operation was staged."
+                )
+
         self.composition.add_layers_atomic(
             [layer for layer, _item in pairs],
             objects,
