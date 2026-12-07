@@ -32,6 +32,7 @@ def music_event(
     payload: dict[str, object] | None = None,
     replay_policy: str = "per_pass",
     duplicate_policy: str = "reject",
+    confidence: float = 1.0,
 ) -> MusicEvent:
     return MusicEvent(
         event_id=event_id,
@@ -47,6 +48,7 @@ def music_event(
         ),
         replay_policy=replay_policy,
         duplicate_policy=duplicate_policy,
+        confidence=confidence,
     )
 
 
@@ -55,6 +57,7 @@ def motif_mapping(
     rule_id: str = "map-motif-alpha",
     source_class: str = "authored_fact",
     allow_inferred: bool = False,
+    minimum_confidence: float = 0.0,
 ) -> MappingRule:
     return MappingRule(
         rule_id=rule_id,
@@ -68,6 +71,7 @@ def motif_mapping(
         mode="trigger",
         clock_domain="any",
         allow_inferred=allow_inferred,
+        minimum_confidence=minimum_confidence,
     )
 
 
@@ -185,6 +189,30 @@ def test_authored_motif_entry_activates_only_a_registered_target() -> None:
         visual_motif_ids={"different-motif"},
         now=20.0,
     ) == []
+
+
+def test_mapping_rule_confidence_threshold_is_explicit() -> None:
+    service = MusicIntelligenceService()
+    service.add_mapping_rule(motif_mapping(minimum_confidence=0.75))
+    low_confidence = music_event(
+        event_id="low-confidence",
+        confidence=0.74,
+    )
+    assert service.apply_event_mappings(
+        low_confidence,
+        visual_motif_ids={"motif-alpha"},
+        now=21.0,
+    ) == []
+
+    high_confidence = music_event(
+        event_id="high-confidence",
+        confidence=0.75,
+    )
+    assert service.apply_event_mappings(
+        high_confidence,
+        visual_motif_ids={"motif-alpha"},
+        now=21.0,
+    )
 
 
 def test_inferred_hypothesis_is_not_mapped_until_accepted_and_opted_in() -> None:
