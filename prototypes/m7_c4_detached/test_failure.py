@@ -105,3 +105,22 @@ def test_stale_snapshot_is_rejected_before_planning():
     assert outcome.failure.error_type == "StalePlanningSnapshot"
     assert outcome.failure.fallback_action == "retain_last_valid_composition"
     assert state.revision == snapshot.composition_revision
+
+
+def test_failure_guard_has_no_application_clock_renderer_or_network_imports():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).with_name("failure.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    forbidden_roots = {
+        "core", "ui", "PySide6", "PyQt6", "OpenGL", "moderngl",
+        "time", "threading", "asyncio", "sched", "socket", "urllib", "requests",
+    }
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".", 1)[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".", 1)[0])
+    assert imported.isdisjoint(forbidden_roots)
