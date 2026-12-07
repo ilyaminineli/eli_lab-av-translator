@@ -1394,7 +1394,11 @@ class Application:
         if layer.locked:
             return False, "target layer is locked"
         now = time.monotonic()
-        if now < float(self.automation._manual_layer_until.get(layer.id, 0.0)):
+        manual_override_active = now < float(
+            self.automation._manual_layer_until.get(layer.id, 0.0)
+        )
+        performer_cue = cue.source_class == "performer"
+        if manual_override_active and not performer_cue:
             return False, "target layer is under performer manual override"
 
         payload = cue.payload
@@ -1448,6 +1452,8 @@ class Application:
             )
         except (AttributeError, PermissionError, TypeError, ValueError) as exc:
             return False, str(exc)
+        if performer_cue:
+            self.notify_layer_manual_override(layer.id)
         return True, f"{cue.action} applied to {layer.id}"
 
     def add_performance_timeline_event(
