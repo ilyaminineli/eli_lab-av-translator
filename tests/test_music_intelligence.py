@@ -1235,6 +1235,11 @@ def test_sonata_music_event_route_is_additive_and_legacy_routes_remain_valid() -
 def test_application_dispatches_motif_entry_on_existing_timeline() -> None:
     app = Application.__new__(Application)
     app.events = EventBus()
+    motif_notifications: list[dict[str, object]] = []
+    app.events.subscribe(
+        "visual.motif.activated",
+        lambda **payload: motif_notifications.append(payload),
+    )
     app.music_intelligence = MusicIntelligenceService()
     app.composition = Composition()
     app.composition.add_visual_motif(
@@ -1259,6 +1264,8 @@ def test_application_dispatches_motif_entry_on_existing_timeline() -> None:
     app.performance_timeline.arm(current_bar=1, current_beat=1, transport_running=True)
     app._tick_performance_timeline(2, 1, 4)
     assert app.music_intelligence.active_motif_id == "motif-alpha"
+    assert motif_notifications
+    assert motif_notifications[-1]["motif_id"] == "motif-alpha"
     assert app.performance_timeline.snapshot()["last_event_type"] == "music_event"
 
 
