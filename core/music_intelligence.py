@@ -1455,6 +1455,57 @@ class MusicIntelligenceEngine:
         return cues
 
     @staticmethod
+    def accept_music_hypothesis(
+        self,
+        event_id: str,
+        *,
+        reviewer: str = "operator",
+        reviewed_at_monotonic: float | None = None,
+        now_monotonic: float | None = None,
+    ) -> list[VisualCue]:
+        event = self.score.accept_music_hypothesis(
+            event_id,
+            reviewer=reviewer,
+            reviewed_at_monotonic=reviewed_at_monotonic,
+        )
+        return self.process_music_event(event, now_monotonic=now_monotonic)
+
+    def reject_music_hypothesis(
+        self,
+        event_id: str,
+        *,
+        reviewer: str = "operator",
+    ) -> bool:
+        return self.score.reject_music_hypothesis(event_id, reviewer=reviewer)
+
+    def accept_audio_hypothesis(
+        self,
+        observation_id: str,
+        *,
+        reviewer: str = "operator",
+        now_monotonic: float | None = None,
+    ) -> list[VisualCue]:
+        observation = self.score.accept_audio_hypothesis(
+            observation_id,
+            reviewer=reviewer,
+        )
+        return self.process_audio_observation(
+            observation,
+            now_monotonic=now_monotonic,
+        )
+
+    def reject_audio_hypothesis(
+        self,
+        observation_id: str,
+        *,
+        reviewer: str = "operator",
+    ) -> bool:
+        return self.score.reject_audio_hypothesis(
+            observation_id,
+            reviewer=reviewer,
+        )
+
+    @staticmethod
     def _map_numeric_value(rule: MappingRule, value: float) -> float | None:
         lower, upper = rule.input_range
         normalized = max(0.0, min(1.0, (value - lower) / (upper - lower)))
