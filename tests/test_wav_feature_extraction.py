@@ -208,6 +208,15 @@ def test_pcm_wav_extractor_decodes_24_bit_signed_samples() -> None:
     assert decoded[4] == pytest.approx(8388607.0 / 8388608.0)
 
 
+def test_pcm_wav_extractor_bounds_fft_workspace() -> None:
+    with pytest.raises(ValueError, match="bounded workspace"):
+        WavFeatureFrameExtractor(
+            frame_size=65536,
+            hop_size=32768,
+            batch_size=1024,
+        )
+
+
 def test_pcm_wav_extractor_rejects_invalid_header_and_empty_audio(tmp_path) -> None:
     invalid = tmp_path / "not-a-wave.wav"
     invalid.write_bytes(b"not a wave")
