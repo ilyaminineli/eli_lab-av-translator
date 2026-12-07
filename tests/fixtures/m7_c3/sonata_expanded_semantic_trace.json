@@ -1,0 +1,165 @@
+{
+  "fixture_id": "sonata-expanded-c3-semantic-contract-v1",
+  "description": "Synthetic protocol fixture derived from the companion SONATA_expanded producer contract. Not a raw Sonic Pi capture.",
+  "session_id": "sonata-expanded-test-20261207",
+  "packets": [
+    {
+      "route": "transport/start",
+      "arguments": [92.0, 4]
+    },
+    {
+      "route": "transport/tempo",
+      "arguments": [92.0]
+    },
+    {
+      "route": "clock/bar",
+      "arguments": [1, 92.0, 4]
+    },
+    {
+      "route": "music/event",
+      "event": {
+        "schema_version": 1,
+        "event_id": "sonata-expanded-test-20261207_section_1_in",
+        "source_id": "sonata_expanded",
+        "source_class": "authored_fact",
+        "event_kind": "section_enter",
+        "payload": {"section_id": "in"},
+        "clock_domain": "bar_beat",
+        "musical_time": {"bar": 1, "beat": 1},
+        "confidence": 1.0,
+        "provenance": {"patch": "SONATA_expanded", "arrangement": "SEULPIRLEAMBACY"},
+        "duplicate_policy": "reject",
+        "replay_policy": "per_pass",
+        "accepted": true
+      }
+    },
+    {
+      "route": "music/event",
+      "event": {
+        "schema_version": 1,
+        "event_id": "sonata-expanded-test-20261207_phrase_4",
+        "source_id": "sonata_expanded",
+        "source_class": "authored_fact",
+        "event_kind": "phrase_enter",
+        "payload": {"phrase_id": "sonata-phrase-1"},
+        "clock_domain": "bar_beat",
+        "musical_time": {"bar": 4, "beat": 1},
+        "confidence": 1.0,
+        "provenance": {"patch": "SONATA_expanded", "arrangement": "SEULPIRLEAMBACY"},
+        "duplicate_policy": "reject",
+        "replay_policy": "per_pass",
+        "accepted": true
+      }
+    },
+    {
+      "route": "clock/bar",
+      "arguments": [64, 92.0, 4]
+    },
+    {
+      "route": "music/event",
+      "event": {
+        "schema_version": 1,
+        "event_id": "sonata-expanded-test-20261207_tempo_64_124",
+        "source_id": "sonata_expanded",
+        "source_class": "authored_fact",
+        "event_kind": "tempo_change",
+        "payload": {"bpm": 124.0},
+        "clock_domain": "bar_beat",
+        "musical_time": {"bar": 64, "beat": 1},
+        "confidence": 1.0,
+        "provenance": {"patch": "SONATA_expanded", "arrangement": "SEULPIRLEAMBACY", "test_probe": true},
+        "duplicate_policy": "reject",
+        "replay_policy": "per_pass",
+        "accepted": true
+      }
+    },
+    {
+      "route": "music/event",
+      "event": {
+        "schema_version": 1,
+        "event_id": "performer-pause-001",
+        "source_id": "performer",
+        "source_class": "performer_action",
+        "event_kind": "transport_pause",
+        "payload": {},
+        "clock_domain": "immediate",
+        "confidence": 1.0,
+        "provenance": {"interface": "rehearsal-probe"},
+        "duplicate_policy": "reject",
+        "replay_policy": "never",
+        "accepted": true
+      }
+    },
+    {
+      "route": "music/event",
+      "event": {
+        "schema_version": 1,
+        "event_id": "performer-resume-001",
+        "source_id": "performer",
+        "source_class": "performer_action",
+        "event_kind": "transport_resume",
+        "payload": {},
+        "clock_domain": "immediate",
+        "confidence": 1.0,
+        "provenance": {"interface": "rehearsal-probe"},
+        "duplicate_policy": "reject",
+        "replay_policy": "never",
+        "accepted": true
+      }
+    },
+    {
+      "route": "music/event",
+      "event": {
+        "schema_version": 1,
+        "event_id": "performer-rewind-001",
+        "source_id": "performer",
+        "source_class": "performer_action",
+        "event_kind": "transport_rewind",
+        "payload": {},
+        "clock_domain": "bar_beat",
+        "musical_time": {"bar": 32, "beat": 1},
+        "confidence": 1.0,
+        "provenance": {"interface": "rehearsal-probe"},
+        "duplicate_policy": "reject",
+        "replay_policy": "never",
+        "accepted": true
+      }
+    },
+    {
+      "route": "music/event",
+      "event": {
+        "schema_version": 1,
+        "event_id": "sonata-expanded-test-20261207_phrase_4",
+        "source_id": "sonata_expanded",
+        "source_class": "authored_fact",
+        "event_kind": "phrase_enter",
+        "payload": {"phrase_id": "sonata-phrase-1"},
+        "clock_domain": "bar_beat",
+        "musical_time": {"bar": 4, "beat": 1},
+        "confidence": 1.0,
+        "provenance": {"patch": "SONATA_expanded", "arrangement": "SEULPIRLEAMBACY"},
+        "duplicate_policy": "reject",
+        "replay_policy": "per_pass",
+        "accepted": true
+      }
+    },
+    {
+      "route": "music/event",
+      "event": {
+        "schema_version": 1,
+        "event_id": "sonata-expanded-test-20261207_stale_phrase",
+        "source_id": "sonata_expanded",
+        "source_class": "authored_fact",
+        "event_kind": "phrase_enter",
+        "payload": {"phrase_id": "stale-phrase"},
+        "clock_domain": "bar_beat",
+        "musical_time": {"bar": 4, "beat": 1},
+        "confidence": 1.0,
+        "provenance": {"patch": "SONATA_expanded", "arrangement": "SEULPIRLEAMBACY", "test_probe": true},
+        "duplicate_policy": "reject",
+        "replay_policy": "per_pass",
+        "accepted": true
+      }
+    }
+  ]
+}
