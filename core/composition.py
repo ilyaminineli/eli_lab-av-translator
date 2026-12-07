@@ -243,6 +243,59 @@ class Composition:
         self.visual_objects[selected.object_id] = selected
         self.sort_layers()
 
+    def add_layers_atomic(
+        self,
+        layers: list[Layer],
+        visual_objects: dict[str, VisualObject] | None = None,
+        *,
+        origin: str = "visual_operation",
+    ) -> None:
+        """Add a bounded set of layer/object pairs as one composition transaction.
+
+        All identities and associations are validated against detached registry
+        state before either the shared layer list or authoritative object registry
+        is changed. Runtime services may safely retain the existing list object.
+        """
+        if not isinstance(layers, list) or not layers:
+            raise ValueError("Atomic layer addition requires a non-empty layer list.")
+        if len(layers) > 64:
+            raise ValueError("Atomic layer addition is limited to 64 layers.")
+        supplied = dict(visual_objects or {})
+        staged_registry = dict(self.visual_objects)
+        staged_layers: list[Layer] = []
+        staged_layer_ids = {layer.id for layer in self.layers}
+        for layer in layers:
+            if not isinstance(layer, Layer):
+                raise TypeError("Atomic layer addition accepts Layer instances only.")
+            if layer.id in staged_layer_ids:
+                raise ValueError(f"Layer id already exists: {layer.id}")
+            if layer.visual_object_id in staged_registry:
+                raise ValueError(
+                    f"Visual object ID already exists: {layer.visual_object_id}"
+                )
+            selected = self._visual_object_for(
+                layer,
+                supplied.get(layer.visual_object_id),
+                origin=origin,
+            )
+            if selected.object_id in staged_registry:
+                raise ValueError(
+                    f"Visual object ID already exists: {selected.object_id}"
+                )
+            staged_registry[selected.object_id] = selected
+            staged_layers.append(layer)
+            staged_layer_ids.add(layer.id)
+        unused = set(supplied) - {layer.visual_object_id for layer in staged_layers}
+        if unused:
+            raise ValueError(
+                "Atomic layer addition received visual objects without layers: "
+                + ", ".join(sorted(unused))
+            )
+        # Commit only after every candidate pair has passed validation.
+        self.layers.extend(staged_layers)
+        self.layers.sort(key=lambda item: item.z_index)
+        self.visual_objects = staged_registry
+
     def replace_layer(
         self,
         layer: Layer,
