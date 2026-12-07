@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from core.application import Application
 from core.offline_music_analysis import FeatureNoveltyHypothesisProvider
+from core.wav_feature_extraction import WavFeatureFrameExtractor
 
 
 class MusicIntelligencePanel(QWidget):
@@ -55,6 +56,14 @@ class MusicIntelligencePanel(QWidget):
         )
         self.offline_analysis_button.clicked.connect(self._analyze_feature_file)
         root.addWidget(self.offline_analysis_button)
+
+        self.offline_wav_button = QPushButton("ANALYZE PCM WAV")
+        self.offline_wav_button.setToolTip(
+            "Extract normalized RMS, peak, band-energy and onset features locally "
+            "from PCM WAV audio, then review low-confidence phrase candidates."
+        )
+        self.offline_wav_button.clicked.connect(self._analyze_wav_file)
+        root.addWidget(self.offline_wav_button)
 
         self.rejection_label = QLabel("LAST REJECTION · none")
         self.rejection_label.setWordWrap(True)
@@ -252,6 +261,38 @@ class MusicIntelligencePanel(QWidget):
                 "Offline analysis complete",
                 "No candidate feature transitions exceeded the configured threshold.",
             )
+
+    def _analyze_wav_file(self) -> None:
+        file_name, _ = QFileDialog.getOpenFileName(
+            self,
+            "Open local PCM WAV audio",
+            "",
+            "PCM WAV audio (*.wav);;All files (*.*)",
+        )
+        if not file_name:
+            return
+        try:
+            frames, metadata = WavFeatureFrameExtractor().extract_file(file_name)
+            identities = self.application.analyze_offline_music(
+                FeatureNoveltyHypothesisProvider(),
+                frames,
+                provenance=metadata,
+            )
+        except (OSError, EOFError, TypeError, ValueError) as exc:
+            QMessageBox.warning(self, "WAV analysis failed", str(exc))
+            return
+
+        self.refresh(force=True)
+        duration = float(metadata["duration_seconds"])
+        count = len(identities)
+        QMessageBox.information(
+            self,
+            "WAV analysis complete",
+            f"Analyzed {duration:.1f}s of local PCM WAV into "
+            f"{metadata['feature_frame_count']} normalized feature frames. "
+            f"Added {count} pending phrase-boundary candidate(s). "
+            "Inspect their evidence and confidence before accepting any candidate.",
+        )
 
     def _set_manual_override(self, active: bool) -> None:
         target_id = self.override_input.text().strip()
