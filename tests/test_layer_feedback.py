@@ -38,6 +38,7 @@ class _FakeContext:
 
     def __init__(self) -> None:
         self.copies = 0
+        self.framebuffers = 0
         self.textures: list[_FakeTexture] = []
 
     def texture(self, size, components, dtype="f1"):
@@ -46,6 +47,7 @@ class _FakeContext:
         return texture
 
     def framebuffer(self, color_attachments):
+        self.framebuffers += 1
         return _FakeFramebuffer(color_attachments[0])
 
     def copy_framebuffer(self, destination, source_framebuffer) -> None:
@@ -153,3 +155,37 @@ def test_gpu_layer_feedback_rejects_cross_context_source_texture() -> None:
     bank = LayerFeedbackBank(first_context)
     with pytest.raises(ValueError, match="different GL context"):
         bank.record("layer", _source(second_context, 1), 1.0)
+
+
+def test_gpu_layer_feedback_invalidates_source_framebuffer_and_history() -> None:
+    context = _FakeContext()
+    bank = LayerFeedbackBank(context)
+    source = _source(context, 61)
+
+    assert bank.record("layer", source, 1.0)
+    old_feedback = bank.texture("layer", 1)
+    assert old_feedback is not None
+    assert context.framebuffers == 1
+
+    bank.invalidate_source(source)
+    assert old_feedback.released
+    assert bank.texture("layer", 1) is None
+    assert bank.frame_count("layer") == 0
+
+
+def test_gpu_layer_feedback_reuses_source_framebuffer_for_same_source() -> None:
+    context = _FakeContext()
+    bank = LayerFeedbackBank(context)
+    source = _source(context, 8)
+
+    assert bank.record("layer", source, 1.0)
+    assert bank.record("layer", source, 2.0)
+    assert context.framebuffers == 1
+    assert context.copies == 2
+
+
+def test_gpu_layer_feedback_default_budget_holds_five_full_hd_rgba_frames() -> None:
+    from rendering.layer_feedback import MAX_LAYER_FEEDBACK_TOTAL_BYTES
+
+    one_frame = 1920 * 1080 * 4
+    assert MAX_LAYER_FEEDBACK_TOTAL_BYTES >= one_frame * 5

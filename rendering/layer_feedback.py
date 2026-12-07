@@ -11,7 +11,7 @@ from typing import Any
 MAX_LAYER_FEEDBACK_LAYERS = 8
 MAX_LAYER_FEEDBACK_FRAMES = 5
 MAX_LAYER_FEEDBACK_FRAME_BYTES = 8 * 1024 * 1024
-MAX_LAYER_FEEDBACK_TOTAL_BYTES = 32 * 1024 * 1024
+MAX_LAYER_FEEDBACK_TOTAL_BYTES = 40 * 1024 * 1024
 
 _DTYPE_BYTES = {
     "f1": 1,
@@ -44,8 +44,8 @@ class _LayerTextureHistory:
 class LayerFeedbackBank:
     """Bounded, GPU-only delayed texture history scoped to one GL context.
 
-    The bank copies source textures using Context.copy_texture: it never reads
-    pixels back to CPU memory. Construct one bank per Compositor/output. Every
+    The bank copies source textures with a cached source framebuffer and
+    Context.copy_framebuffer: it never reads pixels back to CPU memory. Construct one bank per Compositor/output. Every
     copied texture is created and released by that same context.
     """
 

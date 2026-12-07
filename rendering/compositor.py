@@ -804,6 +804,7 @@ class Compositor:
         self.layer_feedback = LayerFeedbackBank(context)
         self._layer_history_reset_generations: dict[str, int] = {}
         self._layer_feedback_failures: set[str] = set()
+        self._render_frame_index = 0
         self.particle_systems: dict[str, ParticleSystem2] = {}
         self.particle_system_last_active: dict[str, float] = {}
         self.size = (0, 0)
@@ -967,6 +968,7 @@ class Compositor:
         self.framebuffers[0].clear(0.025, 0.028, 0.035, 1.0)
 
         ordered_layers = sorted(layers, key=lambda item: item.z_index)
+        self._render_frame_index += 1
         layer_fx_by_id = {
             layer.id: normalize_layer_effects(layer.layer_effects)
             for layer in ordered_layers
@@ -1368,7 +1370,9 @@ class Compositor:
                 and layer.id not in self._layer_feedback_failures
             ):
                 try:
-                    self.layer_feedback.record(layer.id, layer_texture, time_seconds)
+                    self.layer_feedback.record(
+                        layer.id, layer_texture, float(self._render_frame_index)
+                    )
                 except Exception:
                     self._layer_feedback_failures.add(layer.id)
                     self.layer_feedback.reset(layer.id)
@@ -1451,6 +1455,7 @@ class Compositor:
         self.layer_feedback.release()
         self._layer_history_reset_generations.clear()
         self._layer_feedback_failures.clear()
+        self._render_frame_index = 0
         self._release_targets()
         self.feedback_engine.release()
         self.spatial_renderers.release()
