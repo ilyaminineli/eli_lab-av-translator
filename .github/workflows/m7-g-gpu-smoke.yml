@@ -1,0 +1,46 @@
+name: M7-G Hosted Windows GPU Smoke (Not Target Acceptance)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/m7-dg-visual-material-renderer
+    paths:
+      - benchmarks/validate_m7_gpu.py
+      - rendering/layer_feedback.py
+      - rendering/compositor.py
+      - rendering/spatial.py
+      - .github/workflows/m7-g-gpu-smoke.yml
+
+jobs:
+  hosted-windows-gpu-smoke:
+    runs-on: windows-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime and quality dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip install -e . --no-deps
+
+      - name: Attempt hosted Windows WGL shader and Layer-history smoke
+        continue-on-error: true
+        run: >
+          python benchmarks/validate_m7_gpu.py
+          --iterations 20
+          --output artifacts/m7-gpu-hosted-smoke.json
+
+      - name: Upload hosted smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m7-gpu-hosted-smoke-not-target-acceptance
+          path: artifacts/m7-gpu-hosted-smoke.json
+          if-no-files-found: warn
