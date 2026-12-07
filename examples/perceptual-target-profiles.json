@@ -30,7 +30,7 @@
         },
         {
           "metric_id": "motion_activity",
-          "preferred_minimum": 0.0,
+          "preferred_minimum": 0,
           "preferred_maximum": 0.28,
           "soft_margin": 0.12,
           "minimum_confidence": 0.5,
@@ -45,7 +45,8 @@
           "priority": 50,
           "required": false
         }
-      ]
+      ],
+      "schema_version": 1
     },
     {
       "profile_id": "dense-peak-controlled-overload",
@@ -58,7 +59,7 @@
           "preferred_minimum": 0.72,
           "preferred_maximum": 0.98,
           "soft_margin": 0.12,
-          "hard_maximum": 1.0,
+          "hard_maximum": 1,
           "minimum_confidence": 0.4,
           "priority": 100,
           "required": true
@@ -89,7 +90,8 @@
           "priority": 45,
           "required": false
         }
-      ]
+      ],
+      "schema_version": 1
     },
     {
       "profile_id": "archive-reading",
@@ -99,9 +101,9 @@
       "targets": [
         {
           "metric_id": "text_safe_region_compliance",
-          "preferred_minimum": 1.0,
-          "preferred_maximum": 1.0,
-          "hard_minimum": 1.0,
+          "preferred_minimum": 1,
+          "preferred_maximum": 1,
+          "hard_minimum": 1,
           "minimum_confidence": 0.95,
           "priority": 100,
           "required": true
@@ -109,7 +111,7 @@
         {
           "metric_id": "text_legibility_proxy",
           "preferred_minimum": 0.85,
-          "preferred_maximum": 1.0,
+          "preferred_maximum": 1,
           "hard_minimum": 0.65,
           "minimum_confidence": 0.75,
           "priority": 95,
@@ -132,7 +134,8 @@
           "priority": 20,
           "required": false
         }
-      ]
+      ],
+      "schema_version": 1
     }
   ]
 }
