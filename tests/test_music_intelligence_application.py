@@ -288,3 +288,47 @@ def test_application_accepts_audio_hypothesis_with_review_provenance_and_safe_ex
     assert accepted.provenance["review_status"] == "accepted"
     assert accepted.provenance["reviewer"] == "operator"
     assert app.composition.get_layer("mapped-object-layer").opacity == 0.75
+
+def test_application_accepts_music_hypothesis_without_promoting_its_source_class() -> None:
+    app, object_id = _app_with_target()
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-inferred-reveal",
+            source_type="music_event",
+            source_key="section_enter",
+            source_classes=["offline_analysis_hypothesis"],
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="reveal",
+            mode="structural",
+        )
+    )
+    hypothesis = MusicEvent(
+        event_id="offline-section-entry",
+        source_id="offline-arrangement-analysis",
+        source_class="offline_analysis_hypothesis",
+        event_type="section_enter",
+        clock_domain="authored_music_bar_beat",
+        musical_position={"bar": 16, "beat": 1, "beats_per_bar": 4},
+        confidence=0.67,
+        payload={"section_id": "breakdown"},
+        provenance={"method": "offline_structure"},
+    )
+    assert app.submit_music_event(hypothesis, now_monotonic=700.0) == []
+    assert len(app.composition.visual_score.music_hypotheses) == 1
+
+    cues = app.accept_music_hypothesis(
+        hypothesis.event_id,
+        reviewer="operator",
+        now_monotonic=701.0,
+    )
+
+    assert len(cues) == 1
+    accepted = app.composition.visual_score.accepted_music_hypotheses[0]
+    assert accepted.source_class == "offline_analysis_hypothesis"
+    assert accepted.accepted is True
+    assert accepted.provenance["review_status"] == "accepted"
+    event = app.performance_timeline.list_events()[0]
+    assert event.event_type == "visual_cue"
+    assert event.payload["cue"]["source_class"] == "offline_analysis_hypothesis"
