@@ -46,6 +46,7 @@ class VisualScorePanel(QWidget):
         self.application = application
         self._editing_mapping_id: str | None = None
         self._last_score_revision = -1
+        self._last_input_status: tuple[int, int] | None = None
         self._build_ui()
         self.refresh()
         self._revision_refresh = QTimer(self)
@@ -242,10 +243,13 @@ class VisualScorePanel(QWidget):
 
     def _refresh_if_changed(self) -> None:
         score = self.application.composition.visual_score
-        if (
+        ingress = self.application.visual_score_input_status()
+        input_signature = (ingress["pending"], ingress["dropped_total"])
+        changed = (
             score.revision != self._last_score_revision
-            and self._editing_mapping_id is None
-        ):
+            or input_signature != self._last_input_status
+        )
+        if changed and self._editing_mapping_id is None:
             self.composition_changed.emit()
             self.refresh()
 
@@ -296,12 +300,19 @@ class VisualScorePanel(QWidget):
             )
             self.audio_hypotheses.addItem(item)
 
+        ingress = self.application.visual_score_input_status()
         self.status.setText(
             f"{len(score.mapping_rules)} mapping rule(s) · {len(score.cues)} cue(s) · "
             f"{len(score.music_hypotheses)} music hypothesis/hypotheses · "
-            f"{len(score.audio_hypotheses)} audio hypothesis/hypotheses"
+            f"{len(score.audio_hypotheses)} audio hypothesis/hypotheses · "
+            f"input {ingress['pending']}/{ingress['queue_limit']} · "
+            f"dropped {ingress['dropped_total']}"
         )
         self._last_score_revision = score.revision
+        self._last_input_status = (
+            ingress["pending"],
+            ingress["dropped_total"],
+        )
 
     def _show_selected(self, *_args) -> None:
         widget = self.sender()
