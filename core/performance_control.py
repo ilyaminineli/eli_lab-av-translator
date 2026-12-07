@@ -22,6 +22,7 @@ CTRL_EVT_KINDS = frozenset(
         "macro.set",
         "cue.trigger",
         "source.heartbeat",
+        "music.event",
     }
 )
 _NAME_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
