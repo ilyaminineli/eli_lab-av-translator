@@ -62,6 +62,26 @@ A VisualMotif may carry additive fields within motif schema version 1:
 
 The supported path forms are `identity.geometry_signature`, `identity.palette_identity`, `identity.motion_identity`, `identity.material_identity`, `identity.traits.<name>` and `parameters.<name>`. This is declarative authorship, not automatic variation: a future operation must choose only declared fields and preserve every invariant. A legacy C1.1 motif without these fields loads with empty invariants/variations and no seed.
 
+## Lineage-preserving operation extension (M7-C1.6)
+
+The renderer-independent `VisualLineage` record is extended additively with:
+
+- `operation_id`: stable identifier shared by outputs from one committed operation.
+- `transformation`: one of `duplicate`, `fracture`, `assemble` or `motif_return`.
+- `variation_id`, `variation_seed` and `variation_values`: optional accepted motif-return variation provenance.
+
+Older VisualLineage records omit these fields and load with empty/default values. The fields contain identifiers and bounded scalar data only; they do not serialize Qt, renderer, GPU, timer or scheduler resources. Existing .eliav project v2 and .eliset v1 versions remain unchanged.
+
+Operation records describe the relationship of each new VisualObject to its source objects. Duplicate and fracture preserve the source's explicit motif reference and parent lineage. Fracture child order is the authored index order, and variation is derived from a bounded unsigned 64-bit seed and stable source object ID. Assembly records every declared input in source order and has no motif membership unless a registered motif ID is explicitly selected. Motif return records the source object, registered motif, accepted C1.5 variation ID/seed and selected variation values. Visual similarity never creates motif membership.
+
+Batch insertion is transactional: candidates are detached; source Layer IDs, VisualObject IDs, revisions and locks are checked immediately before commit; all candidate Layer/object pairs validate before either authoritative registry is changed. New operation sizes are bounded to 32 output objects and 32 assembly sources; the shared atomic insertion primitive has a hard limit of 64 pairs.
+
+## Pattern audition runtime state (M7-C1.7)
+
+The artist-facing Visual Grammar dock displays the serialized motif, gesture, pattern and realization data. One-shot audition state (enabled/hold/frozen, active target and restoration snapshot) is ephemeral and is not written into projects, sets or embedded scenes. Audition and cancellation use LayerManager, recheck locks, and notify the existing manual-override systems. A blocked restoration retains its snapshot rather than unlocking or silently overwriting a locked Layer.
+
+Audition does not execute pattern cycles. It creates no additional clock, timer, queue, event loop or scheduler. Pattern cycle length/unit/timing_basis remain authored data. Scheduled events continue to use the existing PerformanceTimeline bar/beat cursor, including its existing pause/rewind behaviour and stable same-position ordering. Project/set/scene serialization continues through the shared Composition serializer; no format-version bump is required.
+
 ## Motion grammar extension (M7-C1.4)
 
 The current project schema remains version 2 and the performance-set format remains version 1. Composition may contain two additive registries:
