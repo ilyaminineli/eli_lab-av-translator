@@ -4,8 +4,9 @@ import hashlib
 import json
 import math
 import re
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 PERCEPTUAL_CONTEXT_SCHEMA_VERSION = 1
 PERCEPTUAL_METRIC_SCHEMA_VERSION = 1
