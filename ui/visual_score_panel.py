@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PySide6.QtCore import QTimer, Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
 )
 
 from core.music_intelligence import (
-    AudioObservation,
     MAPPING_ACTIONS,
     MAPPING_CONFLICT_POLICIES,
     MAPPING_CURVES,
@@ -31,11 +30,9 @@ from core.music_intelligence import (
     MAPPING_SOURCE_TYPES,
     MAPPING_TARGET_TYPES,
     MISSING_DATA_BEHAVIORS,
+    AudioObservation,
     MappingRule,
-    MotifRelationship,
     MusicEvent,
-    ScoreSection,
-    VisualScore,
 )
 
 
