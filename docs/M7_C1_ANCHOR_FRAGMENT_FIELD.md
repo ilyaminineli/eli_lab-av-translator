@@ -39,6 +39,7 @@ Open the **VISUAL GRAMMAR** dock in AVTranslator.
 - Selecting a record reveals its serialized authored data and provenance.
 - Select one object for DUPLICATE or FRACTURE; select two or more for ASSEMBLE.
 - Select an object and registered motif for BIND, UNBIND or RETURN TO MOTIF.
+- Use SEEDED RETURN to choose a numeric field already declared in that motif's `allowed_variations`, enter explicit bounds and a seed salt, and create a reproducible variation. The UI currently offers numeric parameter paths; all authored paths remain inspectable.
 - Select one target object and an authored beat/bar pattern to schedule its one-shot cues on the existing Performance Timeline. Use the timeline's existing transport controls to arm, disarm, pause or rewind; use CANCEL in the grammar dock to remove the remaining cues and conditionally restore the audition's prior properties.
 
 A cancellation restores only when the target still has the audition's last applied values and is not locked. A manual edit or operator lock is treated as authoritative and is never overwritten by cancellation.
