@@ -665,8 +665,13 @@ class VisualScore:
             item if isinstance(item, OfflineHypothesis) else OfflineHypothesis.from_dict(item)
             for item in self.hypotheses
         ]
+        event_identities = [
+            (item.source_id, item.event_id)
+            for item in self.events
+        ]
+        if len(event_identities) != len(set(event_identities)):
+            raise ValueError("VisualScore contains duplicate source/event IDs.")
         for values, label, key in (
-            (self.events, "music event", "event_id"),
             (self.mapping_rules, "mapping rule", "rule_id"),
             (self.hypotheses, "hypothesis", "hypothesis_id"),
         ):
