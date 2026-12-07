@@ -213,10 +213,21 @@ class MusicIntelligencePanel(QWidget):
 
         try:
             path = Path(file_name)
-            raw_text = path.read_text(encoding="utf-8")
-            raw_bytes = raw_text.encode("utf-8")
-            if len(raw_bytes) > 8 * 1024 * 1024:
+            initial_stat = path.stat()
+            maximum_bytes = 8 * 1024 * 1024
+            if initial_stat.st_size > maximum_bytes:
                 raise ValueError("Offline feature JSON is limited to 8 MiB.")
+            with path.open("rb") as stream:
+                raw_bytes = stream.read(maximum_bytes + 1)
+            if len(raw_bytes) > maximum_bytes:
+                raise ValueError("Offline feature JSON is limited to 8 MiB.")
+            final_stat = path.stat()
+            if (
+                final_stat.st_size != initial_stat.st_size
+                or final_stat.st_mtime_ns != initial_stat.st_mtime_ns
+            ):
+                raise ValueError("Offline feature JSON changed while it was being read.")
+            raw_text = raw_bytes.decode("utf-8")
             payload = json.loads(raw_text)
             if isinstance(payload, dict):
                 frames = payload.get("frames")
