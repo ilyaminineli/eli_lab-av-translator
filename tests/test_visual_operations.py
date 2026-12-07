@@ -9,6 +9,7 @@ from core.performance_environment import PerformanceScene, PerformanceSetStore
 from core.project_manager import ProjectManager
 from core.visual_model import (
     VisualIdentity,
+    VisualLineage,
     VisualMotif,
     VisualMutationContract,
 )
@@ -93,6 +94,12 @@ def test_duplicate_creates_distinct_layer_and_preserves_explicit_motif_lineage()
     assert child.lineage.motif_id == motif_id
     assert child.lineage.origin == "duplication"
     assert child.lineage.operation_id == receipt.operation_id
+    assert child.lineage.transformation == "duplicate"
+    assert child.lineage.operation_parameters == {
+        "offset_x": 0.035,
+        "offset_y": 0.035,
+        "z_index": child_layer.z_index,
+    }
     assert composition.get_visual_object(source_id) is not None
     assert composition.to_dict() != original_payload
     assert child_layer.locked is False
@@ -114,6 +121,13 @@ def test_fracture_creates_ordered_spatial_fragments_with_shared_operation_lineag
     assert all(item.lineage.source_object_ids == [source_id] for item in children)
     assert all(item.lineage.motif_id == motif_id for item in children)
     assert all(item.lineage.operation_id == receipt.operation_id for item in children)
+    assert all(item.lineage.transformation == "fracture" for item in children)
+    assert [
+        item.lineage.operation_parameters["child_index"] for item in children
+    ] == [1, 2, 3, 4]
+    assert all(
+        item.lineage.operation_parameters["child_count"] == 4 for item in children
+    )
     scales = [
         composition.get_layer(item.layer_id).scale
         for item in children
@@ -137,6 +151,11 @@ def test_assembly_creates_a_coordinated_non_destructive_realization_set() -> Non
     assert all(item.lineage.source_object_ids == source_ids for item in children)
     assert all(item.lineage.operation_id == receipt.operation_id for item in children)
     assert all(item.lineage.motif_id == motif_id for item in children)
+    assert all(item.lineage.transformation == "assemble" for item in children)
+    assert all(
+        item.lineage.operation_parameters["source_count"] == 2
+        for item in children
+    )
     child_positions = [
         composition.get_layer(item.layer_id).position
         for item in children
@@ -184,6 +203,11 @@ def test_motif_return_adopts_motif_identity_and_persists_variation_provenance() 
     assert child.lineage.motif_id == motif_id
     assert child.lineage.origin == "motif_return"
     assert child.lineage.parent_object_id == source_id
+    assert child.lineage.transformation == "motif_return"
+    assert child.lineage.operation_parameters == {
+        "seed_salt": 19,
+        "variation_rule_count": 1,
+    }
     assert child.variation_id == receipt.variation_ids[0]
     assert child.variation_seed is not None
     assert 0.2 <= child.realization_parameters["radius"] <= 0.8
@@ -289,6 +313,8 @@ def test_visual_operations_persist_operation_and_seed_provenance(tmp_path) -> No
     child = restored.get_visual_object(receipt.created_object_ids[0])
     assert child is not None
     assert child.lineage.operation_id == receipt.operation_id
+    assert child.lineage.transformation == "motif_return"
+    assert child.lineage.operation_parameters["seed_salt"] == 71
     assert child.variation_id == receipt.variation_ids[0]
     assert child.variation_seed is not None
     assert child.realization_parameters["radius"] == pytest.approx(
@@ -316,6 +342,8 @@ def test_visual_operations_persist_operation_and_seed_provenance(tmp_path) -> No
     set_composition = Composition.from_dict(restored_set["composition"])
     set_child = set_composition.get_visual_object(receipt.created_object_ids[0])
     assert set_child.lineage.operation_id == receipt.operation_id
+    assert set_child.lineage.transformation == "motif_return"
+    assert set_child.lineage.operation_parameters["seed_salt"] == 71
     assert set_child.variation_id == receipt.variation_ids[0]
 
     embedded = PerformanceScene(**restored_set["scenes"][0])
@@ -326,6 +354,8 @@ def test_visual_operations_persist_operation_and_seed_provenance(tmp_path) -> No
         receipt.created_object_ids[0]
     )
     assert embedded_child.lineage.operation_id == receipt.operation_id
+    assert embedded_child.lineage.transformation == "motif_return"
+    assert embedded_child.lineage.operation_parameters["seed_salt"] == 71
     assert embedded_child.variation_id == receipt.variation_ids[0]
     _registry_is_one_to_one(set_composition)
     _registry_is_one_to_one(embedded_composition)
@@ -376,3 +406,84 @@ def test_application_registers_generator_operation_layers_with_runtime_services(
     assert raster_requests == [child_layer_id]
     assert automation_state["layers"] is composition.layers
     assert child_layer.performance_modifiers
+
+
+def test_legacy_lineage_payload_loads_with_empty_operation_provenance() -> None:
+    lineage = VisualLineage.from_dict(
+        {
+            "parent_object_id": None,
+            "motif_id": "historical-motif",
+            "origin": "legacy_import",
+            "source_object_ids": [],
+            "operation_id": None,
+        }
+    )
+
+    assert lineage.motif_id == "historical-motif"
+    assert lineage.transformation is None
+    assert lineage.operation_parameters == {}
+
+
+def test_visual_operation_rejects_source_revision_changed_during_staging(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    composition, _motif_id, (source_id,) = _composition_with_motif()
+    engine = VisualOperationEngine(composition)
+    source = composition.get_visual_object(source_id)
+    original_clone = engine._clone_pair
+
+    def clone_then_revise(*args, **kwargs):
+        pair = original_clone(*args, **kwargs)
+        source.revision += 1
+        return pair
+
+    monkeypatch.setattr(engine, "_clone_pair", clone_then_revise)
+
+    with pytest.raises(RuntimeError, match="changed while the operation was staged"):
+        engine.duplicate_visual_object(source_id)
+
+    assert len(composition.layers) == 1
+    assert len(composition.visual_objects) == 1
+
+
+def test_visual_operation_rechecks_source_lock_at_commit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    composition, _motif_id, (source_id,) = _composition_with_motif()
+    engine = VisualOperationEngine(composition)
+    source_layer = composition.get_layer("layer-anchor-0")
+    original_clone = engine._clone_pair
+
+    def clone_then_lock(*args, **kwargs):
+        pair = original_clone(*args, **kwargs)
+        source_layer.locked = True
+        return pair
+
+    monkeypatch.setattr(engine, "_clone_pair", clone_then_lock)
+
+    with pytest.raises(PermissionError, match="locked"):
+        engine.duplicate_visual_object(source_id)
+
+    assert len(composition.layers) == 1
+    assert len(composition.visual_objects) == 1
+
+
+def test_visual_operation_rejects_source_removed_during_staging(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    composition, _motif_id, (source_id,) = _composition_with_motif()
+    engine = VisualOperationEngine(composition)
+    original_clone = engine._clone_pair
+
+    def clone_then_remove(*args, **kwargs):
+        pair = original_clone(*args, **kwargs)
+        composition.remove_layer("layer-anchor-0")
+        return pair
+
+    monkeypatch.setattr(engine, "_clone_pair", clone_then_remove)
+
+    with pytest.raises(KeyError, match="removed before commit"):
+        engine.duplicate_visual_object(source_id)
+
+    assert composition.layers == []
+    assert composition.visual_objects == {}
