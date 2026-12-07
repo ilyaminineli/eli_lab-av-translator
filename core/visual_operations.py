@@ -66,6 +66,7 @@ class VisualOperationEngine:
             operation_id=operation_id,
             source_object_ids=[visual_object.object_id],
             changes={"position": position, "z_index": layer.z_index + 1},
+            name=f"Copy · {layer.name}",
         )
         return self._commit(
             "duplicate",
