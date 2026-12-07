@@ -18,13 +18,17 @@ Requires Python 3.10+ and pytest. The implementation itself uses only the Python
 
 - immutable CPU-only planning snapshots and authored VisualIntent;
 - stable SHA-256 seed derivation and bounded deterministic candidate generation;
-- explicit `hold` candidate, including manual mode and weak-confidence cases;
-- validation before candidate evaluation;
+- explicit `hold` candidate, including manual mode, weak-confidence and already-satisfied-target cases;
+- validation before candidate evaluation, including resource budgets as hard gates;
 - multi-dimensional score vector, deliberately not a universal scalar quality score;
 - proposal, preview, accept, reject, commit, expire and undo transitions;
 - commit-time revision, lock and manual-override rechecks;
 - validation of every target before any sandbox write;
-- undo conflict protection.
+- undo conflict protection and bounded snapshot/candidate sizes.
+
+## Current test result
+
+**15 focused prototype tests passed locally** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
 
 ## Deliberate limitations
 
