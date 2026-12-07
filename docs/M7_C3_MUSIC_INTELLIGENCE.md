@@ -81,3 +81,13 @@ Windows Quality is the software acceptance gate. Hardware audio-device tests, li
 The Performance Timeline does not carry a second mutable copy of each VisualCue. It stores only the `score_id` and `cue_id`. At execution, Application resolves that stable reference against the active Composition-owned VisualScore and verifies the score identity. Missing/stale references fail safely with an inspectable error. The VisualScore remains the single authoritative record for source, exact musical position, confidence, mapping revision, deterministic seed and provenance.
 
 The timeline's bar/beat event is quantized to the next integer beat because the existing live scheduler is integer-beat based. The cue's authored fractional beat remains unchanged in the score and in its provenance; the timeline reference records only its scheduled execution point.
+
+### Executable mapping modes
+
+- `event`, `structural` and `gesture` mappings produce discrete cues from explicit MusicEvent types and source/entity filters.
+- `continuous` music-event mappings read a declared `source_value_key`, convert the authored/imported numeric value through explicit input/output ranges and curves, and emit a bounded cue value.
+- `categorical` mappings read a declared source payload key and resolve it through an authored `target_payload.category_map`; an unknown category is rejected rather than guessed.
+- `stochastic` mappings choose from an authored 2–32 item `target_payload.choices` list using the mapping's deterministic seed policy. Stochastic mappings must declare a reproducible seed policy.
+- Audio-observation continuous mappings use their feature value/units, normalized value where available, bounded curve, smoothing, threshold/hysteresis, rate limit and missing/stale policy.
+
+The VISUAL SCORE dock exposes the source-value key, numeric ranges, curve, smoothing, threshold, hysteresis, update rate, conflict policy, seed policy/fixed seed, stale policy and JSON target payload. This makes category maps, stochastic choices and axis-based move payloads inspectable authored settings rather than hidden engine constants.
