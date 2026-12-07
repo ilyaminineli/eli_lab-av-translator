@@ -6,7 +6,6 @@ from core.composition import Composition, Layer
 from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
 from core.visual_audition import build_visual_pattern_audition
 from core.visual_grammar import MotionGesture, VisualPattern, VisualPatternStep
-from core.visual_model import VisualObject
 
 
 def _composition_with_pattern(
