@@ -409,7 +409,7 @@ class MusicEvent:
                 raise ValueError("Music event OSC payload exceeds the 8 KiB limit.")
             value = json.loads(raw)
         except (json.JSONDecodeError, UnicodeError) as exc:
-            raise ValueError("Music event OSC payload is not valid UTF-8 JSON.") from exc
+            raise ValueError("Music event OSC payload is not valid UTF-8 JSON; expected valid JSON.") from exc
         except ValueError:
             raise
         return cls.from_dict(value)
@@ -638,7 +638,11 @@ class MappingRule:
                 or self.source_class not in MUSIC_SOURCE_CLASSES
             ):
                 raise ValueError("Mapping has an unsupported source_class.")
-            self.source_id = str(self.source_id).strip()
+            if self.source_id is None:
+                self.source_id = ""
+            if not isinstance(self.source_id, str):
+                raise ValueError("Mapping source ID must be a string.")
+            self.source_id = self.source_id.strip()
             if self.source_id:
                 self.source_id = _identifier(self.source_id, "Mapping source ID")
             if (
@@ -746,26 +750,6 @@ class MappingRule:
                 mapped = self.output_min + fraction * (self.output_max - self.output_min)
         return max(self.safety_min, min(self.safety_max, mapped))
 
-
-        if not isinstance(self.allow_inferred, bool) or not isinstance(
-            self.enabled, bool
-        ):
-            raise ValueError("Mapping rule flags must be booleans.")
-        if self.source_id is None:
-            self.source_id = ""
-        if not isinstance(self.source_id, str):
-            raise ValueError("Mapping source ID must be a string.")
-        if self.source_id:
-            self.source_id = _identifier(
-                self.source_id,
-                "Mapping source ID",
-            )
-        if self.input_max <= self.input_min:
-            raise ValueError("Mapping input_max must be greater than input_min.")
-        if self.output_max < self.output_min:
-            raise ValueError("Mapping output_max cannot be below output_min.")
-        if self.safety_max < self.safety_min:
-            raise ValueError("Mapping safety_max cannot be below safety_min.")
     def to_dict(self) -> dict[str, Any]:
         self.normalize()
         return asdict(self)
