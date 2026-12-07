@@ -492,3 +492,39 @@ def test_rule_conflicts_are_bounded_and_parallel_rules_are_explicit() -> None:
         now_monotonic=60.0,
     )
     assert len(parallel_cues) == 2
+
+def test_live_music_and_audio_clock_domains_require_reliable_freshness_anchors() -> None:
+    with pytest.raises(ValueError, match="Performance-monotonic music events require"):
+        MusicEvent(
+            event_id="missing-music-clock-anchor",
+            source_class="live_audio_observation",
+            event_type="performer_cue",
+            clock_domain="performance_monotonic",
+        ).normalize()
+
+    score = VisualScore()
+    score.add_mapping_rule(
+        MappingRule(
+            mapping_id="sample-clock-rule",
+            source_type="audio_observation",
+            source_key="rms",
+            target_type="visual_object",
+            target_id="object-anchor",
+            action="fade",
+            mode="continuous",
+        )
+    )
+    engine = MusicIntelligenceEngine(score)
+    observation = AudioObservation(
+        observation_id="sample-clock-without-anchor",
+        source_id="offline-audio",
+        source_class="live_audio_observation",
+        feature="rms",
+        clock_domain="audio_sample",
+        sample_index=48000,
+        sample_rate=48000,
+        value=0.8,
+    )
+
+    assert engine.process_audio_observation(observation, now_monotonic=10.0) == []
+    assert engine.rejections[-1]["reason"] == "audio_sample_clock_has_no_monotonic_anchor"
