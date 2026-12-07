@@ -1507,10 +1507,24 @@ class Application:
             target_id,
             duration_seconds=None if active else 0.0,
         )
+        event = MusicEvent(
+            event_id=f"manual-override-{uuid4().hex}",
+            source_id="performer",
+            source_class="performer_action",
+            event_kind="manual_override",
+            payload={"target_id": target_id, "active": active},
+            clock_domain="immediate",
+            confidence=1.0,
+            provenance={"interface": "operator"},
+            duplicate_policy="reject",
+            replay_policy="never",
+        )
+        self.music_intelligence.ingest(event)
         self.events.publish(
             "music.manual_override",
             target_id=target_id,
             active=active,
+            event=event.to_dict(),
         )
 
     def edit_music_hypothesis(
