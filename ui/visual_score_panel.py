@@ -308,6 +308,8 @@ class VisualScorePanel(QWidget):
             f"{len(score.mapping_rules)} mapping rule(s) · {len(score.cues)} cue(s) · "
             f"{len(score.music_hypotheses)} music hypothesis/hypotheses · "
             f"{len(score.audio_hypotheses)} audio hypothesis/hypotheses · "
+            f"{len(score.sections)} section(s) · "
+            f"{len(score.motif_relationships)} motif link(s) · "
             f"input {ingress['pending']}/{ingress['queue_limit']} · "
             f"dropped {ingress['dropped_total']}"
         )
