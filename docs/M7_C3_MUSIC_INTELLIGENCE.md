@@ -148,6 +148,8 @@ Timeline semantic events validate their embedded MusicEvent and reject duplicate
 
 The core contract is the small `OfflineAnalysisProvider` protocol. Providers must return hypotheses with evidence and provenance; they must not mutate live transport state or turn measurements into authored facts. Heavy segmentation, embeddings, source separation and multimodal inference remain offline preparation. Cloud services are neither required nor used for live playback.
 
+The branch includes `FeatureNoveltyHypothesisProvider`, a dependency-free baseline for already-computed, normalized feature-frame sequences. It computes a rolling-window weighted feature-delta score and proposes only generic `phrase_enter` hypotheses on the input's declared bar/beat or performance-seconds clock. It emits stable candidate IDs, feature deltas, window evidence, analysis provenance and confidence capped below 0.7. It does not label sections, motifs or patterns, and it explicitly states that novelty is not proof of a phrase boundary. The Application exposes `analyze_offline_music(provider, source, provenance)`; results are appended atomically to the pending review queue and surfaced to the operator dock. This is a preparation baseline, not a replacement for trained MIR segmentation or annotated IDM review.
+
 Assessment date: **7 December 2026**.
 
 | Candidate | License / maintenance signal | Windows / Python / runtime considerations | Decision |
