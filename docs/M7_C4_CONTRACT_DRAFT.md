@@ -3,7 +3,7 @@
 **Status:** Pre-implementation design proposal; not an accepted production contract  
 **Date:** 7 December 2026  
 **Applies to:** `feature/m7-c4-av-maestro-director-memory`  
-**Gate:** C1.6/C1.7, C2 and C3 must be accepted before these proposals may be implemented against the application.
+**Gate:** C1.6/C1.7, C2 and C3 must be accepted before these proposals may be implemented against the application. See [M7 C1–C3 Acceptance Ledger and C4 Production Gate](M7_C1_C2_C3_ACCEPTANCE_AND_C4_GATE_LEDGER.md) for current evidence and owner sign-off state.
 
 This document converts the C4 mission into reviewable interface and behaviour proposals. It deliberately avoids declaring fields authoritative when their upstream owners (C1, C2 or C3) have not yet accepted their contracts.
 
