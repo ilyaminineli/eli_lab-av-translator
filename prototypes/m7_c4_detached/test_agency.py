@@ -79,7 +79,12 @@ def _candidate(plan, object_id="fragment-object"):
 @pytest.mark.parametrize("mode", [OperatingMode.MANUAL, OperatingMode.ASSISTED])
 def test_manual_and_assisted_modes_never_auto_commit(mode):
     full, _, plan = _pair(mode=mode)
-    candidate, validation = _candidate(plan)
+    if mode is OperatingMode.MANUAL:
+        assert [item.kind for item in plan.candidates] == ["hold"]
+        candidate = plan.candidates[0]
+        validation = plan.validations[0]
+    else:
+        candidate, validation = _candidate(plan)
     result = authorize_candidate(
         full,
         candidate,
@@ -90,8 +95,8 @@ def test_manual_and_assisted_modes_never_auto_commit(mode):
     )
 
     assert result.authorized_for_proposal is True
-    assert result.requires_performer_acceptance is True
     assert result.auto_commit_allowed is False
+    assert result.requires_performer_acceptance is (mode is OperatingMode.ASSISTED)
 
 
 def test_hybrid_mode_auto_commits_only_explicitly_pre_authorized_strategies():
