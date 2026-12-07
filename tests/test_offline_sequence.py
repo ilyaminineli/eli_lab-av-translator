@@ -184,7 +184,7 @@ def test_resume_recreates_a_missing_frame_and_verifies_its_expected_checksum(
 
 def test_sequence_rejects_output_profile_that_is_not_png_rgba8(tmp_path) -> None:
     contract = _contract(output_profile="mp4-h264")
-    with pytest.raises(ValueError, match="PNG image sequences require output profile"):
+    with pytest.raises(ValueError, match="PNG image sequences currently support only"):
         render_image_sequence(
             contract,
             _DeterministicRenderer(),
