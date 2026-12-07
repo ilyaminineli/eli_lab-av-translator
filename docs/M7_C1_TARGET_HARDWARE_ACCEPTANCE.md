@@ -27,23 +27,23 @@ Before connecting the projector, create a test manifest and freeze the exact bui
 
 Record:
 
-| Field | Required value |
-| --- | --- |
-| Git commit SHA | Exact commit used for the physical test |
-| Branch and dirty state | Branch name; clean/dirty; patch hash if dirty |
-| Release/package identity | Executable/build artifact hash and version |
-| OS and build | Windows edition, version and build number |
-| Python/runtime | Python version and packaged/unpackaged mode |
-| GPU | Vendor, exact adapter/model, device ID and dedicated/shared VRAM |
-| GPU driver | Driver version/date |
-| OpenGL | Runtime version, vendor, renderer and required capabilities |
-| Displays | Every connected display ID, mode, resolution, refresh and scaling |
-| Projector | Manufacturer/model, native resolution, refresh, input and signal mode |
-| Signal path | GPU port, adapters, extenders, cable type/length, switchers and capture devices |
-| Color/output | Pixel format, color range, HDR/SDR, scaling and orientation |
-| Application config | Window/fullscreen mode, preview/projector configuration and all output settings |
-| Test operator/reviewer | Names/roles and local time zone |
-| Venue constraints | Audience distance, ambient light, screen size and required safety policy |
+| Field                    | Required value                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| Git commit SHA           | Exact commit used for the physical test                                         |
+| Branch and dirty state   | Branch name; clean/dirty; patch hash if dirty                                   |
+| Release/package identity | Executable/build artifact hash and version                                      |
+| OS and build             | Windows edition, version and build number                                       |
+| Python/runtime           | Python version and packaged/unpackaged mode                                     |
+| GPU                      | Vendor, exact adapter/model, device ID and dedicated/shared VRAM                |
+| GPU driver               | Driver version/date                                                             |
+| OpenGL                   | Runtime version, vendor, renderer and required capabilities                     |
+| Displays                 | Every connected display ID, mode, resolution, refresh and scaling               |
+| Projector                | Manufacturer/model, native resolution, refresh, input and signal mode           |
+| Signal path              | GPU port, adapters, extenders, cable type/length, switchers and capture devices |
+| Color/output             | Pixel format, color range, HDR/SDR, scaling and orientation                     |
+| Application config       | Window/fullscreen mode, preview/projector configuration and all output settings |
+| Test operator/reviewer   | Names/roles and local time zone                                                 |
+| Venue constraints        | Audience distance, ambient light, screen size and required safety policy        |
 
 Photograph the physical signal chain and display settings where practical. Do not publish serial numbers or other private device identifiers in public logs.
 
@@ -64,17 +64,17 @@ Any wrong output routing, unexpected identity change, locked-object write, crash
 
 Run each scenario at the actual output mode. Capture the desktop/output signal and the AVTranslator application state at the same time.
 
-| Scenario | Procedure | Pass condition |
-| --- | --- | --- |
-| Cold start | Start application with projector connected and selected | No GL initialization error, crash, blank output or wrong adapter |
-| Warm restart | Close/reopen outputs and reload the same project | Both outputs recover and composition identity persists |
-| Static composition | Hold Anchor and FragmentField with no audition | No unexplained drift, scaling, color or geometry mismatch |
-| One-step audition | Trigger each supported gesture family once | Correct bounded transform; no flash/strobe or unintended repetition |
-| Cancel/restore | Cancel each audition from the UI | Only audition-owned fields restore; subsequent operator edits remain |
-| Locked target | Lock the target immediately before audition/commit | Operation is rejected without partial mutation |
-| Preview/projector separation | Change preview and projector output under the normal workflow | No cross-output resource destruction, stale texture or context failure |
-| Display mode change | Change resolution/refresh only through the normal supported workflow | App either recovers correctly or fails safely with a clear message |
-| Recovery | Disconnect/reconnect the projector once, only if safe for the rig | No persistent corruption; app can safely reselect output |
+| Scenario                     | Procedure                                                            | Pass condition                                                         |
+| ---------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Cold start                   | Start application with projector connected and selected              | No GL initialization error, crash, blank output or wrong adapter       |
+| Warm restart                 | Close/reopen outputs and reload the same project                     | Both outputs recover and composition identity persists                 |
+| Static composition           | Hold Anchor and FragmentField with no audition                       | No unexplained drift, scaling, color or geometry mismatch              |
+| One-step audition            | Trigger each supported gesture family once                           | Correct bounded transform; no flash/strobe or unintended repetition    |
+| Cancel/restore               | Cancel each audition from the UI                                     | Only audition-owned fields restore; subsequent operator edits remain   |
+| Locked target                | Lock the target immediately before audition/commit                   | Operation is rejected without partial mutation                         |
+| Preview/projector separation | Change preview and projector output under the normal workflow        | No cross-output resource destruction, stale texture or context failure |
+| Display mode change          | Change resolution/refresh only through the normal supported workflow | App either recovers correctly or fails safely with a clear message     |
+| Recovery                     | Disconnect/reconnect the projector once, only if safe for the rig    | No persistent corruption; app can safely reselect output               |
 
 Record GL errors, driver resets, missing frames, visible tearing, flicker, unexpected alpha/blend behaviour, scaling artefacts, texture corruption and output loss. Do not dismiss a failure because it disappears after restarting.
 
@@ -205,15 +205,15 @@ A `null` measurement means it was not measured. Do not convert missing data to z
 
 All rows must be evidenced:
 
-| Gate | Current evidence | State |
-| --- | --- | --- |
-| C1.6/C1.7 current-head Windows Quality, lint, tests | [Run #47807462965](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807462965), commit `12a98e1bee4c71cabcb80ff91f6e9cf1b6dfa5cc`, compile + Ruff + 113 tests + Japanese typography proof | Pass |
-| Target GPU identified and OpenGL capabilities recorded | Requires target machine report | Not run |
-| Actual projector signal path and output modes | Requires physical projector | Not run |
-| Preview/projector resource separation | Requires dual-output test | Not run |
-| Anchor/FragmentField output and audition behaviour | Automated example exists; projected output review outstanding | Partial |
-| Long-session stability | Requires 90-minute target run | Not run |
-| Venue photosensitivity/motion review | Requires venue-specific reviewer | Not run |
-| Evidence bundle and owner sign-off | Requires completed run package | Not run |
+| Gate                                                   | Current evidence                                                                                                                                                                                              | State   |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| C1.6/C1.7 current-head Windows Quality, lint, tests    | [Run #47807462965](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807462965), commit `12a98e1bee4c71cabcb80ff91f6e9cf1b6dfa5cc`, compile + Ruff + 113 tests + Japanese typography proof | Pass    |
+| Target GPU identified and OpenGL capabilities recorded | Requires target machine report                                                                                                                                                                                | Not run |
+| Actual projector signal path and output modes          | Requires physical projector                                                                                                                                                                                   | Not run |
+| Preview/projector resource separation                  | Requires dual-output test                                                                                                                                                                                     | Not run |
+| Anchor/FragmentField output and audition behaviour     | Automated example exists; projected output review outstanding                                                                                                                                                 | Partial |
+| Long-session stability                                 | Requires 90-minute target run                                                                                                                                                                                 | Not run |
+| Venue photosensitivity/motion review                   | Requires venue-specific reviewer                                                                                                                                                                              | Not run |
+| Evidence bundle and owner sign-off                     | Requires completed run package                                                                                                                                                                                | Not run |
 
 **C1 hardware acceptance status: OPEN.** Close only after the evidence package is attached, failures resolved or explicitly dispositioned, and the hardware/runtime/venue/C1 owners sign the result.

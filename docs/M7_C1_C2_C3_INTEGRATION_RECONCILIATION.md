@@ -8,11 +8,11 @@ This record documents the selective reconciliation of C1, C2 and C3 against the 
 
 ## Integration decisions
 
-| Workstream | Integrated | Preserved / deferred |
-|---|---|---|
-| C1 — motif grammar and visual memory | Legacy variation provenance migration; preservation of path/value deltas; defensive atomic composition staging; regression tests | The older manual pattern-audition service was not restored. The cumulative timeline-based audition and cancellation path remains authoritative. |
-| C2 — perceptual orchestration | Standalone perceptual evidence model, its 27 focused tests, two versioned JSON schemas and target-profile examples | C2 remains a separate renderer-independent analysis layer. It is not substituted for the existing live `core.visual_perception` service. |
-| C3 — music intelligence and visual-score inputs | Bounded PCM WAV feature extraction and 11 focused extractor tests | The older `MusicIntelligenceService`, `FeatureNoveltyHypothesisProvider` and `MusicIntelligencePanel` were not copied into the cumulative application. They target superseded API contracts and media-relative clocks that must not be misrepresented as live monotonic or authored bar/beat time. |
+| Workstream                                      | Integrated                                                                                                                       | Preserved / deferred                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1 — motif grammar and visual memory            | Legacy variation provenance migration; preservation of path/value deltas; defensive atomic composition staging; regression tests | The older manual pattern-audition service was not restored. The cumulative timeline-based audition and cancellation path remains authoritative.                                                                                                                                                    |
+| C2 — perceptual orchestration                   | Standalone perceptual evidence model, its 27 focused tests, two versioned JSON schemas and target-profile examples               | C2 remains a separate renderer-independent analysis layer. It is not substituted for the existing live `core.visual_perception` service.                                                                                                                                                           |
+| C3 — music intelligence and visual-score inputs | Bounded PCM WAV feature extraction and 11 focused extractor tests                                                                | The older `MusicIntelligenceService`, `FeatureNoveltyHypothesisProvider` and `MusicIntelligencePanel` were not copied into the cumulative application. They target superseded API contracts and media-relative clocks that must not be misrepresented as live monotonic or authored bar/beat time. |
 
 ## Shared model and composition changes
 
@@ -57,7 +57,6 @@ Before the remaining C3 workflow is integrated, define a typed, persisted offlin
 - Application test fixture initialization matching the production worker-queue contract.
 
 The Windows Quality workflow is enabled for `integration/**`. Record its final run result separately from this design/integration decision log.
-
 
 ## Final branch consolidation record
 

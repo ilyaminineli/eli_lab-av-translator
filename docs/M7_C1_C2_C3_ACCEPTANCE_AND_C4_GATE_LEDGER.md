@@ -11,11 +11,11 @@ The C1, C2 and C3 Windows software-quality reruns are green. They do not complet
 
 ## Verified branch and CI evidence
 
-| Workstream | Branch | Exact code revision tested | Windows Quality evidence | Software result | External acceptance |
-|---|---|---|---|---|---|
-| C1 | `feature/m7-c1-motif-grammar-visual-memory` | `12a98e1bee4c71cabcb80ff91f6e9cf1b6dfa5cc` | [Run #47807462965](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807462965) | Compile, Ruff, 113 tests, Japanese typography proof: pass | Target GPU/projector, long-session and venue review not run; owner sign-off pending |
-| C2 | `feature/m7-c2-perceptual-orchestration` | `5c7c4ceb4b91f68a8ea7ed67cb10e8f24176ae07` | [Run #47808358768](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47808358768) | Compile, Ruff, 142 tests, Japanese typography proof: pass | Output-owned frame capture adapter and production/artist review not complete; owner sign-off pending |
-| C3 | `m7-c3-music-intelligence-visual-score-inputs` | `7a61e03fe41fba6caa99ea87c989515cac711942` | [Run #47807914676](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807914676) | Compile, Ruff, 153 tests, Japanese typography proof: pass | Full live SONATA rehearsal and raw OSC evidence not produced; owner sign-off pending |
+| Workstream | Branch                                         | Exact code revision tested                 | Windows Quality evidence                                                                           | Software result                                           | External acceptance                                                                                  |
+| ---------- | ---------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| C1         | `feature/m7-c1-motif-grammar-visual-memory`    | `12a98e1bee4c71cabcb80ff91f6e9cf1b6dfa5cc` | [Run #47807462965](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807462965) | Compile, Ruff, 113 tests, Japanese typography proof: pass | Target GPU/projector, long-session and venue review not run; owner sign-off pending                  |
+| C2         | `feature/m7-c2-perceptual-orchestration`       | `5c7c4ceb4b91f68a8ea7ed67cb10e8f24176ae07` | [Run #47808358768](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47808358768) | Compile, Ruff, 142 tests, Japanese typography proof: pass | Output-owned frame capture adapter and production/artist review not complete; owner sign-off pending |
+| C3         | `m7-c3-music-intelligence-visual-score-inputs` | `7a61e03fe41fba6caa99ea87c989515cac711942` | [Run #47807914676](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807914676) | Compile, Ruff, 153 tests, Japanese typography proof: pass | Full live SONATA rehearsal and raw OSC evidence not produced; owner sign-off pending                 |
 
 The follow-up commits that update the C1/C2/C3 documentation do not change the tested runtime code. The SHAs above identify the exact C1/C2/C3 heads used by their final Windows runs.
 
@@ -66,16 +66,16 @@ The rehearsal evidence must include the unmodified raw OSC capture and decoded t
 
 A green workflow is not a signature. Do not fill a signer name or approval date on behalf of another person.
 
-| Acceptance area | Required owner/reviewer | Required evidence | State | Signer / date / decision |
-|---|---|---|---|---|
-| C1 motif ontology, lineage operations and artist workflow | C1 owner | C1.6/C1.7 reviewed at the tested revision, deterministic/lock/rollback evidence and artist workflow acceptance | Pending | Not recorded |
-| C1 target GPU, projector and runtime | Hardware operator and runtime/output owner | Completed target-hardware manifest, GPU/GL report, output separation, long-session telemetry and resolved failures | Pending | Not recorded |
-| C1 venue safety | Venue/safety reviewer | Venue-specific motion/photosensitivity review, restrictions and configuration sign-off | Pending | Not recorded |
-| C2 metric validity and target authoring | C2 owner / artist reviewer | Metric units, method, confidence/freshness and target profile review; output-owned sampling integration and evidence | Pending | Not recorded |
-| C3 source/time/replay/mapping semantics | C3 owner | Current C3 contract review and accepted event/observation/mapping/score semantics | Pending | Not recorded |
-| C3 actual producer rehearsal | Music/producer owner and runtime operator | Full 384-bar Sonic Pi rehearsal, raw OSC capture, decoded timeline evidence and transport probes | Pending | Not recorded |
-| Composition transaction, undo and persistence boundary | Existing C0/C1 mutation-boundary owner | Accepted atomic-commit/undo/persistence and recovery evidence | Pending | Not recorded |
-| C4 architecture and determinism | C4 technical reviewer | Review against the formally accepted C1/C2/C3 revisions and the C4 rehearsal evidence bundle | Blocked by upstream gates | Not recorded |
+| Acceptance area                                           | Required owner/reviewer                    | Required evidence                                                                                                    | State                     | Signer / date / decision |
+| --------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------ |
+| C1 motif ontology, lineage operations and artist workflow | C1 owner                                   | C1.6/C1.7 reviewed at the tested revision, deterministic/lock/rollback evidence and artist workflow acceptance       | Pending                   | Not recorded             |
+| C1 target GPU, projector and runtime                      | Hardware operator and runtime/output owner | Completed target-hardware manifest, GPU/GL report, output separation, long-session telemetry and resolved failures   | Pending                   | Not recorded             |
+| C1 venue safety                                           | Venue/safety reviewer                      | Venue-specific motion/photosensitivity review, restrictions and configuration sign-off                               | Pending                   | Not recorded             |
+| C2 metric validity and target authoring                   | C2 owner / artist reviewer                 | Metric units, method, confidence/freshness and target profile review; output-owned sampling integration and evidence | Pending                   | Not recorded             |
+| C3 source/time/replay/mapping semantics                   | C3 owner                                   | Current C3 contract review and accepted event/observation/mapping/score semantics                                    | Pending                   | Not recorded             |
+| C3 actual producer rehearsal                              | Music/producer owner and runtime operator  | Full 384-bar Sonic Pi rehearsal, raw OSC capture, decoded timeline evidence and transport probes                     | Pending                   | Not recorded             |
+| Composition transaction, undo and persistence boundary    | Existing C0/C1 mutation-boundary owner     | Accepted atomic-commit/undo/persistence and recovery evidence                                                        | Pending                   | Not recorded             |
+| C4 architecture and determinism                           | C4 technical reviewer                      | Review against the formally accepted C1/C2/C3 revisions and the C4 rehearsal evidence bundle                         | Blocked by upstream gates | Not recorded             |
 
 No branch-specific pull requests or review records were found for the inspected C1, C2, C3 or C4 branches. This ledger therefore records no GitHub review-based owner approval.
 

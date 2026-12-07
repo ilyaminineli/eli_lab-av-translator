@@ -15,9 +15,7 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "frames"
-      ],
+      "required": ["frames"],
       "properties": {
         "frames": {
           "type": "array",
@@ -40,17 +38,12 @@
     "frame": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "features"
-      ],
+      "required": ["features"],
       "properties": {
         "musical_time": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "bar",
-            "beat"
-          ],
+          "required": ["bar", "beat"],
           "properties": {
             "bar": {
               "type": "integer",
@@ -119,23 +112,15 @@
       },
       "oneOf": [
         {
-          "required": [
-            "musical_time"
-          ],
+          "required": ["musical_time"],
           "not": {
-            "required": [
-              "performance_time_seconds"
-            ]
+            "required": ["performance_time_seconds"]
           }
         },
         {
-          "required": [
-            "performance_time_seconds"
-          ],
+          "required": ["performance_time_seconds"],
           "not": {
-            "required": [
-              "musical_time"
-            ]
+            "required": ["musical_time"]
           }
         }
       ]

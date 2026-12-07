@@ -5,11 +5,7 @@
   "description": "Measured live audio features with an explicit host clock, freshness, optional musical position and confidence/provenance.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "source_id",
-    "monotonic_timestamp_seconds",
-    "features"
-  ],
+  "required": ["source_id", "monotonic_timestamp_seconds", "features"],
   "properties": {
     "source_id": {
       "type": "string",
@@ -95,18 +91,12 @@
       }
     },
     "analysis_window_seconds": {
-      "type": [
-        "number",
-        "null"
-      ],
+      "type": ["number", "null"],
       "minimum": 0.001,
       "maximum": 10
     },
     "confidence": {
-      "type": [
-        "number",
-        "null"
-      ],
+      "type": ["number", "null"],
       "minimum": 0,
       "maximum": 1
     },

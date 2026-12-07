@@ -116,15 +116,15 @@ C4 memory needs a versioned schema, explicit ownership, bounded capacity, prunin
 
 Build one immutable snapshot from accepted adapters:
 
-| Context | Required contents | Authority rule |
-| --- | --- | --- |
-| MusicalContext | source, section/phrase/motif IDs, position, meter/tempo context, clock domain, confidence | Authored/imported musical facts remain distinct from inferred hypotheses |
-| AudioObservationContext | measured features, input source, analysis window, time, freshness, confidence | Measurements do not become semantic musical facts |
+| Context                  | Required contents                                                                            | Authority rule                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| MusicalContext           | source, section/phrase/motif IDs, position, meter/tempo context, clock domain, confidence    | Authored/imported musical facts remain distinct from inferred hypotheses       |
+| AudioObservationContext  | measured features, input source, analysis window, time, freshness, confidence                | Measurements do not become semantic musical facts                              |
 | VisualCompositionContext | scene, object IDs, motif/gesture/pattern state, identity, lineage, recent composition events | Stable IDs and authored relationships are references, not recreated identities |
-| PerceptualContext | density, contrast, salience, role distribution, motion, negative space, legibility estimates | Estimates carry method, confidence, resolution and freshness |
-| ArtistIntentContext | VisualBrief, VisualIdentity, authored score, mappings, locks, overrides, operating mode | Authored constraints and performer authority outrank autonomous preference |
-| RuntimeContext | frame/resource budgets, queue pressure, capabilities, output/safety profile | Runtime and safety constraints are hard validation gates |
-| VisualMemory | immediate, track and work horizons | Bounded, versioned, semantically keyed, persistence policy explicit |
+| PerceptualContext        | density, contrast, salience, role distribution, motion, negative space, legibility estimates | Estimates carry method, confidence, resolution and freshness                   |
+| ArtistIntentContext      | VisualBrief, VisualIdentity, authored score, mappings, locks, overrides, operating mode      | Authored constraints and performer authority outrank autonomous preference     |
+| RuntimeContext           | frame/resource budgets, queue pressure, capabilities, output/safety profile                  | Runtime and safety constraints are hard validation gates                       |
+| VisualMemory             | immediate, track and work horizons                                                           | Bounded, versioned, semantically keyed, persistence policy explicit            |
 
 The snapshot should contain immutable values and stable references only. It must not hold live mutable `Layer` or `Composition` instances.
 
@@ -191,14 +191,14 @@ The mode cannot weaken safety or lock authority. A parameter under active perfor
 
 ## 5. Known integration gaps and non-goals for this branch
 
-| Gap | Why it blocks C4 | Owner |
-| --- | --- | --- |
-| C1.6/C1.7 operations and artist workflow not accepted | C4 needs stable motif/gesture/lineage operations and their persistence/rollback contracts | M7-C1 |
-| Perceptual estimate/context absent | Candidate scoring would otherwise invent its own density/salience semantics | M7-C2 |
-| Music/observation/mapping/score contracts absent | Candidate trigger, source authority, confidence and time would be ambiguous | M7-C3 |
-| General atomic multi-target commit/undo contract absent on C4 base | A candidate cannot safely update several live objects via a loop of single-layer commits | C0/C1 integration boundary |
-| No decision memory ownership/persistence contract | Work/track history could diverge from project, scene and set restore | M7-C4, after C1–C3 |
-| Existing runtime services own timing and overrides | Another clock or authority store would create conflicts | Application/performance architecture |
+| Gap                                                                | Why it blocks C4                                                                          | Owner                                |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------ |
+| C1.6/C1.7 operations and artist workflow not accepted              | C4 needs stable motif/gesture/lineage operations and their persistence/rollback contracts | M7-C1                                |
+| Perceptual estimate/context absent                                 | Candidate scoring would otherwise invent its own density/salience semantics               | M7-C2                                |
+| Music/observation/mapping/score contracts absent                   | Candidate trigger, source authority, confidence and time would be ambiguous               | M7-C3                                |
+| General atomic multi-target commit/undo contract absent on C4 base | A candidate cannot safely update several live objects via a loop of single-layer commits  | C0/C1 integration boundary           |
+| No decision memory ownership/persistence contract                  | Work/track history could diverge from project, scene and set restore                      | M7-C4, after C1–C3                   |
+| Existing runtime services own timing and overrides                 | Another clock or authority store would create conflicts                                   | Application/performance architecture |
 
 This branch must not change `core/application.py`, `core/automation.py`, `core/generative_director.py`, `core/visual_model.py`, `core/layer_manager.py`, `core/visual_mutation_adapter.py`, renderers, shaders or project persistence as part of the pre-gate work.
 
@@ -236,17 +236,16 @@ The first integrated vertical slice should use Anchor and FragmentField:
 
 ## 8. Gate ledger
 
-| Dependency | Evidence inspected | Status for C4 |
-| --- | --- | --- |
-| C1.1–C1.5 models/variation | Existing main implementation and C1 branch changes | Partial foundation; not sufficient |
-| C1.6 lineage-preserving operations | Work-in-progress service exists on C1 branch; C1 checklist remains open | **Blocked** |
-| C1.7 workflow/acceptance | Checklist remains open | **Blocked** |
-| C2 perceptual contracts and metrics | Latest M7 acceptance checklist unchecked; no accepted contract found | **Blocked** |
-| C3 music/observation/score contracts | Latest M7 acceptance checklist unchecked; C3 branch at main | **Blocked** |
-| Evolution Strategy | Read from C1 work branch; absent from this branch's base | Read-only reference; do not cherry-pick prematurely |
+| Dependency                           | Evidence inspected                                                      | Status for C4                                       |
+| ------------------------------------ | ----------------------------------------------------------------------- | --------------------------------------------------- |
+| C1.1–C1.5 models/variation           | Existing main implementation and C1 branch changes                      | Partial foundation; not sufficient                  |
+| C1.6 lineage-preserving operations   | Work-in-progress service exists on C1 branch; C1 checklist remains open | **Blocked**                                         |
+| C1.7 workflow/acceptance             | Checklist remains open                                                  | **Blocked**                                         |
+| C2 perceptual contracts and metrics  | Latest M7 acceptance checklist unchecked; no accepted contract found    | **Blocked**                                         |
+| C3 music/observation/score contracts | Latest M7 acceptance checklist unchecked; C3 branch at main             | **Blocked**                                         |
+| Evolution Strategy                   | Read from C1 work branch; absent from this branch's base                | Read-only reference; do not cherry-pick prematurely |
 
 **Gate decision:** architecture audit and detached prototype are permitted; full AV Maestro implementation and production integration are not authorized until C1, C2 and C3 acceptance is recorded.
-
 
 ## 9. Live dependency refresh — 7 December 2026
 
@@ -306,15 +305,14 @@ These items are dependency questions, not C4-owned patches. C4 must consume the 
 
 ### 9.5 Updated gate decision
 
-| Dependency | Latest inspected state | C4 gate |
-| --- | --- | --- |
-| C1.6/C1.7 | Extensive implementation and fixture work; execution/Quality/hardware acceptance remains open; latest Quality run failed lint | **Blocked** |
-| C2 | No branch found; acceptance checklist remains unchecked | **Blocked** |
-| C3 | 17-commit implementation branch and 17 test functions; contract checklist/CI acceptance not recorded; AudioObservation and mapping policy gaps remain | **Blocked** |
-| C4 | Audit, draft contract and detached prototype only | **Pre-gate work permitted** |
+| Dependency | Latest inspected state                                                                                                                                | C4 gate                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| C1.6/C1.7  | Extensive implementation and fixture work; execution/Quality/hardware acceptance remains open; latest Quality run failed lint                         | **Blocked**                 |
+| C2         | No branch found; acceptance checklist remains unchecked                                                                                               | **Blocked**                 |
+| C3         | 17-commit implementation branch and 17 test functions; contract checklist/CI acceptance not recorded; AudioObservation and mapping policy gaps remain | **Blocked**                 |
+| C4         | Audit, draft contract and detached prototype only                                                                                                     | **Pre-gate work permitted** |
 
 No production C4 implementation is authorized by the existence of C1/C3 branches or their partial implementation. Re-evaluate only when the upstream owners record accepted contracts and passing evidence.
-
 
 ## 10. Detached prototype extension — memory and replay identity
 
@@ -326,7 +324,6 @@ The prototype's fingerprint now includes all authored VisualIntent values and op
 
 The detached test suite currently reports 39 passing tests after `compileall`. These remain sandbox unit tests only. They are not C1/C2/C3 acceptance evidence and do not establish production memory persistence or atomic mutation behaviour.
 
-
 ## 11. Commit + memory failure rehearsal
 
 The detached prototype now includes `commit_with_memory()` in `prototypes/m7_c4_detached/memory.py`. It snapshots the sandbox object set/revision and all three memory horizons, invokes the accepted candidate-session transition, and records the matching decision at immediate/track/work horizons. If commit validation or any memory append fails, it restores the sandbox object values and revision, restores all memory lists, expires the candidate session, and returns a structured failure report with `retain_last_valid_composition`.
@@ -334,7 +331,6 @@ The detached prototype now includes `commit_with_memory()` in `prototypes/m7_c4_
 The test suite injects a failure after one memory horizon has been appended and verifies that neither composition nor any horizon remains partially updated. A separate test makes a target locked after acceptance and verifies the commit gate retains the prior state and returns the structured fallback report.
 
 This transaction coordinator is only a synthetic in-memory rehearsal. It does not provide persistence atomicity, crash recovery, filesystem/database journaling, Qt/Application mutation integration or general transaction semantics for real Composition/Layer objects. The existing production C0 mutation boundary remains a prerequisite design gap.
-
 
 ## 12. Latest prerequisite refresh — 7 December 2026, 05:xx local audit
 
@@ -369,15 +365,14 @@ C3's own verification document also leaves full SONATA producer/rehearsal valida
 
 ### 12.4 Gate decision after refresh
 
-| Dependency | Current evidence | C4 gate |
-| --- | --- | --- |
-| C1 | 74 commits ahead; current-head Quality passed all workflow steps; C1.6/C1.7 software checks complete | Software contracts appear ready for formal owner acceptance; target-hardware/venue acceptance remains open |
-| C2 | No branch; all six acceptance checks remain unchecked | **Blocked** |
-| C3 | 60 commits ahead; dedicated contract doc; current-head Quality still in progress; rehearsal/corpus acceptance open; audio/mapping interface questions remain | **Blocked** |
-| C4 | Audit, provisional contract draft and detached CPU-only prototype | Pre-gate work only |
+| Dependency | Current evidence                                                                                                                                             | C4 gate                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| C1         | 74 commits ahead; current-head Quality passed all workflow steps; C1.6/C1.7 software checks complete                                                         | Software contracts appear ready for formal owner acceptance; target-hardware/venue acceptance remains open |
+| C2         | No branch; all six acceptance checks remain unchecked                                                                                                        | **Blocked**                                                                                                |
+| C3         | 60 commits ahead; dedicated contract doc; current-head Quality still in progress; rehearsal/corpus acceptance open; audio/mapping interface questions remain | **Blocked**                                                                                                |
+| C4         | Audit, provisional contract draft and detached CPU-only prototype                                                                                            | Pre-gate work only                                                                                         |
 
 **Final gate remains closed.** Even if C1 is formally accepted after hardware review, both C2 and C3 still require accepted contracts and evidence before production AV Maestro implementation may start.
-
 
 ## 13. Seven-context snapshot prototype
 
@@ -395,9 +390,7 @@ The model is immutable and computes a deterministic content fingerprint. It has 
 
 The complete detached suite now reports **50 passing tests** with `compileall` successful. These include eleven tests for full-context serialization/fingerprinting, freshness, identity/lineage, artist authority, runtime bounds and dependency isolation. This remains detached test evidence only.
 
-
 The seven-context prototype was completed by adding `VisualMemoryContext` to the immutable planning snapshot. The snapshot now carries bounded references to immediate/phrase, track and work entries plus recent decision IDs and per-horizon capacities; it does not embed the mutable memory store. Its tests validate the horizon keys, references and capacity rules. The complete detached suite now reports **52 passing tests** with `compileall` successful in the local prototype workspace. GitHub Windows Quality is separately used to validate the committed branch contents.
-
 
 ## 14. Windows Quality findings and rehearsal plan
 
@@ -425,7 +418,6 @@ The current C3 run `47741748561` has completed with **failure** at Ruff. It repo
 
 This plan is not current test evidence. The existing `test_anchor_fragmentfield_scenario.py` remains a synthetic detached candidate-generation exercise and must not be described as the real application Anchor/FragmentField demonstration.
 
-
 ## 15. Performer authority policy prototype
 
 The detached package now contains `agency.py`, which evaluates an already-generated candidate against the immutable seven-context snapshot and its validation result. It does not store override state or schedule work. Its explicit policy rules are:
@@ -441,20 +433,17 @@ The policy checks global/work/track/scene/phrase/object/parameter freeze scopes 
 
 The complete local detached suite now reports **64 passing tests** with `compileall` successful. This verifies only the sandbox model, not the application's current AutomationDirector override semantics or C1/C2/C3 acceptance. Production authority remains with the existing owners until an explicit accepted integration contract moves a responsibility.
 
-
 ## 16. Stochastic variation authorization
 
 The detached planning model now distinguishes a reproducible random seed from permission to use stochastic variation. `PlanningSnapshot.stochastic_variation_allowed` controls whether target-specific seeded jitter may be generated; without permission the generator uses no stochastic jitter. A `DirectorCandidate` records whether it used stochastic variation; candidate validation rejects that flag if the snapshot does not permit it. The separate agency policy rechecks the full ArtistIntentContext permission before any commit authorization.
 
 The selected decision records `stochastic_variation_used`, and the memory schema has been advanced to version 2 so committed decision history retains that fact. Regression tests cover generation without permission, validation rejection, agency rejection even when a candidate is tampered to claim stochastic use, and memory round-trip. The confirmed local suite now reports **98 passing detached tests** with `compileall` successful. Ruff was unavailable in the local prototype environment. This remains a synthetic prototype policy; the accepted VisualBrief/performer policy and production UI must be supplied by the upstream C1/C2/C3 integration contracts.
 
-
 ## 17. Planning failure and purity guard
 
 The detached sandbox now includes `failure.py`. Its `plan_with_fallback()` captures a value-only fingerprint of the retained sandbox composition, rejects a stale snapshot before invoking the planner, catches planning exceptions and checks that the planner did not write to the retained composition. If an exception or purity violation occurs, it restores the prior object values and revision and returns a `PlanningFailureReport` with the failed stage, error type, bounded message, retained revision/fingerprint and `retain_last_valid_composition` fallback action.
 
 This guard introduces no timer or new clock; it does not measure wall time. Candidate/object/history limits bound the synthetic work. Production planning-time budgets must use the Application's existing scheduling/performance owner. The current detached workspace rerun, including the planning-fallback and trigger-classifier modules, reports **98 passing tests** and successful `compileall`. It is not a current-head Windows Quality pass. Ruff was not installed in the local prototype environment.
-
 
 ## 18. Event-driven planning trigger boundary
 

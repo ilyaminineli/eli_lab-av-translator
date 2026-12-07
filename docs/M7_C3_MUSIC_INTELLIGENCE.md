@@ -2,7 +2,6 @@
 
 > **Historical C3 workstream reference.** Retained from `m7-c3-music-intelligence-visual-score-inputs`. The cumulative branch has a revised `MusicEvent`/`VisualScore` implementation. Treat the linked C3 schemas as archival producer-contract references and reconcile their fields against the current `core/music_intelligence.py` before use. Media-relative seconds are not host-monotonic timestamps and must not be promoted to the live timeline without explicit musical alignment.
 
-
 **Status:** implementation and automated Windows Quality verified on `m7-c3-music-intelligence-visual-score-inputs`; external acceptance remains open pending the companion SONATA producer extension, representative IDM evaluation and downstream C1/C4 renderer integration.
 
 ## Governing reading and audit result
@@ -18,15 +17,15 @@ The separate path `docs/AVTRANSLATOR_EVOLUTION_STRATEGY.md` and a standalone SON
 
 ### Existing authority map
 
-| Concern | Existing authority | C3 decision |
-| --- | --- | --- |
-| SONATA and OSC ingress | `OSCProtocolAdapter` and the bounded `ControlEventQueue` | Add one versioned semantic-event route; retain session/sequence guards and every legacy address |
-| Transport and bar/beat clock | `InternalTransport` plus the external Sonic Pi bar clock in `Application` | Rebase the existing clock for tempo changes; pause/resume/rewind its existing state |
-| Scheduled performance events | `PerformanceTimeline` | Schedule future bar/beat semantic events on this cursor; do not create a second queue or scheduler |
-| Live audio observations | `AudioAnalysisFrame.sources()` / `process_audio_frames()` | Publish measured values as observations, never as section, phrase, pattern or motif identity |
-| Visual motif identity | Composition-owned `VisualMotif` registry | Resolve motif targets only against registered motif IDs |
-| Layer parameter mutation | `Application._set_modulation_target` and `VisualMutationAdapter` | Dispatch numeric targets through the existing allowlist and lock/contract path |
-| Project persistence | `app_state.performance_settings` and shared project serializer | Add `visual_score` without changing project schema v2 |
+| Concern                      | Existing authority                                                        | C3 decision                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| SONATA and OSC ingress       | `OSCProtocolAdapter` and the bounded `ControlEventQueue`                  | Add one versioned semantic-event route; retain session/sequence guards and every legacy address    |
+| Transport and bar/beat clock | `InternalTransport` plus the external Sonic Pi bar clock in `Application` | Rebase the existing clock for tempo changes; pause/resume/rewind its existing state                |
+| Scheduled performance events | `PerformanceTimeline`                                                     | Schedule future bar/beat semantic events on this cursor; do not create a second queue or scheduler |
+| Live audio observations      | `AudioAnalysisFrame.sources()` / `process_audio_frames()`                 | Publish measured values as observations, never as section, phrase, pattern or motif identity       |
+| Visual motif identity        | Composition-owned `VisualMotif` registry                                  | Resolve motif targets only against registered motif IDs                                            |
+| Layer parameter mutation     | `Application._set_modulation_target` and `VisualMutationAdapter`          | Dispatch numeric targets through the existing allowlist and lock/contract path                     |
+| Project persistence          | `app_state.performance_settings` and shared project serializer            | Add `visual_score` without changing project schema v2                                              |
 
 ### Epistemic categories
 
@@ -119,11 +118,11 @@ A representative payload:
   "source_id": "sonic_pi",
   "source_class": "authored_fact",
   "event_kind": "motif_enter",
-  "payload": {"motif_id": "motif-alpha"},
+  "payload": { "motif_id": "motif-alpha" },
   "clock_domain": "bar_beat",
-  "musical_time": {"bar": 33, "beat": 1},
+  "musical_time": { "bar": 33, "beat": 1 },
   "confidence": 1.0,
-  "provenance": {"patch": "SONATA", "track": "metal-pattern"},
+  "provenance": { "patch": "SONATA", "track": "metal-pattern" },
   "duplicate_policy": "reject",
   "replay_policy": "per_pass"
 }
@@ -190,12 +189,13 @@ The operator dock also provides **ANALYZE PCM WAV**. `WavFeatureFrameExtractor` 
 WAV extraction parameters (frame size, hop size and batch size) are recorded in analysis provenance so a preparation can be reproduced. A content digest supplies the stable analysis ID. Non-PCM/compressed WAV, invalid channel/sample rate, truncated data and unsupported sample widths are rejected.
 
 Example:
+
 ```json
 {
   "beats_per_bar": 4,
   "frames": [
     {
-      "musical_time": {"bar": 1, "beat": 1},
+      "musical_time": { "bar": 1, "beat": 1 },
       "features": {
         "audio.rms": 0.12,
         "audio.onset": 0.08,
@@ -208,11 +208,11 @@ Example:
 
 Assessment date: **7 December 2026**.
 
-| Candidate | License / maintenance signal | Windows / Python / runtime considerations | Decision |
-| --- | --- | --- | --- |
-| [librosa 1.0.1](https://pypi.org/project/librosa/1.0.1/) | ISC; PyPI release 12 Nov 2026; production/stable metadata. | Requires Python ≥3.12. Its 301.5 KiB wheel is platform-independent, but it depends on Numba, NumPy, SciPy, scikit-learn, SoundFile and Soxr; those native/runtime dependencies still need an actual Windows install test. CPU DSP/Numba; no shipped pretrained model or GPU requirement. | Best first evaluation candidate for an optional CPU offline provider. Not added as a mandatory dependency. No IDM quality/performance benchmark was possible without a licensed representative corpus. |
-| [Essentia](https://essentia.upf.edu/documentation.html) | AGPL-3.0-only for the open edition; current PyPI line is a 2.1-beta6 development build. A separate proprietary license is offered by its maintainers. | C++ core and Python bindings. Official install instructions surfaced Linux x86_64/i686 wheels; PyPI classifiers are POSIX/macOS, not Windows. Optional TensorFlow model integration changes model size and runtime substantially. | Not selected: license review and a supported Windows distribution path are unresolved for this application. |
-| [madmom](https://pypi.org/project/madmom/) | Original PyPI release 0.16.1 dates to 14 Nov 2018. Package metadata reports BSD code plus CC BY-NC-SA model assets; the current source setup lists Python 3.12 but this alone does not establish release support. | Python/Cython processors with NumPy/SciPy and bundled model files; compiler/build and model distribution need target-Windows verification. CPU inference is possible; model sizes and latency have not been measured here. | Not selected: release/maintenance confidence, model licensing for redistribution and Windows build support need resolution. |
+| Candidate                                                | License / maintenance signal                                                                                                                                                                                      | Windows / Python / runtime considerations                                                                                                                                                                                                                                                | Decision                                                                                                                                                                                               |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [librosa 1.0.1](https://pypi.org/project/librosa/1.0.1/) | ISC; PyPI release 12 Nov 2026; production/stable metadata.                                                                                                                                                        | Requires Python ≥3.12. Its 301.5 KiB wheel is platform-independent, but it depends on Numba, NumPy, SciPy, scikit-learn, SoundFile and Soxr; those native/runtime dependencies still need an actual Windows install test. CPU DSP/Numba; no shipped pretrained model or GPU requirement. | Best first evaluation candidate for an optional CPU offline provider. Not added as a mandatory dependency. No IDM quality/performance benchmark was possible without a licensed representative corpus. |
+| [Essentia](https://essentia.upf.edu/documentation.html)  | AGPL-3.0-only for the open edition; current PyPI line is a 2.1-beta6 development build. A separate proprietary license is offered by its maintainers.                                                             | C++ core and Python bindings. Official install instructions surfaced Linux x86_64/i686 wheels; PyPI classifiers are POSIX/macOS, not Windows. Optional TensorFlow model integration changes model size and runtime substantially.                                                        | Not selected: license review and a supported Windows distribution path are unresolved for this application.                                                                                            |
+| [madmom](https://pypi.org/project/madmom/)               | Original PyPI release 0.16.1 dates to 14 Nov 2018. Package metadata reports BSD code plus CC BY-NC-SA model assets; the current source setup lists Python 3.12 but this alone does not establish release support. | Python/Cython processors with NumPy/SciPy and bundled model files; compiler/build and model distribution need target-Windows verification. CPU inference is possible; model sizes and latency have not been measured here.                                                               | Not selected: release/maintenance confidence, model licensing for redistribution and Windows build support need resolution.                                                                            |
 
 No candidate has passed the required representative-IDM benchmark. Before selecting one, run a fixed, licence-cleared corpus covering dense breakbeat, polyrhythm, sparse IDM, long-form drones, heavy distortion, silence/dropouts and multi-section arrangements. Record cold/warm runtime, real-time factor, peak RAM, model/download size, CPU/GPU use, determinism, confidence calibration and annotated-boundary agreement. Have an operator review whether each proposed boundary or repeated-pattern hypothesis is compositionally useful. Do not promote a feature novelty peak to a named phrase or motif.
 
@@ -246,13 +246,13 @@ Final Windows Quality passed on the current C3 head `7a61e03fe41fba6caa99ea87c98
 6. Complete downstream director/renderer consumption for motif activations and score cues under the dependent M7-C1/C4 contracts.
 7. Decide whether performance-seconds live scheduling belongs in a future extension of the existing timeline clock abstraction.
 
-
 ## SONATA_expanded producer bridge — source integration
 
 The companion Sonic Pi repository now has a separate producer branch:
 `https://github.com/ilyaminineli/sonicpi_eli_lab/tree/feature/m7-c3-sonata-semantic-events`
 
 The patch `04_LIVE/SEULPIRLEAMBACY/SONATA_expanded.rb` emits additive `/eli_lab/v1/music/event` envelopes:
+
 - `section_enter` from the existing authored `sp_scene` transitions;
 - `phrase_enter` at the existing four-bar boundaries before bar 384.
 

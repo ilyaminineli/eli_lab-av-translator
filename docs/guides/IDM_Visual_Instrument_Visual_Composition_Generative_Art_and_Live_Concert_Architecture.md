@@ -2772,8 +2772,6 @@ The links below point to the exact uploaded editions used when preparing this vo
 9. [Audio Engine, Rendering, Routing & Reproducible Production](<IDM_Audio_Engine_Rendering_Routing_and_Reproducible_Production(1).md>)
 10. [Creative Interaction, Composer Agency & Generative UX](<Creative_Interaction_Composer_Agency_and_Generative_UX(1).md>)
 
-
-
 # Appendix G — AVTranslator evolution strategy and agent prompts
 
 These documents translate Volume 11 into the active AVTranslator implementation programme. Volume 11 remains the governing creative specification.

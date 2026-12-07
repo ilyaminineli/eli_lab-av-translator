@@ -32,14 +32,14 @@ The existing geometry generator now accepts four new material patterns alongside
 
 `generators.materials` provides a reusable vector contract:
 
-| Contract | Bound |
-|---|---:|
-| Bézier paths per request | 12 |
-| Segments per path | 256 |
-| Points per path | 2,048 |
-| Hatch segments | 2,048 |
-| Coordinate space | normalized [0, 1] XY |
-| Seed | unsigned 31-bit integer |
+| Contract                 |                   Bound |
+| ------------------------ | ----------------------: |
+| Bézier paths per request |                      12 |
+| Segments per path        |                     256 |
+| Points per path          |                   2,048 |
+| Hatch segments           |                   2,048 |
+| Coordinate space         |    normalized [0, 1] XY |
+| Seed                     | unsigned 31-bit integer |
 
 The geometry seed and optional motif ID are authored in generator settings, exposed in the generator inspector, and participate in the raster fingerprint. A generated path carries a stable path ID independent of its variation seed; changing the seed changes geometry but not path identity. Bounded affine transforms preserve the path ID, motif ID and seed. If the artist leaves motif ID blank, the rasterizer supplies a layer-scoped identity.
 
@@ -79,14 +79,14 @@ Remaining M7-E acceptance is visual rehearsal across representative compositions
 - log-spaced spectral magnitudes with frequency values in Hz;
 - fixed-bin, fixed-column spectrogram history.
 
-| Input/output | Contract |
-|---|---|
-| Sample format | finite mono or interleaved/multichannel float samples, clipped to [-1, 1] |
-| Maximum sample window | 65,536 samples |
-| Waveform/phase output | at most 2,048 normalized XY points |
-| Spectrum | at most 256 spectral bins, frequencies reported in Hz |
-| Spectrogram | at most 256 bins × 256 columns |
-| History semantics | explicit append, freeze and reset |
+| Input/output          | Contract                                                                  |
+| --------------------- | ------------------------------------------------------------------------- |
+| Sample format         | finite mono or interleaved/multichannel float samples, clipped to [-1, 1] |
+| Maximum sample window | 65,536 samples                                                            |
+| Waveform/phase output | at most 2,048 normalized XY points                                        |
+| Spectrum              | at most 256 spectral bins, frequencies reported in Hz                     |
+| Spectrogram           | at most 256 bins × 256 columns                                            |
+| History semantics     | explicit append, freeze and reset                                         |
 
 The spectrum is a measurement of a finite signal window. It does **not** identify musical notes, motifs, sections, phrase roles or compositional intent. The functions accept a caller-supplied sample block and have no AI dependency. The existing `AudioCaptureService` now publishes raw windows through a read-only `AudioBlockQueue` alongside feature frames: at most four blocks, 8,192 samples per block, eight channels and 1 MiB total. Each block carries sample rate and monotonic timestamp. `Application.audio_signal_block()` exposes the latest consumed block to future signal-material consumers.
 
@@ -100,14 +100,14 @@ These functions and the bounded raw-block handoff are signal-data foundations, n
 
 `rendering.spatial.SpatialMeshRenderer` is a bounded renderer instantiated by a per-output `SpatialRendererRegistry`, one per active spatial Layer. It draws a procedural displaced plane with camera projection, normals/light response and a limited number of instances, then exposes its output texture to the existing layer compositor. It does not create a second scene graph or bypass Layer ordering, blending, opacity, effects or the final output transform.
 
-| Resource | Limit |
-|---|---:|
-| OpenGL requirement | 3.3 |
-| Mesh resolution | 8–64 cells per axis |
-| Instances | 1–16 |
-| Internal output | ≤ 1,920 × 1,080 and ≤ 2,073,600 pixels |
-| Renderer owner | one per active spatial `Layer`, inside its output's `Compositor` / GL context; at most four per output |
-| Fallback | cached 2D geometry plate through ordinary Layer compositing |
+| Resource           |                                                                                                  Limit |
+| ------------------ | -----------------------------------------------------------------------------------------------------: |
+| OpenGL requirement |                                                                                                    3.3 |
+| Mesh resolution    |                                                                                    8–64 cells per axis |
+| Instances          |                                                                                                   1–16 |
+| Internal output    |                                                                 ≤ 1,920 × 1,080 and ≤ 2,073,600 pixels |
+| Renderer owner     | one per active spatial `Layer`, inside its output's `Compositor` / GL context; at most four per output |
+| Fallback           |                                            cached 2D geometry plate through ordinary Layer compositing |
 
 The renderer detects the context's GL version and does not attempt the spatial shader path below GL 3.3. Each active spatial Layer has a distinct target texture, depth buffer, mesh buffers and shader program. Preview and projector therefore own separate renderers even when their Layer IDs match. A per-layer 2D geometry source is kept available by RenderEngine as a fallback when the spatial path is unavailable or fails. Hidden/removed/over-budget spatial renderers are released, and GPU resources are also released by the owning compositor on output teardown.
 
@@ -132,12 +132,12 @@ The test suite does not prove shader compilation on every driver, preview/projec
 
 ## Acceptance status
 
-| Area | Foundation | Remaining evidence |
-|---|---|---|
-| M7-D | deterministic vector geometry patterns | GPU path renderer/field deformation, presets in rehearsal, target-GPU benchmark |
+| Area | Foundation                                                                                                                       | Remaining evidence                                                                                                |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| M7-D | deterministic vector geometry patterns                                                                                           | GPU path renderer/field deformation, presets in rehearsal, target-GPU benchmark                                   |
 | M7-E | live per-Layer GPU echo/stutter routing, delay/decay/freeze/reset, output-local history ownership and ordered printmaking stages | visual rehearsal, temporal-stage ordering/mask-alpha review, multi-Layer GPU cost and output lifecycle acceptance |
-| M7-F | waveform/phase/spectrum/spectrogram data transforms | explicit live sample-window routing and compositor/operator integration |
-| M7-G | GL 3.3 displaced mesh renderer and 2D fallback | native driver/shader checks, dual-output lifecycle and target-GPU measurements |
+| M7-F | waveform/phase/spectrum/spectrogram data transforms                                                                              | explicit live sample-window routing and compositor/operator integration                                           |
+| M7-G | GL 3.3 displaced mesh renderer and 2D fallback                                                                                   | native driver/shader checks, dual-output lifecycle and target-GPU measurements                                    |
 
 No milestone is marked complete by this foundation commit.
 

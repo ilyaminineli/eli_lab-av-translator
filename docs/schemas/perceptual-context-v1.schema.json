@@ -5,32 +5,86 @@
   "description": "Bounded, source-labelled visual perceptual estimates and artist-authored metric targets. Estimates are not universal audience-attention facts.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "method_version", "scene_id", "composition_revision", "output_profile_id", "captured_at_monotonic_seconds", "metrics"],
+  "required": [
+    "schema_version",
+    "method_version",
+    "scene_id",
+    "composition_revision",
+    "output_profile_id",
+    "captured_at_monotonic_seconds",
+    "metrics"
+  ],
   "properties": {
-    "schema_version": {"const": 1},
-    "method_version": {"type": "string", "minLength": 1, "maxLength": 128},
-    "scene_id": {"type": "string", "minLength": 1, "maxLength": 128},
-    "composition_revision": {"type": "integer", "minimum": 0},
-    "output_profile_id": {"type": "string", "minLength": 1, "maxLength": 128},
-    "captured_at_monotonic_seconds": {"type": "number", "minimum": 0},
+    "schema_version": { "const": 1 },
+    "method_version": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "scene_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "composition_revision": { "type": "integer", "minimum": 0 },
+    "output_profile_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "captured_at_monotonic_seconds": { "type": "number", "minimum": 0 },
     "metrics": {
       "type": "array",
       "maxItems": 32,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["metric_id", "value", "unit", "method", "source", "confidence", "captured_at_monotonic_seconds", "freshness_seconds", "resolution", "evidence"],
+        "required": [
+          "metric_id",
+          "value",
+          "unit",
+          "method",
+          "source",
+          "confidence",
+          "captured_at_monotonic_seconds",
+          "freshness_seconds",
+          "resolution",
+          "evidence"
+        ],
         "properties": {
-          "metric_id": {"enum": ["screen_coverage", "approximate_overlap", "negative_space_estimate", "dominant_object_salience", "luminance_contrast_range", "mean_luminance", "edge_activity", "texture_activity", "motion_activity", "text_safe_region_compliance", "text_legibility_proxy", "foreground_role_fraction", "midground_role_fraction", "background_role_fraction", "accent_role_fraction", "latent_role_fraction", "spatial_boundary_role_fraction", "negative_space_role_fraction", "unassigned_role_fraction", "visible_object_count"]},
-          "value": {"type": "number", "minimum": 0},
-          "unit": {"type": "string", "minLength": 1, "maxLength": 128},
-          "method": {"type": "string", "minLength": 1, "maxLength": 128},
-          "source": {"type": "string", "minLength": 1, "maxLength": 128},
-          "confidence": {"type": "number", "minimum": 0, "maximum": 1},
-          "captured_at_monotonic_seconds": {"type": "number", "minimum": 0},
-          "freshness_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 3600},
-          "resolution": {"type": "array", "prefixItems": [{"type": "integer", "minimum": 1}, {"type": "integer", "minimum": 1}], "minItems": 2, "maxItems": 2},
-          "evidence": {"type": "object", "maxProperties": 16}
+          "metric_id": {
+            "enum": [
+              "screen_coverage",
+              "approximate_overlap",
+              "negative_space_estimate",
+              "dominant_object_salience",
+              "luminance_contrast_range",
+              "mean_luminance",
+              "edge_activity",
+              "texture_activity",
+              "motion_activity",
+              "text_safe_region_compliance",
+              "text_legibility_proxy",
+              "foreground_role_fraction",
+              "midground_role_fraction",
+              "background_role_fraction",
+              "accent_role_fraction",
+              "latent_role_fraction",
+              "spatial_boundary_role_fraction",
+              "negative_space_role_fraction",
+              "unassigned_role_fraction",
+              "visible_object_count"
+            ]
+          },
+          "value": { "type": "number", "minimum": 0 },
+          "unit": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "method": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "source": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "captured_at_monotonic_seconds": { "type": "number", "minimum": 0 },
+          "freshness_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 3600
+          },
+          "resolution": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "integer", "minimum": 1 },
+              { "type": "integer", "minimum": 1 }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "evidence": { "type": "object", "maxProperties": 16 }
         }
       }
     }

@@ -1,4 +1,5 @@
 # AVTranslator Evolution Strategy
+
 ## From live visual rig to an intelligent audiovisual composition instrument
 
 **Date:** 7 December 2026  
@@ -31,15 +32,15 @@ Live and Music Video production must share one authored visual work rather than 
 
 The shared work contains VisualBrief, VisualIdentity, Composition, VisualScene, VisualObject, VisualMotif, MotionGesture, VisualPattern, VisualPhrase, VisualScore, VisualCue, MappingRule, musical references, timing declarations, performer intent, seeds, assets, provenance, locks and safety profile.
 
-| Live performance | Offline music-video production |
-| --- | --- |
-| Wall-clock / transport-driven execution | Frame-accurate project-time evaluation |
-| Strict frame and latency budgets | Quality and render-time budgets |
-| Recoverable degradation and safe fallback | Deterministic rerender and render manifests |
-| Immediate performer intervention | Authored shot, camera and timeline decisions |
-| Preview/projector own independent GPU contexts | Dedicated export renderer/context and render queue |
+| Live performance                                          | Offline music-video production                        |
+| --------------------------------------------------------- | ----------------------------------------------------- |
+| Wall-clock / transport-driven execution                   | Frame-accurate project-time evaluation                |
+| Strict frame and latency budgets                          | Quality and render-time budgets                       |
+| Recoverable degradation and safe fallback                 | Deterministic rerender and render manifests           |
+| Immediate performer intervention                          | Authored shot, camera and timeline decisions          |
+| Preview/projector own independent GPU contexts            | Dedicated export renderer/context and render queue    |
 | No heavy model or network dependency in the critical loop | Optional offline analysis and AI-assisted preparation |
-| Live surface output | Encoded master with synchronized audio |
+| Live surface output                                       | Encoded master with synchronized audio                |
 
 Both modes evaluate the same semantic composition and visual score. They may use different schedulers, resource policies and GPU contexts. Do not capture the application window as the final MV architecture. Offline mode must evaluate the composition at exact times/frames and write an export manifest.
 
@@ -220,17 +221,17 @@ Do not turn M8 into a general NLE. Live and offline share the authored work, not
 
 ## 11. Development sequence
 
-| Order | Milestone | Purpose | Effort | Dependency / exit |
-| --- | --- | --- | --- | --- |
-| 1 | M7-C1.6 | Lineage-preserving duplicate/fracture/assemble/return operations | M | C1.1–C1.5; mutation/lock tests |
-| 2 | M7-C1.7 | Artist workflow and acceptance vertical slice | M | deterministic audition, pause/freeze, persistence, Windows Quality |
-| 3 | M7-C2 | Perceptual density, salience, contrast and attention estimates | M/L | C1 entities; simple measurable baseline |
-| 4 | M7-C3 | Music facts, audio observations, mappings and VisualScore | L | C1 grammar and explicit time/source contracts |
-| 5 | M7-C4 | AV Maestro planning, memory, candidate lifecycle and explanations | L | C2 and C3 contracts |
-| 6 | M7-D/E/F/G | Drawing, printmaking, signal and separate 3D material families | M/L | identity and resource contracts |
-| 7 | M7-H | Safety, integration, performance and release validation | L | target Windows/GPU/projector evidence |
-| 8 | M8-A/B | Exact time evaluation and offline render foundation | L | shared composition/score and deterministic state |
-| 9 | M8-C/D/E | Shot/camera authoring, queue, export and muxing | L | M8-A/B |
+| Order | Milestone  | Purpose                                                           | Effort | Dependency / exit                                                  |
+| ----- | ---------- | ----------------------------------------------------------------- | ------ | ------------------------------------------------------------------ |
+| 1     | M7-C1.6    | Lineage-preserving duplicate/fracture/assemble/return operations  | M      | C1.1–C1.5; mutation/lock tests                                     |
+| 2     | M7-C1.7    | Artist workflow and acceptance vertical slice                     | M      | deterministic audition, pause/freeze, persistence, Windows Quality |
+| 3     | M7-C2      | Perceptual density, salience, contrast and attention estimates    | M/L    | C1 entities; simple measurable baseline                            |
+| 4     | M7-C3      | Music facts, audio observations, mappings and VisualScore         | L      | C1 grammar and explicit time/source contracts                      |
+| 5     | M7-C4      | AV Maestro planning, memory, candidate lifecycle and explanations | L      | C2 and C3 contracts                                                |
+| 6     | M7-D/E/F/G | Drawing, printmaking, signal and separate 3D material families    | M/L    | identity and resource contracts                                    |
+| 7     | M7-H       | Safety, integration, performance and release validation           | L      | target Windows/GPU/projector evidence                              |
+| 8     | M8-A/B     | Exact time evaluation and offline render foundation               | L      | shared composition/score and deterministic state                   |
+| 9     | M8-C/D/E   | Shot/camera authoring, queue, export and muxing                   | L      | M8-A/B                                                             |
 
 M7-A/B refinement and M5/M6 hardware validation continue independently. The Video Mixer Completion Gate remains separate.
 
@@ -266,7 +267,7 @@ Author Anchor and FragmentField motifs; bind distinct VisualObjects; define two 
 
 ## 14. Architecture sketch
 
-~~~mermaid
+```mermaid
 flowchart TD
   A[Authored music / SONATA / transport] --> M[Music Context Adapter]
   B[Audio observations] --> M
@@ -285,7 +286,7 @@ flowchart TD
   L --> O[Compositor / preview / projector]
   N --> P[Offscreen renderer / render queue]
   P --> Q[Video encoding / audio mux / MV master]
-~~~
+```
 
 This is a conceptual boundary diagram. It does not authorize a new clock, scheduler, runtime owner or renderer without a milestone specification.
 

@@ -41,6 +41,7 @@ Create one short score with at least four distinct compositional regions:
 4. **Re-entry / rest:** a later authored return event requests FragmentField again; a separate rehearsal pass includes a case where the correct decision is hold.
 
 Author a VisualBrief with:
+
 - primary/secondary roles and the Anchor's protected identity;
 - allowed FragmentField transformations and permitted stochasticity;
 - an explicit breakdown omission rule;
@@ -57,6 +58,7 @@ Record the expected phrase IDs, motif IDs, VisualObject IDs and parent/child lin
 **Trigger:** C3-authored phrase/motif-entry event for the FragmentField return.
 
 **Expected behaviour:**
+
 - the snapshot records the correct score/source class, clock domain, phrase, motif and current composition revision;
 - the VisualIntent references the authored FragmentField proposition and Anchor relationship;
 - candidate generation is detached and bounded;
@@ -72,6 +74,7 @@ Record the expected phrase IDs, motif IDs, VisualObject IDs and parent/child lin
 **Trigger:** authored breakdown/rest event.
 
 **Expected behaviour:**
+
 - an omission/subtraction candidate is generated only if allowed by the authored brief/score;
 - Anchor remains protected and visible;
 - FragmentField is omitted by a C1-supported operation, not deleted in a way that loses lineage or motif history;
@@ -86,6 +89,7 @@ Record the expected phrase IDs, motif IDs, VisualObject IDs and parent/child lin
 **Trigger:** a phrase boundary or meaningful composition revision with fresh C2 estimates.
 
 **Expected behaviour:**
+
 - density, contrast, salience, motion and negative-space values cite their metric ID, method, units, confidence, freshness and resolution;
 - the director distinguishes screen coverage from motion activity and audio intensity;
 - the brief's target trajectory permits intentional density peaks and intentional sparse regions;
@@ -102,6 +106,7 @@ Run at least two hold cases:
 2. **Already satisfied / performer-owned:** the visual goal is already satisfied, or a scoped lock/override/freeze makes a change impermissible.
 
 **Expected behaviour:**
+
 - hold is included as a valid candidate before scoring;
 - the reason names the actual condition (weak evidence, already-satisfied target, authored rest, lock, freeze or active override);
 - no mutation occurs and no memory entry is added as though a change was accepted;
@@ -134,6 +139,7 @@ A changed score revision, composition revision, C2 estimate, source confidence, 
 Round-trip project, performance set and embedded scene using the agreed serializer. Verify semantic memory references and decision receipts, while excluding runtime handles and stale monotonic timestamps.
 
 Inject failures at:
+
 - snapshot capture;
 - candidate generation;
 - validation;
@@ -192,18 +198,17 @@ The evidence should make each decision reconstructable without a remote model se
 
 ## 8. Sign-off
 
-| Area | Required sign-off |
-| --- | --- |
-| C1 motif identity/operations/lineage and workflow | C1 owner |
-| C2 perceptual metric validity, units and target authoring | C2 owner |
-| C3 source/time/replay/mapping semantics | C3 owner |
-| transaction atomicity, undo and persistence | C0/C1 mutation-boundary owner |
-| runtime and safety profile, target hardware | runtime/output/safety owner |
-| artistic quality and performer agency | AVTranslator artist/performer reviewers |
-| C4 architecture, determinism and explainability | C4 technical reviewer |
+| Area                                                      | Required sign-off                       |
+| --------------------------------------------------------- | --------------------------------------- |
+| C1 motif identity/operations/lineage and workflow         | C1 owner                                |
+| C2 perceptual metric validity, units and target authoring | C2 owner                                |
+| C3 source/time/replay/mapping semantics                   | C3 owner                                |
+| transaction atomicity, undo and persistence               | C0/C1 mutation-boundary owner           |
+| runtime and safety profile, target hardware               | runtime/output/safety owner             |
+| artistic quality and performer agency                     | AVTranslator artist/performer reviewers |
+| C4 architecture, determinism and explainability           | C4 technical reviewer                   |
 
 **Release gate:** all hard invariants pass, every owner signs off, the evidence bundle is reproducible, and the artistic review confirms that the system makes useful compositional decisions. Passing the synthetic prototype suite alone cannot satisfy this gate.
-
 
 ## 9. Additional stochastic and failure-boundary checks
 
@@ -213,7 +218,6 @@ The evidence should make each decision reconstructable without a remote model se
 - Inject a planner that attempts to mutate composition during candidate generation. The purity guard must detect the write, restore the retained state and report `retain_last_valid_composition`.
 - Inject a stale composition revision before planning. The planner must not be called.
 - Inject failure between composition commit and memory recording. The production atomic transaction/journal must leave neither side partially committed; the detached in-memory compensation test is not a substitute for crash-consistency evidence.
-
 
 ## 10. Planning trigger rehearsal
 

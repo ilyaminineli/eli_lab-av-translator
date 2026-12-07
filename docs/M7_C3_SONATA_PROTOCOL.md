@@ -2,7 +2,6 @@
 
 > **Historical C3 workstream reference.** Retained from `m7-c3-music-intelligence-visual-score-inputs`. The cumulative branch has a revised `MusicEvent`/`VisualScore` implementation. Treat the linked C3 schemas as archival producer-contract references and reconcile their fields against the current `core/music_intelligence.py` before use. Media-relative seconds are not host-monotonic timestamps and must not be promoted to the live timeline without explicit musical alignment.
 
-
 **Protocol namespace:** `/eli_lab/v1`  
 **Semantic route:** `/eli_lab/v1/music/event`  
 **Payload contract:** [MusicEvent v1 JSON Schema](schemas/music-event-v1.schema.json)  
@@ -14,15 +13,15 @@ This document specifies the additive semantic-event extension for SONATA produce
 
 Every message in the namespace begins with the same two OSC arguments:
 
-| Argument | Type | Contract |
-| --- | --- | --- |
-| `session_id` | string | 1–64 characters from `A–Z a–z 0–9 _ . : -`. Generate a new ID when the producer restarts. |
-| `sequence` | integer | Strictly increasing positive integer, 1–2,147,483,647, for the active session. |
+| Argument     | Type    | Contract                                                                                  |
+| ------------ | ------- | ----------------------------------------------------------------------------------------- |
+| `session_id` | string  | 1–64 characters from `A–Z a–z 0–9 _ . : -`. Generate a new ID when the producer restarts. |
+| `sequence`   | integer | Strictly increasing positive integer, 1–2,147,483,647, for the active session.            |
 
 The semantic route appends exactly one more argument:
 
-| Argument | Type | Contract |
-| --- | --- | --- |
+| Argument     | Type              | Contract                                                  |
+| ------------ | ----------------- | --------------------------------------------------------- |
 | `event_json` | UTF-8 JSON string | One complete MusicEvent v1 object; at most 8 KiB encoded. |
 
 Example OSC argument tuple:
@@ -41,13 +40,13 @@ Every semantic event JSON received through the SONATA route must explicitly cont
 
 The five source classes are intentionally non-interchangeable:
 
-| `source_class` | Meaning |
-| --- | --- |
-| `authored_fact` | Explicitly authored musical/compositional intent. |
-| `imported_structured_fact` | A fact imported from a score, sequencer or structured source. Preserve import provenance. |
+| `source_class`                | Meaning                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `authored_fact`               | Explicitly authored musical/compositional intent.                                                                  |
+| `imported_structured_fact`    | A fact imported from a score, sequencer or structured source. Preserve import provenance.                          |
 | `offline_inferred_hypothesis` | A proposed interpretation from offline preparation. It remains outside live dispatch until an operator accepts it. |
-| `live_audio_observation` | A measurement from a live audio-analysis path. It is not a section, phrase, pattern or motif label. |
-| `performer_action` | Explicit operator/performer command, including manual override and transport action. |
+| `live_audio_observation`      | A measurement from a live audio-analysis path. It is not a section, phrase, pattern or motif label.                |
+| `performer_action`            | Explicit operator/performer command, including manual override and transport action.                               |
 
 `source_id` identifies the producer; `event_id` is stable within that source. Duplicate identity is the pair `(source_id, event_id)`, not the OSC sequence number. The default duplicate policy is `reject`; `ignore` is only for a deliberately idempotent producer. Replay policy is separately declared as `never`, `once`, `per_pass` or `idempotent`.
 
@@ -55,11 +54,11 @@ The five source classes are intentionally non-interchangeable:
 
 ## 3. Clock domains
 
-| `clock_domain` | Required position | Use |
-| --- | --- | --- |
-| `immediate` | No musical or performance position | Performer actions, transport commands and live observations applied on receipt. |
-| `bar_beat` | `musical_time: { "bar": integer, "beat": number }` | Authored/imported musical structure and score events. Bars are 1-based. |
-| `performance_seconds` | `performance_time_seconds: number` | Absolute position on the current performance-time axis; currently validated and stored for offline review, not live-scheduled. |
+| `clock_domain`        | Required position                                  | Use                                                                                                                            |
+| --------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `immediate`           | No musical or performance position                 | Performer actions, transport commands and live observations applied on receipt.                                                |
+| `bar_beat`            | `musical_time: { "bar": integer, "beat": number }` | Authored/imported musical structure and score events. Bars are 1-based.                                                        |
+| `performance_seconds` | `performance_time_seconds: number`                 | Absolute position on the current performance-time axis; currently validated and stored for offline review, not live-scheduled. |
 
 The position fields are mutually exclusive. Units are seconds, BPM, bars and beats as named; do not encode milliseconds in a seconds field.
 
@@ -71,12 +70,12 @@ A bar/beat event received before its scheduled position is inserted into the exi
 
 Structural events require a stable identity field in their payload:
 
-| Event kind | Required payload field |
-| --- | --- |
-| `section_enter`, `section_exit` | `section_id` |
-| `phrase_enter`, `phrase_exit` | `phrase_id` |
-| `motif_enter`, `motif_exit` | `motif_id` |
-| `pattern_enter`, `pattern_exit` | `pattern_id` |
+| Event kind                      | Required payload field |
+| ------------------------------- | ---------------------- |
+| `section_enter`, `section_exit` | `section_id`           |
+| `phrase_enter`, `phrase_exit`   | `phrase_id`            |
+| `motif_enter`, `motif_exit`     | `motif_id`             |
+| `pattern_enter`, `pattern_exit` | `pattern_id`           |
 
 The IDs are authored or imported identities. The audio analyser must not invent them from RMS, peak, spectral flux, centroid, onset, beat confidence or band energy.
 
@@ -175,18 +174,18 @@ The application applies the tempo to the existing transport and re-anchors the e
 
 The following routes remain valid and retain their established argument shape after `session_id, sequence`:
 
-| Route | Remaining arguments | Meaning |
-| --- | --- | --- |
-| `/eli_lab/v1/transport/start` | `bpm, beats_per_bar` | Start a new external Sonic Pi session. BPM 20–300; meter 1–16. |
-| `/eli_lab/v1/transport/stop` | none | Stop the existing external clock. |
-| `/eli_lab/v1/transport/tempo` | `bpm` | Set legacy transport tempo. |
-| `/eli_lab/v1/clock/bar` | `bar_index, bpm, beats_per_bar` | Authoritative external bar packet. AVTranslator interpolates beat position between bar packets using the received tempo. |
-| `/eli_lab/v1/scene/select` | `scene_id, intensity, bar_index` | Select an existing SONATA scene and intensity. |
-| `/eli_lab/v1/scene/intensity` | `intensity` | Update current scene intensity. |
-| `/eli_lab/v1/macro/set` | `name, value` | Set an allowlisted normalized macro. |
-| `/eli_lab/v1/cue/trigger` | `name` | Trigger an existing cue. |
-| `/eli_lab/v1/source/heartbeat` | none | Refresh producer liveness. |
-| `/eli_lab/v1/music/event` | `event_json` | Additive structured semantic-event extension. |
+| Route                          | Remaining arguments              | Meaning                                                                                                                  |
+| ------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `/eli_lab/v1/transport/start`  | `bpm, beats_per_bar`             | Start a new external Sonic Pi session. BPM 20–300; meter 1–16.                                                           |
+| `/eli_lab/v1/transport/stop`   | none                             | Stop the existing external clock.                                                                                        |
+| `/eli_lab/v1/transport/tempo`  | `bpm`                            | Set legacy transport tempo.                                                                                              |
+| `/eli_lab/v1/clock/bar`        | `bar_index, bpm, beats_per_bar`  | Authoritative external bar packet. AVTranslator interpolates beat position between bar packets using the received tempo. |
+| `/eli_lab/v1/scene/select`     | `scene_id, intensity, bar_index` | Select an existing SONATA scene and intensity.                                                                           |
+| `/eli_lab/v1/scene/intensity`  | `intensity`                      | Update current scene intensity.                                                                                          |
+| `/eli_lab/v1/macro/set`        | `name, value`                    | Set an allowlisted normalized macro.                                                                                     |
+| `/eli_lab/v1/cue/trigger`      | `name`                           | Trigger an existing cue.                                                                                                 |
+| `/eli_lab/v1/source/heartbeat` | none                             | Refresh producer liveness.                                                                                               |
+| `/eli_lab/v1/music/event`      | `event_json`                     | Additive structured semantic-event extension.                                                                            |
 
 Do not rename, remove or reinterpret a legacy route when adding semantic events. Old producers may continue sending bar clock and scene/macro messages without emitting MusicEvent objects.
 

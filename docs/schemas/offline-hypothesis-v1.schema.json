@@ -5,11 +5,7 @@
   "description": "Editable, bounded, provenance-bearing interpretation; distinct from authored musical fact.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "event_kind",
-    "status",
-    "clock_domain"
-  ],
+  "required": ["event_kind", "status", "clock_domain"],
   "properties": {
     "hypothesis_id": {
       "type": "string",
@@ -45,18 +41,11 @@
     },
     "status": {
       "type": "string",
-      "enum": [
-        "pending",
-        "accepted",
-        "rejected"
-      ]
+      "enum": ["pending", "accepted", "rejected"]
     },
     "clock_domain": {
       "type": "string",
-      "enum": [
-        "bar_beat",
-        "performance_seconds"
-      ]
+      "enum": ["bar_beat", "performance_seconds"]
     },
     "musical_time": {
       "type": "object",
@@ -74,10 +63,7 @@
       }
     },
     "performance_time_seconds": {
-      "type": [
-        "number",
-        "null"
-      ],
+      "type": ["number", "null"],
       "minimum": 0,
       "maximum": 86400000
     }
@@ -90,14 +76,10 @@
             "const": "bar_beat"
           }
         },
-        "required": [
-          "clock_domain"
-        ]
+        "required": ["clock_domain"]
       },
       "then": {
-        "required": [
-          "musical_time"
-        ]
+        "required": ["musical_time"]
       }
     },
     {
@@ -107,14 +89,10 @@
             "const": "performance_seconds"
           }
         },
-        "required": [
-          "clock_domain"
-        ]
+        "required": ["clock_domain"]
       },
       "then": {
-        "required": [
-          "performance_time_seconds"
-        ],
+        "required": ["performance_time_seconds"],
         "properties": {
           "musical_time": {
             "maxProperties": 0

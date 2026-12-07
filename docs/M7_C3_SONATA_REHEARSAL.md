@@ -2,7 +2,6 @@
 
 > **Historical C3 workstream reference.** Retained from `m7-c3-music-intelligence-visual-score-inputs`. The cumulative branch has a revised `MusicEvent`/`VisualScore` implementation. Treat the linked C3 schemas as archival producer-contract references and reconcile their fields against the current `core/music_intelligence.py` before use. Media-relative seconds are not host-monotonic timestamps and must not be promoted to the live timeline without explicit musical alignment.
 
-
 **Status:** Source-level producer bridge and synthetic protocol fixture prepared; live Sonic Pi rehearsal not yet executed  
 **AVTranslator branch:** `m7-c3-music-intelligence-visual-score-inputs`  
 **Producer repository:** `ilyaminineli/sonicpi_eli_lab`  
@@ -17,6 +16,7 @@ This is a rehearsal runbook. It does not claim that a Sonic Pi session was run o
 The 384-bar patch is authored at 92 BPM in 4/4. It already has one OSC sender, one startup session ID and one mutex-protected sequence counter. The semantic bridge reuses that exact sender for `/eli_lab/v1/music/event`; it creates no second session, sequence, clock or OSC socket.
 
 Existing legacy messages remain:
+
 - `transport/start` and `transport/tempo`;
 - `clock/bar` and `source/heartbeat`;
 - `scene/select`;
@@ -26,10 +26,10 @@ Existing legacy messages remain:
 
 Additional semantic messages:
 
-| Event | Trigger | Payload | Position | Expected count |
-| --- | --- | --- | --- | ---: |
-| `section_enter` | every call to `sp_scene` | `section_id` from the authored scene symbol | current bar, beat 1 | 16 |
-| `phrase_enter` | every fourth bar in the existing `:sx_prod_macro_motion` loop, before terminal bar 384 | `phrase_id=sonata-phrase-N` | current bar, beat 1 | 95 |
+| Event           | Trigger                                                                                | Payload                                     | Position            | Expected count |
+| --------------- | -------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------- | -------------: |
+| `section_enter` | every call to `sp_scene`                                                               | `section_id` from the authored scene symbol | current bar, beat 1 |             16 |
+| `phrase_enter`  | every fourth bar in the existing `:sx_prod_macro_motion` loop, before terminal bar 384 | `phrase_id=sonata-phrase-N`                 | current bar, beat 1 |             95 |
 
 Both are `authored_fact`, source ID `sonata_expanded`, confidence 1.0, schema v1, duplicate policy `reject`, replay policy `per_pass`. Event IDs include the producer session. Provenance identifies `SONATA_expanded` and `SEULPIRLEAMBACY`.
 
@@ -76,6 +76,7 @@ At a known current bar/beat, send one authored `tempo_change` MusicEvent and the
 ### Pause/resume
 
 Use the operator/performer command path to send immediate `transport_pause` and `transport_resume` events with:
+
 - `source_class=performer_action`;
 - `clock_domain=immediate`;
 - `replay_policy=never`.
@@ -95,9 +96,11 @@ These are test probes, not additional semantic events authored by the existing m
 ## 5. Synthetic protocol fixture
 
 AVTranslator repository fixture:
+
 - `tests/fixtures/music_intelligence/sonata_expanded_semantic_trace.json`
 
 Test:
+
 - `tests/test_sonata_semantic_trace.py`
 
 The fixture includes legacy routes, authored section/phrase events, a controlled tempo probe, pause/resume/rewind performer commands and a repeated phrase event for duplicate rejection. Its description explicitly states that it is synthetic and not a raw Sonic Pi capture.
@@ -137,32 +140,32 @@ M7-C3-SONATA-Rehearsal/
 
 Minimum summary:
 
-| Measure | Expected | Actual |
-| --- | ---: | --- |
-| session ID | 1 fresh ID | record |
-| sequence gaps | 0 | record |
-| clock/bar packets | 384 | record |
-| section_enter | 16 | record |
-| phrase_enter | 95 | record |
-| invalid semantic packets | 0 | record |
-| duplicate semantic IDs accepted | 0 | record |
-| pause holds cursor | yes | record |
-| resume continues from held position | yes | record |
-| rewind command replays itself | no | record |
-| score event per-pass replay | deterministic | record |
-| legacy route regression | none | record |
+| Measure                             |      Expected | Actual |
+| ----------------------------------- | ------------: | ------ |
+| session ID                          |    1 fresh ID | record |
+| sequence gaps                       |             0 | record |
+| clock/bar packets                   |           384 | record |
+| section_enter                       |            16 | record |
+| phrase_enter                        |            95 | record |
+| invalid semantic packets            |             0 | record |
+| duplicate semantic IDs accepted     |             0 | record |
+| pause holds cursor                  |           yes | record |
+| resume continues from held position |           yes | record |
+| rewind command replays itself       |            no | record |
+| score event per-pass replay         | deterministic | record |
+| legacy route regression             |          none | record |
 
 A missing raw capture, a missing packet, a duplicate accepted identity, a clock jump, a replayed rewind command or a suppressed legacy route must be recorded as a failure, not silently omitted.
 
 ## 7. Acceptance decision
 
-| Layer | Status |
-| --- | --- |
-| SONATA producer source bridge | Implemented on separate producer branch |
+| Layer                              | Status                                                                                                                                                                                             |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SONATA producer source bridge      | Implemented on separate producer branch                                                                                                                                                            |
 | AVTranslator protocol/schema tests | Synthetic fixture and regression suite passed in Windows Quality run [#47807914676](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807914676) (153 tests); no live trace yet |
-| 384-bar Sonic Pi execution | Not run |
-| Raw OSC packet trace | Not captured |
-| Tempo/pause/resume/rewind probes | Not executed live |
-| Operator/artistic review | Not performed |
+| 384-bar Sonic Pi execution         | Not run                                                                                                                                                                                            |
+| Raw OSC packet trace               | Not captured                                                                                                                                                                                       |
+| Tempo/pause/resume/rewind probes   | Not executed live                                                                                                                                                                                  |
+| Operator/artistic review           | Not performed                                                                                                                                                                                      |
 
 **C3 SONATA rehearsal remains OPEN** until the exact producer revision is played through the intended Sonic Pi/AVTranslator installation and the evidence bundle is reviewed. The actual producer currently has no authored mid-song tempo change and no VisualMotif IDs; do not mark either as covered by the full-playback trace.

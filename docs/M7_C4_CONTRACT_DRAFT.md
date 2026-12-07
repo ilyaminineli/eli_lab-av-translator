@@ -48,17 +48,17 @@ The production snapshot should be an immutable value object with a schema versio
 
 Proposed fields:
 
-| Field | Meaning |
-| --- | --- |
-| `source_id` | Stable identity of the active score/transport/event source |
-| `source_class` | Authored, imported, inferred, or live-observed; exact enum belongs to C3 |
-| `event_id` | Stable triggering event identity, where applicable |
-| `section_id`, `phrase_id`, `motif_ids` | References to authored or accepted musical entities |
-| `musical_position` | Position in the declared musical time domain |
-| `tempo_meter_revision` | Identity/revision of the applicable tempo and meter map |
-| `clock_domain` | Authored musical, imported project, transport, or other C3-defined domain |
-| `confidence`, `provenance` | Present for hypotheses/estimates; never silently upgraded to authored fact |
-| `event_time`, `valid_until` | Source time and event validity/freshness data where applicable |
+| Field                                  | Meaning                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------- |
+| `source_id`                            | Stable identity of the active score/transport/event source                 |
+| `source_class`                         | Authored, imported, inferred, or live-observed; exact enum belongs to C3   |
+| `event_id`                             | Stable triggering event identity, where applicable                         |
+| `section_id`, `phrase_id`, `motif_ids` | References to authored or accepted musical entities                        |
+| `musical_position`                     | Position in the declared musical time domain                               |
+| `tempo_meter_revision`                 | Identity/revision of the applicable tempo and meter map                    |
+| `clock_domain`                         | Authored musical, imported project, transport, or other C3-defined domain  |
+| `confidence`, `provenance`             | Present for hypotheses/estimates; never silently upgraded to authored fact |
+| `event_time`, `valid_until`            | Source time and event validity/freshness data where applicable             |
 
 Rules: do not copy musical motif definitions into VisualMotif. A musical motif ID is a reference only. An inferred event cannot be rewritten as authored by the planner. A missing or ambiguous structural event has an explicit policy (usually hold/ignore), not a guessed section.
 
@@ -66,16 +66,16 @@ Rules: do not copy musical motif definitions into VisualMotif. A musical motif I
 
 Proposed fields:
 
-| Field | Meaning |
-| --- | --- |
-| `observation_id`, `source_id` | Stable observation/source identity |
-| `features` | Bounded numeric feature map, each with declared units/range |
-| `analysis_window` | Window length, hop/aggregation definition and channel/source |
-| `captured_at`, `received_at` | Observation and application receipt times in declared clock domains |
-| `freshness_seconds` | Derived age against the current application time |
-| `confidence` | Feature/model confidence or calibration quality |
-| `latency_seconds` | Known measurement/processing latency |
-| `provenance` | Device/source and analyser/version identity |
+| Field                         | Meaning                                                             |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `observation_id`, `source_id` | Stable observation/source identity                                  |
+| `features`                    | Bounded numeric feature map, each with declared units/range         |
+| `analysis_window`             | Window length, hop/aggregation definition and channel/source        |
+| `captured_at`, `received_at`  | Observation and application receipt times in declared clock domains |
+| `freshness_seconds`           | Derived age against the current application time                    |
+| `confidence`                  | Feature/model confidence or calibration quality                     |
+| `latency_seconds`             | Known measurement/processing latency                                |
+| `provenance`                  | Device/source and analyser/version identity                         |
 
 Rules: values are measurements, not section, phrase or motif facts. Stale or low-confidence observations are down-weighted or rejected by declared C3 policy. Do not retain a live audio frame buffer in the snapshot.
 
@@ -138,11 +138,11 @@ Rules: snapshot only the values required for planning. The planner does not crea
 
 Use three distinct horizons with explicit key spaces:
 
-| Horizon | Key | Content | Retention principle |
-| --- | --- | --- | --- |
-| Immediate | work + track + current phrase/cycle | active gestures, recent accents, pending transitions, current holds/overrides | short ring/window; expire transient data predictably |
-| Track | track ID | motif appearances/returns, omissions, transformations, scene history, density/attention arc, accepted decisions | retain authored semantic references and bounded decision summaries |
-| Work | work ID | brief/identity, authored visual rules, recurring motif/scene relations, cross-track continuity | durable authored records; prune only derived summaries |
+| Horizon   | Key                                 | Content                                                                                                         | Retention principle                                                |
+| --------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Immediate | work + track + current phrase/cycle | active gestures, recent accents, pending transitions, current holds/overrides                                   | short ring/window; expire transient data predictably               |
+| Track     | track ID                            | motif appearances/returns, omissions, transformations, scene history, density/attention arc, accepted decisions | retain authored semantic references and bounded decision summaries |
+| Work      | work ID                             | brief/identity, authored visual rules, recurring motif/scene relations, cross-track continuity                  | durable authored records; prune only derived summaries             |
 
 History needs a maximum event count, maximum serialized bytes, retention window, and optional pinning for artist-authored milestones. The pruning algorithm must be deterministic and must never remove required lineage or the identity definition needed to interpret a historical return. Decision journal and memory updates should commit together.
 
@@ -316,16 +316,16 @@ The planner must fail closed to hold/last valid composition. A structured failur
 
 ## 11. Provisional API responsibility map
 
-| Interface | Owner | C4 responsibility |
-| --- | --- | --- |
-| VisualMotif / MotionGesture / VisualPattern / operation result | C1 | read accepted snapshot/reference; never define a parallel registry |
-| PerceptualEstimate / PerceptualContext | C2 | consume accepted estimate and uncertainty |
-| MusicEvent / AudioObservation / MappingRule / VisualScore | C3 | consume accepted source/time/score records |
-| PlanningSnapshot / VisualIntent / Candidate / Decision | C4 | define, version and persist after dependency gate |
-| Composition/Layer mutation transaction | C0/C1 boundary | request complete transaction and consume receipt |
-| Transport/event scheduling | existing Application/performance owners | subscribe to accepted events; never create another clock |
-| Output/safety/resource telemetry | existing runtime owners | read snapshot; never own GPU/output lifecycle |
-| Decision memory/journal | C4 after gate | bounded semantic history; transactional persistence |
+| Interface                                                      | Owner                                   | C4 responsibility                                                  |
+| -------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------ |
+| VisualMotif / MotionGesture / VisualPattern / operation result | C1                                      | read accepted snapshot/reference; never define a parallel registry |
+| PerceptualEstimate / PerceptualContext                         | C2                                      | consume accepted estimate and uncertainty                          |
+| MusicEvent / AudioObservation / MappingRule / VisualScore      | C3                                      | consume accepted source/time/score records                         |
+| PlanningSnapshot / VisualIntent / Candidate / Decision         | C4                                      | define, version and persist after dependency gate                  |
+| Composition/Layer mutation transaction                         | C0/C1 boundary                          | request complete transaction and consume receipt                   |
+| Transport/event scheduling                                     | existing Application/performance owners | subscribe to accepted events; never create another clock           |
+| Output/safety/resource telemetry                               | existing runtime owners                 | read snapshot; never own GPU/output lifecycle                      |
+| Decision memory/journal                                        | C4 after gate                           | bounded semantic history; transactional persistence                |
 
 ## 12. Contract review and acceptance before code
 
@@ -343,7 +343,6 @@ C4 implementation may start only after all of these are recorded:
 
 **Current decision: do not implement production C4.** The contract proposals here are review material only. Keep the detached prototype disconnected until every checkbox above has accepted evidence.
 
-
 ## 13. Live upstream contract review — 7 December 2026
 
 A later same-session inspection found the C3 branch `m7-c3-music-intelligence-visual-score-inputs` at 17 commits ahead of main, with provisional implementations of MusicEvent, OfflineHypothesis, MappingRule, AudioObservation and VisualScore. The branch also contains 17 focused test functions and Application/OSC/timeline integration. Its current `docs/M7.md` does not yet carry the 7 December C3 acceptance checklist, and no CI status was returned for the inspected head. Treat these APIs as work in progress, not accepted C4 dependencies.
@@ -360,20 +359,17 @@ The C1 branch has also advanced to 37 commits ahead of main. Its C1.6/C1.7 imple
 
 These observations sharpen the dependency review but do not change the gate: C4 consumes the accepted C1/C2/C3 versions only after their owners record acceptance and supporting CI/acceptance evidence.
 
-
 ## 14. Detached memory and replay prototype status
 
 The isolated experiment now has a provisional `VisualMemory` in `prototypes/m7_c4_detached/memory.py`. It stores immediate (work/track/phrase), track and work records, each with an independent capacity and stable ID. Records are derived only from a committed CandidateSession matching the DirectorDecision and complete planning snapshot fingerprint. Previewed, rejected and merely accepted-but-uncommitted candidates are excluded. A schema-versioned dictionary round trip and deterministic eviction tests cover this boundary.
 
 The planning snapshot fingerprint includes intent proposition, all prototype intent target values, operating mode, composition revision, trigger/source/confidence, work/track/scene/phrase IDs, seed, density/resource estimates and ordered object state. Candidate seeds record the actual per-target PRNG seed used by generation. These are testable prototype semantics, not finalized production schema or persistence decisions.
 
-
 ## 15. Atomic commit + memory failure proposal
 
 The sandbox adds a transaction rehearsal that snapshots the detached composition state and memory horizons, commits an accepted candidate, then appends the matching decision at all horizons. If validation or memory recording fails, both stores are restored and a structured failure says `retain_last_valid_composition`.
 
 For production, this is not permission to implement two sequential persistent writes and compensate after the fact. C4 still requires one authoritative transaction/commit receipt or a durable journal/recovery protocol owned with the C0/C1 mutation boundary. Crash consistency, filesystem/project-save failure, undo durability, external performer edits and persistence schema migration remain outside this sandbox.
-
 
 ## 16. Latest prerequisite status — 7 December 2026
 
@@ -383,16 +379,13 @@ The C3 work branch has advanced to 60 commits ahead and now contains `docs/M7_C3
 
 C2 remains unaccepted with no matching branch found and all six checklist items unchecked. The C4 gate therefore stays closed regardless of C1's software CI result.
 
-
 ## 17. Detached seven-context schema experiment
 
 `prototypes/m7_c4_detached/context_model.py` defines provisional immutable value records for MusicalContext, AudioObservationContext, VisualCompositionContext, PerceptualContext, ArtistIntentContext, RuntimeContext and RendererIndependentPlanningSnapshot. Each field carries source/clock/identity/confidence/freshness or method information where relevant. VisualObject/Layer identity pairing, lineage references, locks, overrides, freeze scopes, strategy permissions, output/safety profiles, bounded capabilities and planning budgets are validated. The snapshot serializes to a deterministic dictionary and produces a content fingerprint.
 
 This is not a production schema decision and does not import or adapt the current C1/C2/C3 APIs. The richer C4 audio observation record deliberately calls out fields that the current C3 AudioObservation does not yet provide. C4 must not synthesize those fields with guessed confidence or timing during integration.
 
-
 The renderer-independent snapshot also contains a provisional `VisualMemoryContext`: stable work/track/phrase keys, bounded recent entry/decision references and per-horizon capacities. It is a read-only summary of memory references, not the mutable VisualMemory store, and must be captured against the same decision snapshot.
-
 
 ## 18. CI and post-gate rehearsal status
 
@@ -402,23 +395,19 @@ The C3 current-head workflow failed Ruff on an import-order error in `tests/test
 
 The full Anchor/FragmentField acceptance rehearsal and evidence bundle are specified in `docs/M7_C4_ACCEPTANCE_REHEARSAL.md`. It is a plan for use only after prerequisite acceptance, not permission to integrate or execute the production director now.
 
-
 ## 19. Detached performer authority policy
 
 `prototypes/m7_c4_detached/agency.py` proposes an explicit authority resolver for the four operating modes. Manual mode remains hold-only; assisted mode requires performer acceptance; hybrid mode auto-commits only explicitly pre-authorized strategies; automatic mode may commit an allowed validated strategy. Every mode still respects safety validation, stale revisions, target existence, locks, scoped freeze and active overrides. Holds are no-mutation decisions and never become autonomous parameter writes.
 
 Safe override release is a separate performer-confirmed decision. It requires a new snapshot and a new restoration proposal; it does not reclaim or restore the parameter immediately. This policy object never owns or stores live override state and contains no clock, scheduler, application or renderer dependency.
 
-
 ## 20. Stochastic variation authorization
 
 A deterministic seed makes a stochastic choice reproducible; it does not authorize that choice. Every snapshot must carry explicit VisualBrief/performer permission. Candidate generation may use seeded stochastic variation only when that permission is true; validation and the agency/commit boundary recheck it. Decisions and memory records retain whether stochastic variation was used, the exact seed and generator version. A change in permission changes snapshot identity and invalidates the prior proposal. Manual/assisted/hybrid/automatic modes do not weaken this permission requirement.
 
-
 ## 21. Planning failure and purity fallback
 
 The detached `plan_with_fallback()` experiment verifies a revision-matched value-only sandbox snapshot before planning, catches planner exceptions, and detects any accidental write to the retained composition. On failure it restores the previous values/revision and returns a bounded report that identifies the stage/error and prescribes `retain_last_valid_composition`. It uses no clock or timer; production planning budgets remain owned by the existing application scheduler.
-
 
 ## 22. Event-driven planning trigger contract
 

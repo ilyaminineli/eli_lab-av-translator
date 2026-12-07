@@ -20,17 +20,10 @@
       "maxLength": 128
     },
     "source_kind": {
-      "enum": [
-        "event",
-        "audio_feature"
-      ]
+      "enum": ["event", "audio_feature"]
     },
     "target_kind": {
-      "enum": [
-        "visual_motif",
-        "visual_parameter",
-        "score_cue"
-      ]
+      "enum": ["visual_motif", "visual_parameter", "score_cue"]
     },
     "target_id": {
       "type": "string",
@@ -114,19 +107,10 @@
       "type": "number"
     },
     "mode": {
-      "enum": [
-        "trigger",
-        "linear",
-        "gate"
-      ]
+      "enum": ["trigger", "linear", "gate"]
     },
     "clock_domain": {
-      "enum": [
-        "immediate",
-        "performance_seconds",
-        "bar_beat",
-        "any"
-      ]
+      "enum": ["immediate", "performance_seconds", "bar_beat", "any"]
     },
     "latency_ms": {
       "type": "number",
@@ -144,12 +128,7 @@
       "maximum": 1000
     },
     "conflict_policy": {
-      "enum": [
-        "highest_priority",
-        "last_wins",
-        "reject",
-        "manual_override"
-      ]
+      "enum": ["highest_priority", "last_wins", "reject", "manual_override"]
     },
     "safety_min": {
       "type": "number"
@@ -172,14 +151,10 @@
             "const": "event"
           }
         },
-        "required": [
-          "source_kind"
-        ]
+        "required": ["source_kind"]
       },
       "then": {
-        "required": [
-          "event_kind"
-        ],
+        "required": ["event_kind"],
         "properties": {
           "event_kind": {
             "enum": [
@@ -209,15 +184,10 @@
             "const": "audio_feature"
           }
         },
-        "required": [
-          "source_kind"
-        ]
+        "required": ["source_kind"]
       },
       "then": {
-        "required": [
-          "feature_id",
-          "clock_domain"
-        ],
+        "required": ["feature_id", "clock_domain"],
         "properties": {
           "feature_id": {
             "enum": [
@@ -238,10 +208,7 @@
             "const": "immediate"
           },
           "mode": {
-            "enum": [
-              "linear",
-              "gate"
-            ]
+            "enum": ["linear", "gate"]
           }
         }
       }
@@ -253,9 +220,7 @@
             "const": "visual_motif"
           }
         },
-        "required": [
-          "target_kind"
-        ]
+        "required": ["target_kind"]
       },
       "then": {
         "properties": {
@@ -275,9 +240,7 @@
             "const": "score_cue"
           }
         },
-        "required": [
-          "target_kind"
-        ]
+        "required": ["target_kind"]
       },
       "then": {
         "properties": {

@@ -19,5 +19,4 @@ AVTranslator is primarily a live visual instrument, not a general-purpose non-li
 
 See the [Product overview](PRODUCT_OVERVIEW.md) for audience fit and capability boundaries.
 
-
 See the [AVTranslator Evolution Strategy](AVTRANSLATOR_EVOLUTION_STRATEGY.md), [M7 milestones](M7.md), [product roadmap](ROADMAP.md) and [Volume 11 agent prompt pack](prompts/) for the current development direction.

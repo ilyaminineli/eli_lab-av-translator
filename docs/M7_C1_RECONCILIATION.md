@@ -4,10 +4,10 @@ Status: C1 hardening selectively integrated into `feature/avtranslator-evolution
 
 ## Branches reviewed
 
-| Role | Ref / commit | Decision |
-|---|---|---|
-| Integration spine | `feature/avtranslator-evolution`, advanced through `f322e257e8f2890771f9e199af0cba4ab526b43e` during reconciliation | Preserve the cumulative C1/C2/C3 work; selectively apply only C1 deltas |
-| Isolated C1 workstream | `feature/m7-c1-motif-grammar-visual-memory` at `2eec32abf5e1a9f140e213d0c053afa6507b256e` | Selectively port contracts and hardening; do not wholesale merge |
+| Role                   | Ref / commit                                                                                                        | Decision                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Integration spine      | `feature/avtranslator-evolution`, advanced through `f322e257e8f2890771f9e199af0cba4ab526b43e` during reconciliation | Preserve the cumulative C1/C2/C3 work; selectively apply only C1 deltas |
+| Isolated C1 workstream | `feature/m7-c1-motif-grammar-visual-memory` at `2eec32abf5e1a9f140e213d0c053afa6507b256e`                           | Selectively port contracts and hardening; do not wholesale merge        |
 
 The reconciliation work was completed on `feature/m7-c1-conflict-reconciliation` at `46afdf3d011cfe58f9918f1769907e039b58b74f`. Its six C1 source/test files were then selectively integrated into `feature/avtranslator-evolution` in commits `b3e925e`, `d11c5fe`, `03589eb`, `eb57772`, `c72a0f6` and `cb34354`. The independent C1 source branch remains unchanged.
 
@@ -41,23 +41,24 @@ These contracts are already used alongside the newer M7-C2 and M7-C3 work on the
 
 ### Semantics retained
 
-| Concern | Canonical decision |
-|---|---|
-| Layer/object identity | One renderable Layer per VisualObject; no parallel identity registry |
-| Batch commit | Detached candidates, then one Composition atomic insertion |
-| Fracture | Up to 16 renderer-independent spatial child realizations; not pixel/mesh fracture |
-| Assembly | Non-destructive coordinated child realizations; never destructive source merging |
-| Motif membership | Preserve only an existing shared explicit binding or an explicitly selected registered motif |
-| Seeded variation | Existing C1.5 variation engine and VisualObject variation fields |
-| Audition time | Authored musical beats/bars on the existing PerformanceTimeline |
-| Cancellation | Remove remaining cues; restore only unchanged, unlocked targets |
-| Unsupported renderers | Application-owned overlay runtime remains excluded from generic cloning |
+| Concern               | Canonical decision                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| Layer/object identity | One renderable Layer per VisualObject; no parallel identity registry                         |
+| Batch commit          | Detached candidates, then one Composition atomic insertion                                   |
+| Fracture              | Up to 16 renderer-independent spatial child realizations; not pixel/mesh fracture            |
+| Assembly              | Non-destructive coordinated child realizations; never destructive source merging             |
+| Motif membership      | Preserve only an existing shared explicit binding or an explicitly selected registered motif |
+| Seeded variation      | Existing C1.5 variation engine and VisualObject variation fields                             |
+| Audition time         | Authored musical beats/bars on the existing PerformanceTimeline                              |
+| Cancellation          | Remove remaining cues; restore only unchanged, unlocked targets                              |
+| Unsupported renderers | Application-owned overlay runtime remains excluded from generic cloning                      |
 
 ## Validation plan
 
 ## Acceptance evidence
 
 **Focused C1 Windows gate:** [run #2](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47803242548), reconciliation commit `46afdf3d011cfe58f9918f1769907e039b58b74f`, passed all three stages:
+
 - Python compilation for C1 modules.
 - Ruff for C1 implementation and acceptance tests.
 - Complete focused C1 contract/regression suite, including stale-source revision, source removal, new lock, atomic rollback, lineage provenance, save/load and audition motion bounds.

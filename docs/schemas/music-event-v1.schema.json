@@ -62,11 +62,7 @@
     },
     "clock_domain": {
       "type": "string",
-      "enum": [
-        "immediate",
-        "performance_seconds",
-        "bar_beat"
-      ]
+      "enum": ["immediate", "performance_seconds", "bar_beat"]
     },
     "musical_time": {
       "type": "object",
@@ -84,33 +80,21 @@
       }
     },
     "performance_time_seconds": {
-      "type": [
-        "number",
-        "null"
-      ],
+      "type": ["number", "null"],
       "minimum": 0,
       "maximum": 86400000
     },
     "monotonic_timestamp_seconds": {
-      "type": [
-        "number",
-        "null"
-      ],
+      "type": ["number", "null"],
       "minimum": 0
     },
     "duration_seconds": {
-      "type": [
-        "number",
-        "null"
-      ],
+      "type": ["number", "null"],
       "minimum": 0,
       "maximum": 86400
     },
     "freshness_seconds": {
-      "type": [
-        "number",
-        "null"
-      ],
+      "type": ["number", "null"],
       "minimum": 0.01,
       "maximum": 3600
     },
@@ -123,18 +107,10 @@
       "type": "object"
     },
     "duplicate_policy": {
-      "enum": [
-        "reject",
-        "ignore"
-      ]
+      "enum": ["reject", "ignore"]
     },
     "replay_policy": {
-      "enum": [
-        "never",
-        "once",
-        "per_pass",
-        "idempotent"
-      ]
+      "enum": ["never", "once", "per_pass", "idempotent"]
     },
     "accepted": {
       "type": "boolean"
@@ -153,20 +129,13 @@
             "const": "bar_beat"
           }
         },
-        "required": [
-          "clock_domain"
-        ]
+        "required": ["clock_domain"]
       },
       "then": {
-        "required": [
-          "musical_time"
-        ],
+        "required": ["musical_time"],
         "properties": {
           "musical_time": {
-            "required": [
-              "bar",
-              "beat"
-            ],
+            "required": ["bar", "beat"],
             "properties": {
               "bar": {
                 "maximum": 1000000
@@ -186,14 +155,10 @@
             "const": "performance_seconds"
           }
         },
-        "required": [
-          "clock_domain"
-        ]
+        "required": ["clock_domain"]
       },
       "then": {
-        "required": [
-          "performance_time_seconds"
-        ],
+        "required": ["performance_time_seconds"],
         "properties": {
           "musical_time": {
             "maxProperties": 0
@@ -208,9 +173,7 @@
             "const": "immediate"
           }
         },
-        "required": [
-          "clock_domain"
-        ]
+        "required": ["clock_domain"]
       },
       "then": {
         "properties": {
@@ -230,9 +193,7 @@
             "const": "offline_inferred_hypothesis"
           }
         },
-        "required": [
-          "source_class"
-        ]
+        "required": ["source_class"]
       },
       "then": {
         "properties": {
@@ -240,9 +201,7 @@
             "const": true
           }
         },
-        "required": [
-          "accepted"
-        ]
+        "required": ["accepted"]
       }
     },
     {
@@ -252,16 +211,12 @@
             "const": "section_enter"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "section_id"
-            ]
+            "required": ["section_id"]
           }
         }
       }
@@ -273,16 +228,12 @@
             "const": "section_exit"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "section_id"
-            ]
+            "required": ["section_id"]
           }
         }
       }
@@ -294,16 +245,12 @@
             "const": "phrase_enter"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "phrase_id"
-            ]
+            "required": ["phrase_id"]
           }
         }
       }
@@ -315,16 +262,12 @@
             "const": "phrase_exit"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "phrase_id"
-            ]
+            "required": ["phrase_id"]
           }
         }
       }
@@ -336,16 +279,12 @@
             "const": "motif_enter"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "motif_id"
-            ]
+            "required": ["motif_id"]
           }
         }
       }
@@ -357,16 +296,12 @@
             "const": "motif_exit"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "motif_id"
-            ]
+            "required": ["motif_id"]
           }
         }
       }
@@ -378,16 +313,12 @@
             "const": "pattern_enter"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "pattern_id"
-            ]
+            "required": ["pattern_id"]
           }
         }
       }
@@ -399,16 +330,12 @@
             "const": "pattern_exit"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "pattern_id"
-            ]
+            "required": ["pattern_id"]
           }
         }
       }
@@ -420,9 +347,7 @@
             "const": "transport_pause"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
@@ -448,9 +373,7 @@
             "const": "transport_resume"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
@@ -476,9 +399,7 @@
             "const": "transport_rewind"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
@@ -504,9 +425,7 @@
             "const": "manual_override"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
@@ -520,10 +439,7 @@
             "const": "never"
           },
           "payload": {
-            "required": [
-              "target_id",
-              "active"
-            ],
+            "required": ["target_id", "active"],
             "properties": {
               "target_id": {
                 "type": "string",
@@ -545,9 +461,7 @@
             "const": "audio_feature"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
@@ -558,10 +472,7 @@
             "const": "immediate"
           },
           "payload": {
-            "required": [
-              "feature_id",
-              "value"
-            ],
+            "required": ["feature_id", "value"],
             "properties": {
               "feature_id": {
                 "enum": [
@@ -592,9 +503,7 @@
             "const": "tempo_change"
           }
         },
-        "required": [
-          "event_kind"
-        ]
+        "required": ["event_kind"]
       },
       "then": {
         "properties": {
@@ -604,9 +513,7 @@
             }
           },
           "payload": {
-            "required": [
-              "bpm"
-            ],
+            "required": ["bpm"],
             "properties": {
               "bpm": {
                 "type": "number",
@@ -625,9 +532,7 @@
             "const": "live_audio_observation"
           }
         },
-        "required": [
-          "source_class"
-        ]
+        "required": ["source_class"]
       },
       "then": {
         "properties": {
