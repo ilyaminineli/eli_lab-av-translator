@@ -335,12 +335,22 @@ class MusicIntelligencePanel(QWidget):
         selected = self._selected_hypothesis_id
         self.event_list.clear()
         for value in reversed(snapshot.get("recent_events", [])):
+            position = value.get("musical_time")
+            if position is None:
+                position = value.get("performance_time_seconds", "immediate")
+            receipt = value.get("monotonic_timestamp_seconds")
+            receipt_label = (
+                f"received {float(receipt):.3f}"
+                if isinstance(receipt, (int, float))
+                else "receipt time unavailable"
+            )
             description = (
                 f"{value.get('event_kind', 'event')} · "
                 f"{value.get('source_class', 'unknown')} · "
                 f"{value.get('source_id', 'unknown')} · "
                 f"C {float(value.get('confidence', 0.0)):.2f} · "
-                f"{value.get('clock_domain', 'unknown')}"
+                f"{value.get('clock_domain', 'unknown')} {position} · "
+                f"{receipt_label}"
             )
             self.event_list.addItem(description)
 
@@ -390,7 +400,10 @@ class MusicIntelligencePanel(QWidget):
                 f"{latest.get('status', 'unknown').upper()} · "
                 f"{latest.get('target_kind', 'target')}:{latest.get('target_id', '')} · "
                 f"{latest.get('rule_id', '')} · "
+                f"VALUE {latest.get('value', '')} · "
                 f"C {float(latest.get('confidence', 0.0)):.2f} · "
+                f"EVENT {latest.get('source_event_id', '')[:12]} · "
+                f"LATENCY BUDGET {float(latest.get('latency_ms', 0.0)):.0f}ms · "
                 f"{latest.get('message', '')}"
             )
         else:
