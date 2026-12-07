@@ -1,0 +1,248 @@
+# M7-C4 Architecture Audit and Pre-Implementation Record
+
+**Status:** Audit complete; full AV Maestro implementation blocked by prerequisite gate  
+**Branch:** `feature/m7-c4-av-maestro-director-memory`  
+**Audit date:** 7 December 2026  
+**Scope:** Existing director, automation, mutation boundary, data ownership, scheduling and prerequisite status  
+**Prototype:** `prototypes/m7_c4_detached/`
+
+## 1. Executive finding
+
+AVTranslator already has a useful M7-A composition-aware variation foundation, a renderer-independent visual ontology, and a shared per-layer mutation boundary. It does **not** yet have the contracts required for AV Maestro to make safe, explainable, multi-horizon decisions.
+
+This branch may contain independent architecture work and a detached candidate-lifecycle prototype. It must not add a production director, wire automation into a new decision engine, change application scheduling, add persistent director memory, or integrate C1/C2/C3 APIs until those prerequisite contracts are accepted.
+
+The strict gate for this branch is:
+
+- M7-C1 accepted, including lineage-preserving operations and artist-facing integration/acceptance.
+- M7-C2 accepted, including the versioned perceptual estimate/context contract and validated baseline metrics.
+- M7-C3 accepted, including source/confidence/time contracts, mapping rules, visual score semantics and pause/rewind behaviour.
+
+A partially implemented data model is not acceptance. The latest C1 work branch still has C1.6 and C1.7 unchecked; C2 and C3 acceptance items remain unchecked.
+
+## 2. Sources inspected and repository state
+
+### 2.1 Governing sources
+
+- Volume 11: `docs/guides/IDM_Visual_Instrument_Visual_Composition_Generative_Art_and_Live_Concert_Architecture.md`, especially §§49–54 (algorithm responsibilities, hierarchical direction, candidates, determinism and explanations), §§60–63 (architecture and runtime budgets), §§86–90 (data contracts), and §§92–107 (creative, technical and safety acceptance).
+- `docs/M7.md` and `docs/ARCHITECTURE.md` on this branch's base.
+- `docs/AVTRANSLATOR_EVOLUTION_STRATEGY.md` and the 7 December M7 milestone integration in the active C1 work branch.
+- `core/generative_director.py`, `core/automation.py`, `core/visual_mutation_adapter.py`, `core/layer_manager.py`, `core/composition.py`, `core/visual_model.py`, and relevant Application wiring.
+
+### 2.2 Branch/version observations
+
+The new C4 branch was created from `main` at `edbfb3a74e5c1e8e7ed7bfc3a402a65cbec93560` (7 December branch creation; underlying commit authored 1 December).
+
+The 7 December evolution-strategy document is not present on that base. It is present on `feature/m7-c1-motif-grammar-visual-memory`, whose inspected head is `44c088f776516bd59a4ba61eb62a7d520b429f6e`. That C1 branch is eight commits ahead of main and zero commits behind it. Its latest M7 checklist leaves C1.6 and C1.7 open, and leaves all C2/C3 acceptance items open.
+
+The inspected `m7-c3-music-intelligence-visual-score-inputs` branch points to the same commit as `main`. No C2 branch was found by the repository branch search. This is an observation of the inspected repository state, not a claim that no unlisted or external work exists.
+
+The strategy file was read from the C1 work branch as a governing source; it was not cherry-picked into this branch. The C1 work branch is a dependency under development, not an accepted base for C4. Do not merge or cherry-pick it merely to make the C4 branch appear current.
+
+## 3. Existing implementation: what can be reused later
+
+### 3.1 M7-A / GenerativeVariationDirector
+
+`core/generative_director.py` currently provides:
+
+- `VisualActivity.measure()`: a composition-only estimate of layer count, approximate overlap, transform activity, offscreen area and source diversity.
+- Anchor selection and persistence.
+- Bounded layer selection and optional particle preference.
+- Phrase-indexed palette history.
+- Transition revision tracking and effect pacing.
+- Peak particle-density and transition-duration helpers.
+
+This is a valuable M7-A foundation, but it is not yet AV Maestro. It has no immutable cross-domain planning snapshot, work/track/section/phrase/object memory model, candidate record lifecycle, validation/evaluation records, performer proposal workflow, decision journal, commit/undo protocol or replay receipt.
+
+Do not replace this class wholesale or silently turn it into the owner of music, clock, scene or render state. C4 should build a distinct planning layer around explicit adapters, then integrate with the existing director only after the prerequisites are accepted.
+
+### 3.2 AutomationDirector
+
+`core/automation.py` currently owns live automation scheduling and operational state: its random generator, event/tick flow, phrase handling, layer eligibility, cooldowns, time-based manual override windows, active layout morphs and temporary peak baselines.
+
+`on_musical_event()` advances phrase memory and reacts to scene/bar/phrase cues. `tick()` runs time/event work through the existing application schedule. Its helpers apply mutations as they happen; they do not expose a detached candidate review/acceptance lifecycle.
+
+C4 must not duplicate these responsibilities in a second autonomous scheduler. It should receive already-normalized snapshots/events, produce detached proposals, and return a decision to the existing application boundary. Automation remains a caller/consumer until an explicit integration design is accepted.
+
+### 3.3 Mutation and commit boundary
+
+On the C4 base:
+
+- `VisualMutationAdapter.apply_changes()` accepts one layer ID and a bounded field map.
+- `VisualMutationAdapter.mutate_layer()` deep-copies one `Layer`, runs a callback on that detached copy, computes a top-level field diff, and delegates to `LayerManager.update_layer()`.
+- `LayerManager.update_layer()` stages and validates one layer candidate, checks lock state and `VisualMutationContract`, preserves identity for transforms or creates lineage for explicit source replacement, then replaces the layer/object pair.
+- The adapter caps the diff at 32 fields. Rejected candidates do not mutate the live layer; commit notification failure is logged without rolling back an already valid commit.
+
+This is a strong single-layer mutation boundary. It is not a general multi-object scene transaction.
+
+The C1 work branch adds `LayerManager.create_layers_atomic()` and a `VisualCompositionOperations` service for grouped object creation. That path validates expected source object IDs/revisions and locks before adding a batch. It is useful C1 work, but it is not on this branch's base and does not by itself provide a general atomic update/delete/reorder transaction for arbitrary director candidates. Do not assume it is available or accepted here.
+
+Before a production candidate can change multiple existing objects, C4 needs an accepted transaction contract that stages all operations, validates every target and dependency, rechecks the base composition revision and locks/overrides at commit time, and publishes either the complete plan or none of it. It must also define undo conflict behaviour. A loop over the current per-layer adapter is not atomic.
+
+### 3.4 Performer agency and override ownership
+
+Lock and override authority is distributed across existing services:
+
+- `AutomationDirector.prepare_layer_lock()` cancels relevant live morph/variation work and restores a temporary peak baseline before the lock is written.
+- `AutomationDirector.notify_layer_manual_override()` establishes a bounded manual-priority interval and clears conflicting pending automation work.
+- `Application.notify_layer_manual_override()` forwards the signal to automation, the per-layer modifier engine and selected-layer modulation handling.
+- Layer writes pass through the shared mutation adapter, whose commit path rechecks lock state.
+
+C4 must not create a parallel override clock or another independent ownership registry. It should read the authoritative state when planning and recheck the authoritative lock/override state at commit. Define precedence once: safety constraints; explicit lock/freeze; active performer override; authored score/brief constraints; permitted automatic strategy. A manual override must not be reclaimed when it expires; release/restoration policy must be explicit and delegated to the existing owner.
+
+### 3.5 Scheduling and clocks
+
+The application already owns transport, performance timeline, audio capture and bounded processing. The M7 architecture explicitly keeps visual models renderer-independent and preview/projector GPU ownership separate. C1 patterns distinguish authored musical beats/bars from visual-clock seconds.
+
+C4 must not add a timer, frame callback, private beat clock, GPU owner, or remote model call. Planning triggers should be meaningful events plus an existing bounded planning opportunity. Planning time, candidate count, memory, queue depth and retained history must be capped. A planning timeout or exception means retain the last valid composition and report the failure.
+
+### 3.6 Audio and perceptual input readiness
+
+The current automation path consumes coarse energy/intensity/cutoff/macro values. The Application keeps a latest audio-analysis frame and receives performance/musical control events, but the current director API does not present the complete source class, clock domain, freshness, analysis window and confidence contract required by C4.
+
+Likewise, current `VisualActivity` is a useful geometric/activity proxy, not the C2 perceptual model. It does not establish calibrated contrast, figure/ground, salience, negative space, motion perception, legibility or output-specific safe-region estimates. Its single activity score must not be relabelled as complete perceptual quality.
+
+C3 must define what musical facts and audio observations mean; C2 must define perceptual metrics and their uncertainty. C4 should consume those accepted types rather than invent competing versions.
+
+### 3.7 Persistence and memory
+
+Composition serialization already carries VisualObject identity and, on the main base, C1 motif/gesture/pattern registries. Project and performance-set/scene persistence reuse composition serialization. This does not yet provide AV Maestro's immediate, track and work memory horizons, nor a durable decision record containing trigger, intent, alternatives, selection, seed, versions, overrides, parameter changes and undo/replay data.
+
+C4 memory needs a versioned schema, explicit ownership, bounded capacity, pruning/pinning rules, and defined project/set/scene persistence semantics. It must store semantic references and CPU-side data, never Qt objects, GL handles, textures, framebuffers or transient worker state.
+
+## 4. Recommended C4 architecture after the gate opens
+
+### 4.1 Renderer-independent planning snapshot
+
+Build one immutable snapshot from accepted adapters:
+
+| Context | Required contents | Authority rule |
+| --- | --- | --- |
+| MusicalContext | source, section/phrase/motif IDs, position, meter/tempo context, clock domain, confidence | Authored/imported musical facts remain distinct from inferred hypotheses |
+| AudioObservationContext | measured features, input source, analysis window, time, freshness, confidence | Measurements do not become semantic musical facts |
+| VisualCompositionContext | scene, object IDs, motif/gesture/pattern state, identity, lineage, recent composition events | Stable IDs and authored relationships are references, not recreated identities |
+| PerceptualContext | density, contrast, salience, role distribution, motion, negative space, legibility estimates | Estimates carry method, confidence, resolution and freshness |
+| ArtistIntentContext | VisualBrief, VisualIdentity, authored score, mappings, locks, overrides, operating mode | Authored constraints and performer authority outrank autonomous preference |
+| RuntimeContext | frame/resource budgets, queue pressure, capabilities, output/safety profile | Runtime and safety constraints are hard validation gates |
+| VisualMemory | immediate, track and work horizons | Bounded, versioned, semantically keyed, persistence policy explicit |
+
+The snapshot should contain immutable values and stable references only. It must not hold live mutable `Layer` or `Composition` instances.
+
+### 4.2 Pipeline and contracts
+
+Recommended pipeline:
+
+1. Normalize the trigger, source class, time domain, confidence and freshness.
+2. Capture an immutable snapshot with composition revision and target revisions.
+3. Form a `VisualIntent` tied to authored intent and a specific trigger.
+4. Generate a small candidate set from accepted mappings, motif grammar, scene rules and allowed strategies.
+5. Include an explicit `hold` candidate before evaluation.
+6. Validate candidates before ranking: schema, source freshness/confidence, safety, identity/lineage, mutation contracts, locks, performer overrides, assets, time basis and resources.
+7. Evaluate using a structured vector: visual intent, identity continuity, musical relationship, perceptual hierarchy, variation fit, resource cost/efficiency and source confidence.
+8. Rank according to authored priorities. Preserve per-dimension evidence; do not collapse the work into a universal scalar “visual quality” score.
+9. Expose proposal/preview to the performer according to mode.
+10. Commit through one accepted atomic mutation boundary after revision, lock, override and safety rechecks.
+11. Append an explainable decision record and update bounded memory only after a successful decision transition.
+
+Suggested contracts are `VisualIntent`, `DirectorCandidate`, `CandidateValidationResult`, `CandidateEvaluation` and `DirectorDecision`. Each should be versioned and serialize deterministically. The isolated prototype in this branch intentionally defines provisional equivalents without importing app modules.
+
+### 4.3 Candidate lifecycle
+
+Use explicit states:
+
+- `proposed`: detached and validated candidate exists; live state is unchanged.
+- `previewed`: candidate has been auditioned without committing.
+- `accepted`: performer or an explicitly authorized operating policy accepts it.
+- `rejected`: terminal, no mutation and no memory update that implies acceptance.
+- `committed`: atomic mutation completed and receipt recorded.
+- `undone`: inverse transaction succeeded against the expected committed revision.
+- `expired`: source revision, target identity, lock/override state or validity window changed before commit.
+
+A rejection or preview must never partially mutate composition. Undo must refuse to overwrite later performer edits; a conflict is reported rather than force-restored.
+
+### 4.4 Ranking and hold semantics
+
+Hard constraints are filters, not soft score penalties. After validation, keep a multi-dimensional evaluation vector and apply authored priority/constraints to compare candidates. A candidate with attractive variation but invalid safety or lock status is never scoreable.
+
+Hold is always a valid candidate. It can win because the source is weak/stale, a performer owns a parameter, the composition already expresses the intent, the density/attention target is already satisfied, a transition is premature, or no candidate improves the authored relationship. Its explanation must name the actual condition, not generate a generic after-the-fact sentence.
+
+### 4.5 Determinism and provenance
+
+Derive independent random streams from an explicitly recorded seed plus stable trigger/object/mapping identities and generator version. Never use Python's process-randomized `hash()` for replay seeds. Adding an unrelated generator must not perturb an existing motif's stream.
+
+A decision receipt should retain: trigger ID and reason; source class/confidence/freshness; time domain and musical position; intent and mapping/score IDs; candidate summaries and validation reasons; selected action; seed and generator version; object/scene/motif IDs; parameter diffs; performer mode/override/lock state; runtime estimates; and before/after revision plus undo/replay payload.
+
+### 4.6 Memory horizons
+
+- Immediate: current phrase, active gestures, pending transitions, recent accents/omissions and temporary overrides.
+- Track: motif appearances/returns, transformations, scene history, density/attention arcs and accepted/rejected proposals.
+- Work: VisualBrief/identity, preferred and forbidden materials, authored relationships, recurring scene structures and cross-track continuity.
+
+Memory updates are transactional with the decision journal. Pruning must never silently remove authored identity or lineage needed to interpret a return. Define a bounded history policy and explicit persistence schema before adding storage.
+
+### 4.7 Operating modes and authority
+
+- Manual: no autonomous mutations; inspection and explicit performer actions only.
+- Assisted: generate/preview proposals; performer accepts or rejects.
+- Hybrid: automatic commitment only for pre-authorized low-risk strategies and targets not locked or overridden; other proposals require performer acceptance.
+- Automatic: operate within authored limits, while retaining immediate hold/freeze/lock/override and safe-release authority.
+
+The mode cannot weaken safety or lock authority. A parameter under active performer override is not eligible for automatic reclaim. Freeze/hold suspends planning or commitment at the declared scope; it does not destroy authored score state.
+
+## 5. Known integration gaps and non-goals for this branch
+
+| Gap | Why it blocks C4 | Owner |
+| --- | --- | --- |
+| C1.6/C1.7 operations and artist workflow not accepted | C4 needs stable motif/gesture/lineage operations and their persistence/rollback contracts | M7-C1 |
+| Perceptual estimate/context absent | Candidate scoring would otherwise invent its own density/salience semantics | M7-C2 |
+| Music/observation/mapping/score contracts absent | Candidate trigger, source authority, confidence and time would be ambiguous | M7-C3 |
+| General atomic multi-target commit/undo contract absent on C4 base | A candidate cannot safely update several live objects via a loop of single-layer commits | C0/C1 integration boundary |
+| No decision memory ownership/persistence contract | Work/track history could diverge from project, scene and set restore | M7-C4, after C1–C3 |
+| Existing runtime services own timing and overrides | Another clock or authority store would create conflicts | Application/performance architecture |
+
+This branch must not change `core/application.py`, `core/automation.py`, `core/generative_director.py`, `core/visual_model.py`, `core/layer_manager.py`, `core/visual_mutation_adapter.py`, renderers, shaders or project persistence as part of the pre-gate work.
+
+## 6. Detached prototype scope
+
+`prototypes/m7_c4_detached/` is an intentionally isolated experiment. It demonstrates:
+
+- immutable planning input and a CPU-only candidate set;
+- deterministic candidate IDs/seeds;
+- mandatory hold candidate;
+- validation before evaluation;
+- multi-dimensional score vectors;
+- explicit proposal/preview/accept/reject/commit/undo transitions;
+- commit-time revision, lock and override rechecks;
+- all-or-nothing behaviour for a multi-target sandbox operation;
+- undo conflict protection.
+
+It imports no AVTranslator application modules and is not imported by production code. Its simplified `activity` field and heuristic scores are test fixtures, not accepted C2 perceptual metrics or C3 music semantics. Its sandbox is not the real `Composition`; no result from it may be described as production integration.
+
+## 7. Acceptance plan once dependencies are accepted
+
+The first integrated vertical slice should use Anchor and FragmentField:
+
+1. **Stable anchor:** the Anchor's stable VisualObject identity and authored motif remain intact across the phrase sequence.
+2. **Phrase-level return:** FragmentField returns at an authored phrase/motif event with lineage-preserving, seeded variation.
+3. **Deliberate omission:** the breakdown omits a secondary component while preserving the visual proposition and enough history to explain the omission.
+4. **Perceptual-density decision:** C2 metrics and authored targets justify subtraction, continuation or hold; density must not be inferred from signal amplitude alone.
+5. **Explainable hold:** provide a case where hold wins and explain whether the cause was weak evidence, an active override, an already-satisfied perceptual target or an authored rest.
+6. **Deterministic replay:** same accepted snapshot, score, seed and generator versions reproduce candidate set, selected action and provenance.
+7. **Lock/override precedence:** a lock or late manual override introduced after proposal invalidates the affected candidate at commit; no partial commit occurs.
+8. **Persistence:** immediate/track/work memory and decision receipts survive the agreed project/set/scene round trips without serializing runtime handles.
+9. **Fallback:** injected planner/validation/persistence failure retains the last valid composition and reports a structured failure.
+10. **Runtime ownership:** verify no new GPU context, renderer, audio listener, transport, timer or private clock is introduced.
+11. **Artistic evaluation:** rehearse omissions, returns and stillness on representative IDM material; technical pass/fail alone is insufficient.
+
+## 8. Gate ledger
+
+| Dependency | Evidence inspected | Status for C4 |
+| --- | --- | --- |
+| C1.1–C1.5 models/variation | Existing main implementation and C1 branch changes | Partial foundation; not sufficient |
+| C1.6 lineage-preserving operations | Work-in-progress service exists on C1 branch; C1 checklist remains open | **Blocked** |
+| C1.7 workflow/acceptance | Checklist remains open | **Blocked** |
+| C2 perceptual contracts and metrics | Latest M7 acceptance checklist unchecked; no accepted contract found | **Blocked** |
+| C3 music/observation/score contracts | Latest M7 acceptance checklist unchecked; C3 branch at main | **Blocked** |
+| Evolution Strategy | Read from C1 work branch; absent from this branch's base | Read-only reference; do not cherry-pick prematurely |
+
+**Gate decision:** architecture audit and detached prototype are permitted; full AV Maestro implementation and production integration are not authorized until C1, C2 and C3 acceptance is recorded.
