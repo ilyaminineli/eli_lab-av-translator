@@ -221,6 +221,7 @@ class WavFeatureFrameExtractor:
             "duration_seconds": duration_seconds,
             "frame_size_samples": self.frame_size,
             "hop_size_samples": self.hop_size,
+            "batch_size_frames": self.batch_size,
             "feature_frame_count": len(output),
             "analysis_mode": "offline_pcm_wav",
         }
