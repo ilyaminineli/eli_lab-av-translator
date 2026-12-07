@@ -560,8 +560,12 @@ class Application:
         self.composition = Composition()
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter.set_layer_manager(self.layer_manager)
-        self.visual_operations.set_layer_manager(self.layer_manager)
-        self.visual_pattern_audition.set_layer_manager(self.layer_manager)
+        visual_operations = getattr(self, "visual_operations", None)
+        if visual_operations is not None:
+            visual_operations.set_layer_manager(self.layer_manager)
+        pattern_audition = getattr(self, "visual_pattern_audition", None)
+        if pattern_audition is not None:
+            pattern_audition.set_layer_manager(self.layer_manager)
         self._create_default_layers()
         install_default_performance_macro_modifiers(self.composition.layers)
         self.automation.update_layers(self.composition.layers)
@@ -3461,8 +3465,12 @@ class Application:
         self.composition = candidate
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter.set_layer_manager(self.layer_manager)
-        self.visual_operations.set_layer_manager(self.layer_manager)
-        self.visual_pattern_audition.set_layer_manager(self.layer_manager)
+        visual_operations = getattr(self, "visual_operations", None)
+        if visual_operations is not None:
+            visual_operations.set_layer_manager(self.layer_manager)
+        pattern_audition = getattr(self, "visual_pattern_audition", None)
+        if pattern_audition is not None:
+            pattern_audition.set_layer_manager(self.layer_manager)
         self.automation.update_layers(self.composition.layers)
         install_default_performance_macro_modifiers(self.composition.layers)
         self.performance_modifier_engine.reset()
@@ -3842,8 +3850,12 @@ class Application:
         self.composition = composition
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter.set_layer_manager(self.layer_manager)
-        self.visual_operations.set_layer_manager(self.layer_manager)
-        self.visual_pattern_audition.set_layer_manager(self.layer_manager)
+        visual_operations = getattr(self, "visual_operations", None)
+        if visual_operations is not None:
+            visual_operations.set_layer_manager(self.layer_manager)
+        pattern_audition = getattr(self, "visual_pattern_audition", None)
+        if pattern_audition is not None:
+            pattern_audition.set_layer_manager(self.layer_manager)
         self.automation.update_layers(self.composition.layers)
         install_default_performance_macro_modifiers(self.composition.layers)
         for layer in self.composition.layers:
