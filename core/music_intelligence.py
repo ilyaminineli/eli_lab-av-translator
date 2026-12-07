@@ -1343,7 +1343,11 @@ class MusicIntelligenceEngine:
             if item.confidence < rule.minimum_confidence:
                 self._reject(item.observation_id, "below_mapping_confidence")
                 continue
-            if rule.input_units != item.units and item.normalized_value is None:
+            if (
+                rule.input_units not in {"event", "any"}
+                and rule.input_units != item.units
+                and item.normalized_value is None
+            ):
                 self._reject(item.observation_id, "audio_input_units_mismatch")
                 continue
             age = (
