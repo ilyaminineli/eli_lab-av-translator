@@ -10,8 +10,9 @@ from effects.layer_settings import normalize_layer_effects
 from effects.settings import EffectSettings
 from generators.catalog import animation_code, normalize_settings, text_animation_code
 from rendering.feedback import FeedbackEngine
-from rendering.particle_system import ParticleSystem2
+from rendering.layer_feedback import LayerFeedbackBank
 from rendering.layer_history import LayerHistoryBank
+from rendering.particle_system import ParticleSystem2
 from rendering.spatial import SpatialRendererRegistry
 
 _LOG = logging.getLogger(__name__)
@@ -761,9 +762,11 @@ class Compositor:
         # Each spatial Layer owns a renderer/target within this output's GL context.
         # Preview and projector Compositors therefore never share spatial textures.
         self.spatial_renderers = SpatialRendererRegistry(
-        self.layer_history = LayerHistoryBank()
             context, max_renderers=self.MAX_SPATIAL_LAYERS
         )
+        self.layer_history = LayerHistoryBank()
+        self.layer_feedback = LayerFeedbackBank(context)
+        self._layer_history_reset_generations: dict[str, int] = {}
         self.particle_systems: dict[str, ParticleSystem2] = {}
         self.particle_system_last_active: dict[str, float] = {}
         self.size = (0, 0)
