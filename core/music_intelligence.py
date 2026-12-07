@@ -1230,8 +1230,13 @@ class MusicIntelligenceEngine:
         if item.timestamp_monotonic is not None and item.timestamp_monotonic > stamp:
             self._reject(item.event_id, "future_monotonic_timestamp")
             return []
+        source_type = (
+            "performer_event"
+            if item.source_class == "performer"
+            else "music_event"
+        )
         rules = self._matching_rules(
-            "music_event",
+            source_type,
             item.event_type,
             item.source_class,
             item.source_entity_id,
@@ -1337,6 +1342,9 @@ class MusicIntelligenceEngine:
         for rule in rules:
             if item.confidence < rule.minimum_confidence:
                 self._reject(item.observation_id, "below_mapping_confidence")
+                continue
+            if rule.input_units != item.units and item.normalized_value is None:
+                self._reject(item.observation_id, "audio_input_units_mismatch")
                 continue
             age = (
                 max(0.0, stamp - item.timestamp_monotonic)
