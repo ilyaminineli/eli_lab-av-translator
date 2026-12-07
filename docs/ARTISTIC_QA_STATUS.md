@@ -82,3 +82,10 @@ These are evaluation requirements and implementation dependencies, not all confi
 - Do not use synthetic footage as the sole basis for artistic acceptance.
 - Preserve failing logs, captures and reproduction steps.
 - Update this status file only when new evidence has actually been produced.
+
+
+## 7. CI run record
+
+- **Quality run #823** on commit `6bf3cbecb1f6184594e79a6e02afe48624ec041f` reached compilation but failed at Ruff. The test suite and typography proof were skipped. Findings were one unused import in the project generator and three line-length violations.
+- The unused import and formatting violations were corrected in subsequent commits, including `f8950a2b58c53f34a4f8af8859dbaca745a12ca1`.
+- **Quality run #836** was started on the corrected commit `f8950a2b58c53f34a4f8af8859dbaca745a12ca1`. Its final result must be recorded after completion; no test pass is claimed here.
