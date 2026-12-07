@@ -335,15 +335,14 @@ class DetachedDirector:
         for item in eligible:
             if len(candidates) >= MAX_CANDIDATES:
                 break
-            rng = random.Random(
-                _stable_seed(
-                    snapshot.seed,
-                    snapshot.trigger_id,
-                    snapshot.composition_revision,
-                    item.object_id,
-                    self.generator_version,
-                )
+            candidate_seed = _stable_seed(
+                snapshot.seed,
+                snapshot.trigger_id,
+                snapshot.composition_revision,
+                item.object_id,
+                self.generator_version,
             )
+            rng = random.Random(candidate_seed)
             target = snapshot.intent.target_activity
             jitter = rng.uniform(-0.025, 0.025)
             after = min(1.0, max(0.0, item.activity + (target - item.activity) * 0.6 + jitter))
@@ -357,6 +356,7 @@ class DetachedDirector:
                     (change,),
                     0.08,
                     f"Adjust {item.object_id} toward the authored activity intent.",
+                    seed=candidate_seed,
                 )
             )
 
@@ -633,6 +633,8 @@ class DetachedDirector:
         changes: tuple[ParameterChange, ...],
         cost: float,
         summary: str,
+        *,
+        seed: int | None = None,
     ) -> DirectorCandidate:
         change_key = ";".join(
             f"{item.object_id}:{item.path}:{item.before:.9f}:{item.after:.9f}"
@@ -640,13 +642,17 @@ class DetachedDirector:
         )
         # Each candidate owns an independent stream identity. Recording only a
         # trigger-wide seed would not reproduce the target-specific jitter.
-        candidate_seed = _stable_seed(
-            snapshot.seed,
-            snapshot.trigger_id,
-            snapshot.composition_revision,
-            kind,
-            change_key,
-            self.generator_version,
+        candidate_seed = (
+            _stable_seed(
+                snapshot.seed,
+                snapshot.trigger_id,
+                snapshot.composition_revision,
+                kind,
+                change_key,
+                self.generator_version,
+            )
+            if seed is None
+            else seed
         )
         candidate_id = _stable_id(
             snapshot.trigger_id,
