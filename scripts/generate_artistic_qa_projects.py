@@ -20,7 +20,6 @@ from core.visual_model import (
     VisualObject,
 )
 from core.visual_variation import (
-    VisualMotifVariation,
     VisualVariationEngine,
     VisualVariationRule,
 )
