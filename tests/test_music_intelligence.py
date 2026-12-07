@@ -138,6 +138,7 @@ def test_offline_feature_frame_schema_declares_both_clock_shapes_and_bounds() ->
     assert frame["properties"]["features"]["minProperties"] == 2
     assert "audio.rms" in frame["properties"]["features"]["properties"]
     assert "audio.onset" in frame["properties"]["features"]["properties"]
+    assert schema["oneOf"][1]["properties"]["beats_per_bar"]["maximum"] == 16
 
 
 def test_versioned_json_schemas_track_python_dataclass_fields() -> None:
@@ -676,6 +677,37 @@ def test_feature_novelty_provider_supports_performance_seconds_without_fabricati
     assert hypotheses[0].clock_domain == "performance_seconds"
     assert hypotheses[0].musical_time == {}
     assert hypotheses[0].payload["performance_time_seconds"] == 4.0
+
+
+def test_feature_novelty_provider_accepts_explicit_non_four_beats_per_bar() -> None:
+    provider = FeatureNoveltyHypothesisProvider(
+        beats_per_bar=7,
+        window_size=2,
+        novelty_threshold=0.2,
+        minimum_interval_beats=0.0,
+    )
+    frames = []
+    for index in range(10):
+        value = 0.1 if index < 7 else 0.9
+        frames.append(
+            {
+                "musical_time": {
+                    "bar": 1 if index < 7 else 2,
+                    "beat": (index % 7) + 1,
+                },
+                "features": {
+                    "audio.rms": value,
+                    "audio.onset": value,
+                },
+            }
+        )
+    hypotheses = provider.analyze(
+        frames,
+        provenance={"analysis_id": "seven-beat-phrase"},
+    )
+    assert hypotheses
+    assert hypotheses[0].musical_time["beat"] == 1.0
+    assert hypotheses[0].musical_time["bar"] == 2
 
 
 def test_feature_novelty_provider_rejects_mixed_clocks_and_unbounded_features() -> None:
