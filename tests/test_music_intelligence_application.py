@@ -237,3 +237,54 @@ def test_application_engine_rebinds_to_recalled_composition_visual_score() -> No
     app.composition = composition
     app._bind_music_intelligence()
     assert app.music_intelligence.score is app.composition.visual_score
+
+def test_application_accepts_audio_hypothesis_with_review_provenance_and_safe_execution() -> None:
+    app, object_id = _app_with_target()
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-accepted-audio",
+            source_type="audio_observation",
+            source_key="rms",
+            source_classes=["offline_analysis_hypothesis"],
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="fade",
+            mode="continuous",
+            input_range=(0.0, 1.0),
+            output_range=(0.0, 1.0),
+            update_rate_hz=30.0,
+        )
+    )
+    hypothesis = AudioObservation(
+        observation_id="offline-rms-hypothesis",
+        source_id="offline-analysis",
+        source_class="offline_analysis_hypothesis",
+        feature="rms",
+        clock_domain="performance_monotonic",
+        timestamp_monotonic=600.0,
+        value=0.75,
+        confidence=0.72,
+        accepted=False,
+        provenance={"method": "offline_rms"},
+    )
+    assert app.submit_audio_observation(
+        hypothesis,
+        now_monotonic=600.01,
+    ) == []
+    assert len(app.composition.visual_score.audio_hypotheses) == 1
+    assert app.composition.get_layer("mapped-object-layer").opacity == 0.4
+
+    cues = app.accept_audio_hypothesis(
+        hypothesis.observation_id,
+        reviewer="operator",
+        now_monotonic=600.02,
+    )
+
+    assert len(cues) == 1
+    accepted = app.composition.visual_score.accepted_audio_hypotheses[0]
+    assert accepted.source_class == "offline_analysis_hypothesis"
+    assert accepted.accepted is True
+    assert accepted.provenance["review_status"] == "accepted"
+    assert accepted.provenance["reviewer"] == "operator"
+    assert app.composition.get_layer("mapped-object-layer").opacity == 0.75
