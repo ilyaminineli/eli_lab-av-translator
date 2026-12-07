@@ -152,8 +152,16 @@ class OffscreenSurfaceLease:
     be used by a QOpenGLContext owned by another thread.
     """
 
-    def __init__(self, surface: Any, gui_thread_id: int) -> None:
+    def __init__(
+        self,
+        surface: Any,
+        gui_thread_id: int,
+        screen: Any | None = None,
+        surface_format: Any | None = None,
+    ) -> None:
         self.surface = surface
+        self.screen = screen
+        self.surface_format = surface_format
         self._gui_thread_id = gui_thread_id
         self._closed = False
         self._active_contexts = 0
@@ -226,7 +234,7 @@ class OffscreenSurfaceLease:
         if not surface.isValid():
             surface.destroy()
             raise RuntimeError("Qt could not create a valid offscreen surface.")
-        return cls(surface, gui_thread_id)
+        return cls(surface, gui_thread_id, screen, surface.format())
 
     @property
     def gui_thread_id(self) -> int:
@@ -340,8 +348,8 @@ class OfflineOpenGLFrameRenderer:
                     "outside the GUI thread."
                 )
             self._qt_context = QOpenGLContext()
-            self._qt_context.setScreen(self.surface.screen())
-            self._qt_context.setFormat(self.surface.format())
+            self._qt_context.setScreen(surface_lease.screen)
+            self._qt_context.setFormat(surface_lease.surface_format)
             if not self._qt_context.create() or not self._qt_context.isValid():
                 raise RuntimeError("Could not create the dedicated offline GL context.")
             actual = self._qt_context.format()
