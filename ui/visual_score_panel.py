@@ -331,9 +331,7 @@ class VisualScorePanel(QWidget):
             self.status.setText("Select an audio hypothesis to accept.")
             return
         try:
-            cues = self.application.music_intelligence.accept_audio_hypothesis(str(data[1]))
-            for cue in cues:
-                self.application._execute_visual_cue(cue)
+            cues = self.application.accept_audio_hypothesis(str(data[1]))
         except (KeyError, TypeError, ValueError) as exc:
             self.status.setText(f"Audio hypothesis not accepted · {exc}")
             return
