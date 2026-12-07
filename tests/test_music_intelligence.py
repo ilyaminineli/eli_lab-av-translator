@@ -167,8 +167,24 @@ def test_event_source_authority_is_preserved_in_visual_cue_priority() -> None:
         now_monotonic=30.0,
     )[0]
 
-    assert authored.priority > imported_cue.priority > hypothesis_cue.priority
+    performer_event = MusicEvent(
+        event_id="performer-event",
+        source_id="performer-midi",
+        source_class="performer",
+        event_type="performer_cue",
+        clock_domain="performance_monotonic",
+        timestamp_monotonic=30.0,
+        payload={"gesture": "accent"},
+    )
+    performer_cue = engine.process_music_event(
+        performer_event,
+        now_monotonic=30.0,
+    )[0]
+
+    assert performer_cue.priority > authored.priority > imported_cue.priority > hypothesis_cue.priority
     assert hypothesis_cue.source_class == "offline_analysis_hypothesis"
+    assert performer_cue.source_class == "performer"
+    assert performer_cue.time_basis == "performance_monotonic"
 
 
 def test_unaccepted_offline_section_hypothesis_stays_reviewable_and_unmapped() -> None:
