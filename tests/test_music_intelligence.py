@@ -326,6 +326,16 @@ def test_schema_rejects_unknown_fields_wrong_types_and_malformed_rewind() -> Non
             replay_policy="per_pass",
         ).normalize()
 
+    with pytest.raises(ValueError, match="must not carry a semantic payload"):
+        music_event(
+            event_id="pause-with-payload",
+            event_kind="transport_pause",
+            source_class="performer_action",
+            clock_domain="immediate",
+            payload={"untrusted": True},
+            replay_policy="never",
+        ).normalize()
+
 
 def test_mapping_contract_rejects_discrete_target_smoothing_and_bad_units() -> None:
     with pytest.raises(ValueError, match="cannot be smoothed"):
