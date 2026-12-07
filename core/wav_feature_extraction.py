@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import math
 import os
 import wave
 from pathlib import Path
@@ -157,7 +156,6 @@ class WavFeatureFrameExtractor:
         band_masks = (low_mask, mid_mask, high_mask)
         output: list[dict[str, Any]] = []
         previous_power: np.ndarray | None = None
-        window_power = float(np.sum(window * window))
 
         for first in range(0, windows.shape[0], self.batch_size):
             batch = np.asarray(
