@@ -389,3 +389,6 @@ C2 remains unaccepted with no matching branch found and all six checklist items 
 `prototypes/m7_c4_detached/context_model.py` defines provisional immutable value records for MusicalContext, AudioObservationContext, VisualCompositionContext, PerceptualContext, ArtistIntentContext, RuntimeContext and RendererIndependentPlanningSnapshot. Each field carries source/clock/identity/confidence/freshness or method information where relevant. VisualObject/Layer identity pairing, lineage references, locks, overrides, freeze scopes, strategy permissions, output/safety profiles, bounded capabilities and planning budgets are validated. The snapshot serializes to a deterministic dictionary and produces a content fingerprint.
 
 This is not a production schema decision and does not import or adapt the current C1/C2/C3 APIs. The richer C4 audio observation record deliberately calls out fields that the current C3 AudioObservation does not yet provide. C4 must not synthesize those fields with guessed confidence or timing during integration.
+
+
+The renderer-independent snapshot also contains a provisional `VisualMemoryContext`: stable work/track/phrase keys, bounded recent entry/decision references and per-horizon capacities. It is a read-only summary of memory references, not the mutable VisualMemory store, and must be captured against the same decision snapshot.
