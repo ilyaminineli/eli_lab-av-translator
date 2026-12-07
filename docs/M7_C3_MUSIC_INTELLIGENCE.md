@@ -97,3 +97,9 @@ The VISUAL SCORE dock exposes the source-value key, numeric ranges, curve, smoot
 A structured SONATA or internal transport adapter can call `Application.submit_sonata_music_event` with event type, authored bar/beat, meter, source/entity ID, optional sequence/duration, confidence, payload and provenance. The method creates a `source_class=authored` MusicEvent and submits it through the same VisualScore mapping/Performance Timeline path. Imported structured records can use `Application.submit_music_event` with `source_class=imported_structured`.
 
 This is an explicit Python/Application adapter boundary; it does not change or reinterpret existing `/eli_lab/v1` OSC addresses. Live OSC routing of semantic SONATA messages requires a separately versioned transport contract and remains distinct from the existing normalized performance-control macro inputs.
+
+### Existing audio-analyser ingress
+
+Existing audio capture/feature-analysis callbacks can publish a bounded snapshot through `Application.submit_audio_feature_snapshot`. The adapter stamps one monotonic capture time, sequence, source ID, window and hop, and turns each supported feature into a typed `AudioObservation`. Optional per-feature normalized values, units and confidence can be supplied. The normal music-intelligence engine then enforces mapping confidence, input units, freshness, threshold/hysteresis, smoothing and update rate before the shared Application mutation boundary runs.
+
+The adapter is an ingress API for the existing analyser; it does not create a second capture worker or clock. When no producer sequence is available, it creates unique observation IDs, so callers should pass the analyser's monotonic sequence when available to preserve duplicate suppression across callback retries.
