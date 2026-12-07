@@ -60,11 +60,11 @@ Available authoring presets:
 
 `generators.materials.apply_material_stages` is a deterministic CPU reference implementation for offline preview and golden-fixture work. It preserves alpha and refuses images above 2,073,600 pixels. It is not called on the live per-frame render path.
 
-The existing `FeedbackEngine` remains the live temporal accumulator. It owns a five-frame ring per compositor/output, stores GPU frames only, supports delay, freeze and reset-generation semantics, and is resized/released with that output's context. `TemporalMaterialHistory` is an additional bounded CPU history helper for offline/reference use; callers must create one instance per output/consumer. The spatial renderer registry is likewise compositor-local: each active spatial Layer owns a distinct renderer and output target, with at most four renderers per output. The spatial renderer map is also compositor-local: each active spatial Layer owns a distinct renderer and output target, with at most four spatial Layer renderers per output.
+The global `FeedbackEngine` remains the post-composition output-level temporal accumulator, with its own five-frame ring per compositor/output. It is separate from the live per-Layer `LayerFeedbackBank`, which stores copied GPU source textures before the global post pass. `TemporalMaterialHistory` and `LayerHistoryBank` are CPU reference utilities, not the live Layer echo/stutter storage. The spatial renderer registry is compositor-local: each active spatial Layer owns a distinct renderer and output target, with at most four renderers per output.
 
 ### Remaining M7-E acceptance
 
-The live compositor now routes one temporal stage per Layer through an output-local GPU `LayerFeedbackBank`. `echo` adds a decayed prior source frame; `stutter` blends toward a selected prior frame. Delay is bounded to 1–5 frames, decay to 0–1, and the Layer panel exposes route settings, capture freeze/resume and reset. Each Compositor has its own GL-context-bound history textures and source framebuffers; source replacement, Layer removal, reset generation, memory pressure and Compositor release all have explicit cleanup paths. The existing CPU `LayerHistoryBank` remains a reference utility and is not the live feedback store.
+The live compositor routes one temporal stage per Layer through an output-local GPU `LayerFeedbackBank`. `echo` adds a decayed prior source frame; `stutter` blends toward a selected prior frame. Delay is bounded to 1–5 frames, decay to 0–1, and the Layer panel exposes route settings, capture freeze/resume and reset. Each Compositor has its own GL-context-bound history textures and source framebuffers; source replacement, Layer removal, reset generation, memory pressure and Compositor release have explicit cleanup paths. Temporary Layer-slot or history-budget pressure produces a capacity warning and retries on later frames; GPU-copy errors are separately cached and fall back to ordinary Layer compositing. The CPU `LayerHistoryBank` remains a reference utility and is not the live feedback store.
 
 Remaining M7-E acceptance is visual rehearsal across representative compositions, confirming stage ordering and mask/alpha behavior, and measuring the cost of multiple temporal Layers on the intended GPU. The separate output-level `FeedbackEngine` remains independent from Layer-routed echo/stutter.
 
@@ -135,7 +135,7 @@ The test suite does not prove shader compilation on every driver, preview/projec
 | Area | Foundation | Remaining evidence |
 |---|---|---|
 | M7-D | deterministic vector geometry patterns | GPU path renderer/field deformation, presets in rehearsal, target-GPU benchmark |
-| M7-E | ordered seeded printmaking stages and bounded history primitives | routed history UI/ownership, live echo acceptance, output lifecycle benchmark |
+| M7-E | live per-Layer GPU echo/stutter routing, delay/decay/freeze/reset, output-local history ownership and ordered printmaking stages | visual rehearsal, temporal-stage ordering/mask-alpha review, multi-Layer GPU cost and output lifecycle acceptance |
 | M7-F | waveform/phase/spectrum/spectrogram data transforms | explicit live sample-window routing and compositor/operator integration |
 | M7-G | GL 3.3 displaced mesh renderer and 2D fallback | native driver/shader checks, dual-output lifecycle and target-GPU measurements |
 
@@ -151,6 +151,10 @@ python benchmarks/validate_m7_gpu.py --iterations 120 --output artifacts/m7-gpu-
 
 This creates two independent headless OpenGL 3.3 contexts on separate worker threads, compiles the compositor and spatial renderer shaders on both, and measures GPU Layer-history copy plus `ctx.finish()` at 1280×720 and 1920×1080. It records the actual vendor, renderer, GL version and per-output median/p95/max copy latency. The JSON report is a GPU microbenchmark, not an end-to-end AVTranslator frame-rate or long-session acceptance result. Run it on the target device and attach the report before closing M7-G.
 
+### Hosted Windows smoke result (not target acceptance)
+
+The hosted Windows runner executed the GPU validation script but both standalone WGL context attempts failed before shader compilation with `wglCreateContextAttribsARB not found`. The JSON report is attached to [Actions run 47805459466](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47805459466). This is a hosted-runner context-creation limitation, not a measurement of the intended Windows GPU. Run the validation command on the actual target device or a self-hosted Windows runner with a working OpenGL 3.3 driver; no GPU performance figures are claimed from the hosted attempt.
+
 ## Reproducible CPU benchmark
 
 Run from the repository root on the target Windows machine:
@@ -159,4 +163,4 @@ Run from the repository root on the target Windows machine:
 python benchmarks/benchmark_m7_materials.py --warmups 3 --repeats 25 --output artifacts/m7-material-benchmark.json
 ```
 
-The report records median/p95 CPU timings and the runner environment for deterministic vector generation and 640×360 signal plates. It explicitly marks GPU rendering as unmeasured. M7-G acceptance still requires a live OpenGL 3.3 context, independent preview/projector render measurements, frame-time distributions, and device/driver details; do not substitute this CPU benchmark for those measurements.
+The report records median/p95 CPU timings and the runner environment for deterministic Bézier path generation, waveform point reduction, phase geometry, spectral magnitude calculation and bounded spectrogram-history appends. It does not render 640×360 signal plates or measure GPU work. It explicitly marks GPU rendering as unmeasured. M7-G acceptance still requires a live OpenGL 3.3 context, independent preview/projector render measurements, frame-time distributions, and device/driver details; do not substitute this CPU benchmark for those measurements.
