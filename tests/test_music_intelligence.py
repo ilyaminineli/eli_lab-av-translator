@@ -31,14 +31,27 @@ def music_event(
     event_id: str = "event-001",
     *,
     event_kind: str = "motif_enter",
-    source_class: str = "authored_fact",
+    source_class: str | None = None,
     clock_domain: str = "bar_beat",
     musical_time: dict[str, int | float] | None = None,
     payload: dict[str, object] | None = None,
     replay_policy: str = "per_pass",
     duplicate_policy: str = "reject",
     confidence: float = 1.0,
+    monotonic_timestamp_seconds: float | None = None,
 ) -> MusicEvent:
+    if source_class is None:
+        source_class = (
+            "performer_action"
+            if event_kind
+            in {
+                "transport_pause",
+                "transport_resume",
+                "transport_rewind",
+                "manual_override",
+            }
+            else "authored_fact"
+        )
     return MusicEvent(
         event_id=event_id,
         source_id="sonic_pi",
@@ -58,6 +71,7 @@ def music_event(
         replay_policy=replay_policy,
         duplicate_policy=duplicate_policy,
         confidence=confidence,
+        monotonic_timestamp_seconds=monotonic_timestamp_seconds,
     )
 
 
