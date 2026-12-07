@@ -5,7 +5,7 @@
 **Producer repository:** `ilyaminineli/sonicpi_eli_lab`  
 **Producer branch:** `feature/m7-c3-sonata-semantic-events`  
 **Producer patch:** `04_LIVE/SEULPIRLEAMBACY/SONATA_expanded.rb`  
-**Producer source revision:** `6c3d9883fd24ddf229b5bb932dc1a520c44c55b9` (verified current head of `feature/m7-c3-sonata-semantic-events`)
+**Producer patch source revision:** `6c3d9883fd24ddf229b5bb932dc1a520c44c55b9` (the code-bearing patch commit); **companion branch documentation head:** `0d2319d259dee40ee2581ded12ac3bf8ea16d9c6` (guide-only follow-up; the patch blob remains `f8d20278d6fc1871bb9788bc9e3940cb6f0c8e1a`)
 
 This is a rehearsal runbook. It does not claim that a Sonic Pi session was run or that raw OSC packets have been captured. The AVTranslator-side synthetic fixture tests route/schema compatibility; the producer must still be exercised in Sonic Pi against a live M7-C3-enabled AVTranslator instance.
 
@@ -39,7 +39,7 @@ The 92 BPM patch does not contain a mid-song tempo change. Tempo-change behaviou
 1. Use a clean AVTranslator checkout on the C3 branch and a clean Sonic Pi checkout on the producer branch.
 2. Record both exact commit SHAs. Do not use a dirty working tree for the acceptance run.
 3. Start AVTranslator and confirm its OSC receiver is listening on 127.0.0.1:57121 (or record the intentional configured host/port).
-4. Confirm the AVTranslator C3 Windows Quality run is green for the C3 commit being rehearsed.
+4. Confirm the final AVTranslator C3 Windows Quality run is green for the commit being rehearsed: [run #47807914676](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807914676), head `7a61e03fe41fba6caa99ea87c989515cac711942`, 153 tests.
 5. Open the SONATA_expanded patch and verify the sample root. Record whether all local sample paths resolve.
 6. Confirm the selected AVTranslator project contains the intended registered VisualMotifs/mapping rules if motif mapping is part of the downstream test. Do not fabricate motif IDs to satisfy the fixture.
 7. Start raw OSC capture before the patch starts; capture address, OSC argument types/values and receive timestamp. Preserve the unmodified capture.
@@ -156,7 +156,7 @@ A missing raw capture, a missing packet, a duplicate accepted identity, a clock 
 | Layer | Status |
 | --- | --- |
 | SONATA producer source bridge | Implemented on separate producer branch |
-| AVTranslator protocol/schema tests | Synthetic fixture and regression suite passed in Windows Quality run #1372 (153 tests); no live trace yet |
+| AVTranslator protocol/schema tests | Synthetic fixture and regression suite passed in Windows Quality run [#47807914676](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807914676) (153 tests); no live trace yet |
 | 384-bar Sonic Pi execution | Not run |
 | Raw OSC packet trace | Not captured |
 | Tempo/pause/resume/rewind probes | Not executed live |
