@@ -352,3 +352,51 @@ def test_perceptual_context_persists_through_project_set_and_embedded_scene(tmp_
     embedded = PerformanceScene(**restored_set["scenes"][0])
     embedded_composition = Composition.from_dict(embedded.snapshot["composition"])
     assert embedded_composition.perceptual_context == composition.perceptual_context
+
+def test_automation_layout_director_holds_when_proposal_breaks_authored_safe_region() -> None:
+    class FixedRandom:
+        def random(self) -> float:
+            return 1.0
+
+        def uniform(self, minimum: float, maximum: float) -> float:
+            return float(maximum)
+
+        def choice(self, values):
+            return values[0]
+
+        def choices(self, values, weights=None, *, cum_weights=None, k=1):
+            return [values[0] for _ in range(k)]
+
+        def gauss(self, mean: float, sigma: float) -> float:
+            return float(mean)
+
+    layer = _layer(
+        "safe-anchor",
+        position=(0.5, 0.5),
+        scale=(0.05, 0.05),
+        role="foreground_anchor",
+    )
+    visual_object = VisualObject.from_layer(layer)
+    automation = AutomationDirector(seed=7)
+    automation.rng = FixedRandom()
+    automation._layers = [layer]
+    context = PerceptualContext(
+        safe_region=(0.45, 0.45, 0.10, 0.10),
+        minimum_safe_region_clearance=1.0,
+        require_safe_region_clearance=True,
+    )
+    automation.set_perceptual_inputs(
+        context,
+        visual_objects={visual_object.object_id: visual_object},
+        width=1920,
+        height=1080,
+    )
+
+    changed = automation._randomize_layout([layer.id], now=10.0)
+
+    assert changed == 0
+    assert layer.position == (0.5, 0.5)
+    assert layer.scale == (0.05, 0.05)
+    assert automation._layout_morphs == {}
+    assert automation._last_perceptual_decision["action"] == "hold"
+    assert automation._last_perceptual_decision["accepted"] is True
