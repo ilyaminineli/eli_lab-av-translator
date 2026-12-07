@@ -38,13 +38,31 @@ ROLES = frozenset(
     }
 )
 ROLE_METRIC_GROUPS = {
-    "foreground": ("foreground_role_fraction", ("foreground_anchor", "foreground_motif")),
-    "midground": ("midground_role_fraction", ("midground_motion", "midground_structure")),
-    "background": ("background_role_fraction", ("background_environment", "background_memory")),
-    "accent": ("accent_role_fraction", ("foreground_accent", "transition_material")),
+    "foreground": (
+        "foreground_role_fraction",
+        ("foreground_anchor", "foreground_motif"),
+    ),
+    "midground": (
+        "midground_role_fraction",
+        ("midground_motion", "midground_structure"),
+    ),
+    "background": (
+        "background_role_fraction",
+        ("background_environment", "background_memory"),
+    ),
+    "accent": (
+        "accent_role_fraction",
+        ("foreground_accent", "transition_material"),
+    ),
     "latent": ("latent_role_fraction", ("latent_object",)),
-    "spatial_boundary": ("spatial_boundary_role_fraction", ("spatial_boundary",)),
-    "negative_space": ("negative_space_role_fraction", ("negative_space",)),
+    "spatial_boundary": (
+        "spatial_boundary_role_fraction",
+        ("spatial_boundary",),
+    ),
+    "negative_space": (
+        "negative_space_role_fraction",
+        ("negative_space",),
+    ),
     "unassigned": ("unassigned_role_fraction", ("unassigned",)),
 }
 ROLE_SALIENCE_WEIGHTS = {
