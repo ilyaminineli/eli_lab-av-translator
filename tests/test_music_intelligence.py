@@ -1442,6 +1442,21 @@ def test_timeline_rejects_duplicate_embedded_music_event_ids() -> None:
                 timeline.add_event(item)
 
 
+def test_music_event_json_ingress_requires_the_full_provenance_contract() -> None:
+    event = music_event().to_dict()
+    assert MusicEvent.from_json(json.dumps(event)).event_id == event["event_id"]
+
+    incomplete = dict(event)
+    incomplete.pop("provenance")
+    with pytest.raises(ValueError, match="required contract fields: provenance"):
+        MusicEvent.from_json(json.dumps(incomplete))
+
+    incomplete = dict(event)
+    incomplete.pop("duplicate_policy")
+    with pytest.raises(ValueError, match="required contract fields: duplicate_policy"):
+        MusicEvent.from_json(json.dumps(incomplete))
+
+
 def test_sonata_music_event_route_is_additive_and_legacy_routes_remain_valid() -> None:
     adapter = OSCProtocolAdapter()
     started = adapter.decode(
