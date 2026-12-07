@@ -1668,6 +1668,11 @@ class Application:
 
     def _receive_music_event(self, event: MusicEvent) -> None:
         """Dispatch now or enqueue on the existing bar/beat timeline cursor."""
+        if event.event_kind == "transport_rewind":
+            # A rewind is a performer/transport command whose musical_time is its
+            # destination, not a score event that can be late relative to the old cursor.
+            self._apply_music_event(event)
+            return
         if event.clock_domain == "performance_seconds":
             self.events.publish(
                 "music.event.pending",
