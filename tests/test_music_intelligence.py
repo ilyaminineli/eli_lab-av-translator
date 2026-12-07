@@ -529,3 +529,37 @@ def test_live_music_and_audio_clock_domains_require_reliable_freshness_anchors()
 
     assert engine.process_audio_observation(observation, now_monotonic=10.0) == []
     assert engine.rejections[-1]["reason"] == "audio_sample_clock_has_no_monotonic_anchor"
+
+def test_mapping_seed_policies_have_distinct_reproducible_scopes() -> None:
+    event_score = VisualScore(score_id="seed-score")
+    event_score.add_mapping_rule(
+        _music_rule(mapping_id="event-seed-rule", seed_policy="source_event")
+    )
+    event_engine = MusicIntelligenceEngine(event_score)
+    event_seed_a = event_engine.process_music_event(
+        _authored_motif_entry("event-seed-A"),
+        now_monotonic=100.0,
+    )[0].seed
+    event_seed_b = event_engine.process_music_event(
+        _authored_motif_entry("event-seed-B"),
+        now_monotonic=100.0,
+    )[0].seed
+    assert event_seed_a != event_seed_b
+
+    composition_score = VisualScore(score_id="seed-score")
+    composition_score.add_mapping_rule(
+        _music_rule(
+            mapping_id="composition-seed-rule",
+            seed_policy="composition_seed_plus_mapping_id",
+        )
+    )
+    composition_engine = MusicIntelligenceEngine(composition_score)
+    composition_seed_a = composition_engine.process_music_event(
+        _authored_motif_entry("composition-seed-A"),
+        now_monotonic=100.0,
+    )[0].seed
+    composition_seed_b = composition_engine.process_music_event(
+        _authored_motif_entry("composition-seed-B"),
+        now_monotonic=100.0,
+    )[0].seed
+    assert composition_seed_a == composition_seed_b
