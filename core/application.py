@@ -233,7 +233,10 @@ class Application:
         self.composition = Composition()
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_operations = VisualCompositionOperations(self.layer_manager)
-        self.visual_pattern_audition = VisualPatternAuditionService(self.layer_manager)
+        self.visual_pattern_audition = VisualPatternAuditionService(
+            self.layer_manager,
+            on_manual_override=self._notify_visual_pattern_manual_override,
+        )
         self.visual_mutation_adapter = VisualMutationAdapter(
             self.layer_manager, self._on_visual_layer_mutated
         )
@@ -274,6 +277,58 @@ class Application:
             layer.generator_type,
             settings,
         )
+
+    def _notify_visual_pattern_manual_override(
+        self,
+        layer_id: str,
+        changed_fields: set[str],
+    ) -> None:
+        """Give a manual grammar audition temporary priority over automation."""
+        layer = self.composition.get_layer(layer_id)
+        if layer is None:
+            raise KeyError(f"Cannot override a removed layer: {layer_id}")
+
+        target_map = {
+            "position": (
+                {"layer.position_x", "layer.position_y"},
+                {"selected_layer.position_x", "selected_layer.position_y"},
+            ),
+            "scale": (
+                {"layer.scale"},
+                {"selected_layer.scale"},
+            ),
+            "rotation": (
+                {"layer.rotation"},
+                {"selected_layer.rotation"},
+            ),
+            "opacity": (
+                {"layer.opacity"},
+                {"selected_layer.opacity"},
+            ),
+        }
+        modifier_targets: set[str] = set()
+        modulation_targets: set[str] = set()
+        for field in changed_fields:
+            local_targets, selected_targets = target_map.get(field, (set(), set()))
+            modifier_targets.update(local_targets)
+            if layer_id == self._selected_layer_id:
+                modulation_targets.update(selected_targets)
+
+        # Cancel a live layout morph/temporary boost on the exact target before
+        # the manual audition writes its candidate values.
+        self.automation.prepare_layer_lock(layer_id)
+        if modifier_targets:
+            self.performance_modifier_engine.notify_manual_override(
+                layer_id,
+                modifier_targets,
+                layer.performance_modifiers,
+                duration_seconds=3.0,
+            )
+        for target_id in modulation_targets:
+            base = self._modulation_base_values.pop(target_id, None)
+            if base is not None:
+                self._set_modulation_target(target_id, base)
+            self.modulation.manual_override(target_id, 3.0)
 
     def _on_visual_layer_mutated(
         self,
