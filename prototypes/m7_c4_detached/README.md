@@ -28,11 +28,13 @@ Requires Python 3.10+ and pytest. The implementation itself uses only the Python
 - commit-time revision, lock and manual-override rechecks;
 - validation of every target before any sandbox write;
 - undo conflict protection, replay fingerprints, decision provenance and complete intent/mode snapshot fingerprints and bounded snapshot/candidate sizes;
-- synthetic Anchor / FragmentField phrase-return proposal, breakdown subtraction and weak-evidence hold scenarios.
+- synthetic Anchor / FragmentField phrase-return proposal, breakdown subtraction and weak-evidence hold scenarios;
+- event-trigger classification for authored music, composition, performer, perceptual and safety changes, while explicitly ignoring raw audio/render frames and requiring Application-owned planning ticks;
+- planning-failure/purity guard that returns a structured retain-last-valid-composition fallback.
 
 ## Current test result
 
-**67 focused prototype tests were confirmed locally before the final planning-fallback slice; five additional fallback tests were added afterward, but their final rerun is unverified.** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
+**98 focused prototype tests passed locally** on 7 December 2026, with `compileall` successful. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence. Ruff was not available in the local prototype environment.
 
 ## Deliberate limitations
 
