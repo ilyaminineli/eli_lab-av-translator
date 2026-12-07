@@ -466,7 +466,6 @@ class OfflineOpenGLFrameRenderer:
         self.close()
 
 
-
 def render_composition_sequence(
     composition: Composition,
     contract: OfflineRenderContract,
