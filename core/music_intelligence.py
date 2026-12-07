@@ -599,7 +599,7 @@ class MappingRule:
             value = _finite_number(source_value, "Mapping source value")
             clamped = max(self.input_min, min(self.input_max, value))
             if self.mode == "gate":
-                mapped = self.output_max if value >= self.input_min else self.output_min
+                mapped = self.output_max if value >= self.input_max else self.output_min
             else:
                 fraction = (clamped - self.input_min) / (self.input_max - self.input_min)
                 mapped = self.output_min + fraction * (self.output_max - self.output_min)
@@ -1147,6 +1147,27 @@ class MusicIntelligenceService:
         self.latest_audio_observation = observation
         return observation
 
+    def _smooth_value(
+        self,
+        rule: MappingRule,
+        value: float,
+        now: float,
+    ) -> float:
+        if rule.smoothing_ms <= 0.0:
+            return value
+        previous = self._smoothing_state.get(rule.rule_id)
+        if previous is None:
+            self._smoothing_state[rule.rule_id] = (value, now)
+            return value
+        previous_value, previous_at = previous
+        elapsed = max(0.0, now - previous_at)
+        alpha = 1.0 - math.exp(
+            -elapsed / max(0.001, rule.smoothing_ms / 1000.0)
+        )
+        smoothed = previous_value + alpha * (value - previous_value)
+        self._smoothing_state[rule.rule_id] = (smoothed, now)
+        return smoothed
+
     def apply_event_mappings(
         self,
         event: MusicEvent,
@@ -1154,7 +1175,11 @@ class MusicIntelligenceService:
         visual_motif_ids: set[str] | None = None,
         now: float | None = None,
     ) -> list[MusicMappingResult]:
-        current = time.monotonic() if now is None else float(now)
+        current = (
+            time.monotonic()
+            if now is None
+            else _finite_number(now, "Mapping timestamp", 0.0)
+        )
         candidates: list[tuple[int, MappingRule, str, float]] = []
         motifs = visual_motif_ids or set()
         for index, rule in enumerate(self.score.mapping_rules):
@@ -1165,7 +1190,11 @@ class MusicIntelligenceService:
                 source_value = None
                 if rule.mode != "trigger":
                     source_value = _read_path(event.payload, rule.source_field)
-                value = rule.map_value(source_value)
+                value = self._smooth_value(
+                    rule,
+                    rule.map_value(source_value),
+                    current,
+                )
             except (KeyError, TypeError, ValueError):
                 continue
             if rule.target_kind == "visual_motif" and target_id not in motifs:
@@ -1174,7 +1203,11 @@ class MusicIntelligenceService:
         return self._resolve_mappings(candidates, event=event, now=current)
 
     def apply_audio_mappings(self, *, now: float | None = None) -> list[MusicMappingResult]:
-        current = time.monotonic() if now is None else float(now)
+        current = (
+            time.monotonic()
+            if now is None
+            else _finite_number(now, "Audio mapping timestamp", 0.0)
+        )
         observation = self.latest_audio_observation
         if observation is None or not observation.fresh(current):
             return []
@@ -1187,15 +1220,11 @@ class MusicIntelligenceService:
             age_ms = max(0.0, (current - observation.monotonic_timestamp_seconds) * 1000.0)
             if rule.latency_ms > 0.0 and age_ms > rule.latency_ms:
                 continue
-            value = rule.map_value(observation.features[rule.feature_id])
-            if rule.smoothing_ms > 0.0:
-                previous = self._smoothing_state.get(rule.rule_id)
-                if previous is not None:
-                    previous_value, previous_at = previous
-                    dt = max(0.0, current - previous_at)
-                    alpha = 1.0 - math.exp(-dt / max(0.001, rule.smoothing_ms / 1000.0))
-                    value = previous_value + alpha * (value - previous_value)
-                self._smoothing_state[rule.rule_id] = (value, current)
+            value = self._smooth_value(
+                rule,
+                rule.map_value(observation.features[rule.feature_id]),
+                current,
+            )
             candidates.append((index, rule, rule.target_id, value))
         synthetic = MusicEvent(
             event_id=f"audio-{int(observation.monotonic_timestamp_seconds * 1000)}",
