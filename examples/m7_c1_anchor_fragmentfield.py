@@ -210,9 +210,53 @@ def run_sequence() -> dict[str, object]:
     if not audition_restored:
         raise RuntimeError("Fragment gesture audition did not restore its baseline.")
 
-    # Breakdown: conceal the fragments using the ordinary LayerManager contract.
-    for layer in fractured.created_layers:
-        manager.update_layer(layer.id, visible=False)
+    # Breakdown: the authored second pattern step is placed on the existing
+    # bar/beat timeline at bar 3, beat 1. Each fragment receives a bounded fade
+    # event, so pause/rewind remains the PerformanceTimeline's responsibility.
+    breakdown_step = next(
+        step
+        for step in composition.get_visual_pattern("pattern-fragment-field").steps
+        if step.step_id == "step-conceal"
+    )
+    breakdown_events = []
+    for index, layer in enumerate(fractured.created_layers):
+        visual_event = VisualEvent(
+            event_type="fade",
+            object_id=layer.visual_object_id,
+            time_domain="bar_beat",
+            position={"bar": 3, "beat": 1},
+            payload={
+                "opacity": 0.12,
+                "pattern_id": "pattern-fragment-field",
+                "step_id": breakdown_step.step_id,
+            },
+            source_id="pattern-fragment-field",
+            event_id=f"fragment-breakdown-{index + 1:02d}",
+        )
+        timeline_event = PerformanceTimelineEvent(
+            event_id=f"timeline-fragment-breakdown-{index + 1:02d}",
+            bar=3,
+            beat=1,
+            event_type="visual_event",
+            label=f"Fragment breakdown {index + 1:02d}",
+            payload={"event": visual_event.to_dict()},
+        )
+        timeline.add_event(timeline_event)
+        breakdown_events.append(timeline_event)
+
+    breakdown_due = timeline.tick(3, 1, 4)
+    if len(breakdown_due) != len(fractured.created_layers):
+        raise RuntimeError("The authored FragmentField breakdown events did not fire.")
+    for timeline_event in breakdown_due:
+        if timeline_event.event_type != "visual_event":
+            raise RuntimeError("Unexpected timeline event in FragmentField breakdown.")
+        executed, message = operations.execute_visual_event(
+            VisualEvent.from_dict(timeline_event.payload["event"])
+        )
+        if not executed:
+            raise RuntimeError(f"Fragment breakdown event failed: {message}")
+    if any(layer.opacity > 0.12 for layer in fractured.created_layers):
+        raise RuntimeError("The FragmentField breakdown did not reduce fragment opacity.")
 
     return_rules = [
         VisualVariationRule(
@@ -266,6 +310,7 @@ def run_sequence() -> dict[str, object]:
         "entry_event_id": due[0].payload["event"]["event_id"],
         "locked_mutation_rejected": locked_mutation_rejected,
         "audition_restored": audition_restored,
+        "breakdown_event_count": len(breakdown_due),
         "anchor_visible": composition.get_layer(anchor_layer.id).visible,
         "fragment_count": len(fractured.created_layers),
     }
