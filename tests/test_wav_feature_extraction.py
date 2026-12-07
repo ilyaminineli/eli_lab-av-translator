@@ -210,6 +210,51 @@ def test_pcm_wav_extractor_enforces_channel_sample_rate_and_frame_limits(
         extractor.extract_file(long_enough)
 
 
+def test_pcm_decoder_supports_8_and_32_bit_integer_samples() -> None:
+    decoded_8 = WavFeatureFrameExtractor._decode_pcm(
+        bytes((0, 128, 255)),
+        1,
+        1,
+    )
+    assert decoded_8.tolist() == pytest.approx([-1.0, 0.0, 127.0 / 128.0])
+
+    decoded_32 = WavFeatureFrameExtractor._decode_pcm(
+        struct.pack("<iii", -2147483648, 0, 2147483647),
+        4,
+        1,
+    )
+    assert decoded_32.tolist() == pytest.approx(
+        [-1.0, 0.0, 2147483647.0 / 2147483648.0]
+    )
+
+
+def test_pcm_wav_extractor_detects_a_truncated_data_chunk(tmp_path) -> None:
+    path = tmp_path / "truncated.wav"
+    _write_pcm_wav(path, samples=[1000] * 4096)
+    path.write_bytes(path.read_bytes()[:-32])
+
+    with pytest.raises(ValueError, match="ended before its declared sample count"):
+        WavFeatureFrameExtractor(
+            frame_size=512,
+            hop_size=256,
+        ).extract_file(path)
+
+
+def test_pcm_wav_extractor_checks_header_frame_limit_before_reading_audio(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    path = tmp_path / "header-cap.wav"
+    _write_pcm_wav(path, samples=[0] * 8192)
+
+    monkeypatch.setattr(wav_module, "MAX_FEATURE_FRAMES", 4)
+    with pytest.raises(ValueError, match="feature frames"):
+        WavFeatureFrameExtractor(
+            frame_size=256,
+            hop_size=64,
+        ).extract_file(path)
+
+
 def test_pcm_wav_extractor_rejects_unsupported_sample_width() -> None:
     with pytest.raises(ValueError, match="Only 8-, 16-, 24- and 32-bit"):
         WavFeatureFrameExtractor._decode_pcm(b"bad", 5, 1)
