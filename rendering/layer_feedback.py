@@ -111,6 +111,10 @@ class LayerFeedbackBank:
         history = self._histories[oldest[1]]
         self._release_frame(history.frames.popleft())
         if not history.frames:
+            if history.source_framebuffer is not None:
+                history.source_framebuffer.release()
+                history.source_framebuffer = None
+            history.source_glo = None
             self._histories.pop(oldest[1], None)
         return True
 
@@ -206,12 +210,9 @@ class LayerFeedbackBank:
     def invalidate_source(self, source: Any) -> None:
         """Release cached source FBOs before the attached source texture is replaced."""
         source_glo = int(source.glo)
-        for history in self._histories.values():
+        for layer_id, history in tuple(self._histories.items()):
             if history.source_glo == source_glo:
-                if history.source_framebuffer is not None:
-                    history.source_framebuffer.release()
-                history.source_framebuffer = None
-                history.source_glo = None
+                self.reset(layer_id)
 
     def prune(self, active_layer_ids: set[str]) -> None:
         active = {str(value) for value in active_layer_ids}
