@@ -163,6 +163,22 @@ class PerceptualContext:
         if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
             raise ValueError("Perceptual context revision must be a non-negative integer.")
 
+    @property
+    def has_authored_constraints(self) -> bool:
+        return any(
+            (
+                self.density_min > 0.0,
+                self.density_max < 1.0,
+                self.attention_mode != "unconstrained",
+                self.minimum_negative_space > 0.0,
+                self.maximum_motion_activity < 1.0,
+                self.minimum_contrast_ratio is not None,
+                self.maximum_contrast_ratio is not None,
+                self.require_safe_region_clearance,
+                self.maximum_foreground_figures > 0,
+            )
+        )
+
     def to_dict(self) -> dict[str, Any]:
         self.normalize()
         return {"schema_version": PERCEPTUAL_CONTEXT_SCHEMA_VERSION, **asdict(self)}
@@ -342,12 +358,19 @@ class VisualPerceptionEngine:
         width = max(1, int(getattr(composition, "width", 1920)))
         height = max(1, int(getattr(composition, "height", 1080)))
         background = getattr(composition, "background", "#000000")
+        raw_context = getattr(composition, "perceptual_context", None)
+        context = (
+            raw_context
+            if isinstance(raw_context, PerceptualContext)
+            else PerceptualContext.from_dict(raw_context)
+        )
         return self.analyze_layers(
             layers,
             visual_objects=visual_objects,
             width=width,
             height=height,
             background=background,
+            safe_region=context.safe_region,
         )
 
     def analyze_layers(
@@ -436,7 +459,6 @@ class VisualPerceptionEngine:
             visible_width = max(0.0, min(1.0, box["right"]) - max(0.0, box["left"]))
             visible_height = max(0.0, min(1.0, box["bottom"]) - max(0.0, box["top"]))
             visible_area = visible_width * visible_height
-            offscreen = max(0.0, min(1.0, 1.0 - visible_area / max(0.001, box["area"])))
             scale_activity = min(
                 1.0,
                 0.5 * (
@@ -451,6 +473,7 @@ class VisualPerceptionEngine:
             )
 
             settings = getattr(layer, "generator_settings", {})
+            layer_contrasts: list[float] = []
             if isinstance(settings, dict):
                 proxy = self._texture_proxy(settings, is_text)
                 if proxy is not None:
@@ -464,11 +487,11 @@ class VisualPerceptionEngine:
                         if luminance is not None:
                             color_luminances.append(luminance)
                             if background_luminance is not None:
-                                contrast_values.append(_contrast(luminance, background_luminance))
+                                contrast = _contrast(luminance, background_luminance)
+                                contrast_values.append(contrast)
+                                layer_contrasts.append(contrast)
             if is_text:
-                text_luminance = (
-                    max(contrast_values[-2:], default=3.0) if contrast_values else 3.0
-                )
+                text_luminance = max(layer_contrasts, default=3.0)
                 legibility = (
                     box["opacity"]
                     * min(1.0, max(0.0, (scale_y - 0.01) / 0.08))
@@ -762,3 +785,8 @@ class VisualPerceptionEngine:
             ),
             reverse=True,
         )
+
+    @staticmethod
+    def has_meaningful_intent(context: PerceptualContext) -> bool:
+        context.normalize()
+        return context.has_authored_constraints
