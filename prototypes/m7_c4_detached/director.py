@@ -613,13 +613,13 @@ class CandidateSession:
         self._require_valid()
         if self.status != CandidateStatus.ACCEPTED:
             raise CandidateTransitionError("Candidate must be accepted before commit.")
+        if state.revision != self.candidate.base_revision:
+            self.status = CandidateStatus.EXPIRED
+            raise CandidateCommitError("Composition revision changed after proposal.")
         if self.candidate.kind == "hold":
             self._commit_revision = state.revision
             self.status = CandidateStatus.COMMITTED
             return
-        if state.revision != self.candidate.base_revision:
-            self.status = CandidateStatus.EXPIRED
-            raise CandidateCommitError("Composition revision changed after proposal.")
 
         # Validate every target before writing any target: failure is all-or-nothing.
         targets: list[tuple[SandboxObject, ParameterChange]] = []
