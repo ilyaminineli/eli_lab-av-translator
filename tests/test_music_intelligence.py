@@ -426,6 +426,42 @@ def test_acceptance_is_preserved_when_hypothesis_is_late_for_live_dispatch() -> 
     assert observed["status"]["dispatch_error"] == observed["dispatch"]["message"]
 
 
+def test_manual_override_event_requires_performer_provenance_and_never_replays() -> None:
+    event = MusicEvent(
+        event_id="manual-hold",
+        source_id="performer",
+        source_class="performer_action",
+        event_kind="manual_override",
+        payload={"target_id": "master.brightness", "active": True},
+        clock_domain="immediate",
+        replay_policy="never",
+    )
+    event.normalize()
+    assert event.payload == {"target_id": "master.brightness", "active": True}
+
+    with pytest.raises(ValueError, match="performer actions"):
+        MusicEvent(
+            event_id="bad-manual-hold",
+            source_id="sonic_pi",
+            source_class="authored_fact",
+            event_kind="manual_override",
+            payload={"target_id": "master.brightness", "active": True},
+            clock_domain="immediate",
+            replay_policy="never",
+        ).normalize()
+
+    with pytest.raises(ValueError, match="non-replayable"):
+        MusicEvent(
+            event_id="replayable-manual-hold",
+            source_id="performer",
+            source_class="performer_action",
+            event_kind="manual_override",
+            payload={"target_id": "master.brightness", "active": False},
+            clock_domain="immediate",
+            replay_policy="per_pass",
+        ).normalize()
+
+
 def test_manual_override_blocks_automatic_mapping() -> None:
     service = MusicIntelligenceService()
     service.add_mapping_rule(motif_mapping())
