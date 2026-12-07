@@ -1411,11 +1411,17 @@ class Application:
         elif cue.action == "move":
             position = payload.get("position")
             if not isinstance(position, (list, tuple)) or len(position) != 2:
-                return False, "mapped move requires a bounded x/y position"
-            coordinates = tuple(float(value) for value in position)
-            if not all(math.isfinite(value) and -4.0 <= value <= 4.0 for value in coordinates):
+                position = tuple(layer.position)
+            coordinates = [float(value) for value in position]
+            axis = str(payload.get("axis", "")).strip().lower()
+            if cue.value is not None and axis in {"x", "y"}:
+                coordinates[0 if axis == "x" else 1] = float(cue.value)
+            if len(coordinates) != 2 or not all(
+                math.isfinite(value) and -4.0 <= value <= 4.0
+                for value in coordinates
+            ):
                 return False, "mapped move coordinates are outside [-4, 4]"
-            changes = {"position": coordinates}
+            changes = {"position": tuple(coordinates)}
         elif cue.action == "rotate":
             rotation = float(cue.value if cue.value is not None else payload.get("rotation", 0.0))
             if not math.isfinite(rotation) or not -3600.0 <= rotation <= 3600.0:
