@@ -130,6 +130,49 @@ def test_role_distribution_is_authored_metadata_not_inferred_from_luminance():
     assert context.get("foreground_role_fraction").source == "visual_object_role_metadata"
 
 
+def test_all_twelve_c1_visual_roles_map_to_disjoint_perceptual_groups():
+    roles = [
+        "foreground_anchor",
+        "foreground_accent",
+        "foreground_motif",
+        "midground_motion",
+        "midground_structure",
+        "background_environment",
+        "background_memory",
+        "transition_material",
+        "spatial_boundary",
+        "latent_object",
+        "negative_space",
+        "unassigned",
+    ]
+    context = estimate_perceptual_context(
+        _snapshot(
+            [
+                _object(f"role-{index}", role=role)
+                for index, role in enumerate(roles)
+            ]
+        ),
+        now_monotonic_seconds=100.1,
+    )
+
+    expected = {
+        "foreground_role_fraction": 2 / 12,
+        "midground_role_fraction": 2 / 12,
+        "background_role_fraction": 2 / 12,
+        "accent_role_fraction": 2 / 12,
+        "latent_role_fraction": 1 / 12,
+        "spatial_boundary_role_fraction": 1 / 12,
+        "negative_space_role_fraction": 1 / 12,
+        "unassigned_role_fraction": 1 / 12,
+    }
+    for metric_id, value in expected.items():
+        assert context.get(metric_id).value == pytest.approx(value)
+    assert sum(
+        context.get(metric_id).value
+        for metric_id in expected
+    ) == pytest.approx(1.0)
+
+
 def test_completely_offscreen_and_invisible_objects_do_not_contribute():
     snapshot = _snapshot(
         [
