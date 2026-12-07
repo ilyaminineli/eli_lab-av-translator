@@ -592,6 +592,104 @@ def _union_and_overlap_area(
     return min(1.0, union_area), min(1.0, overlap_area)
 
 
+def sample_rgba_frame(
+    *,
+    source_id: str,
+    rgba_bytes: bytes | bytearray | memoryview,
+    source_width: int,
+    source_height: int,
+    captured_at_monotonic_seconds: float,
+    confidence: float,
+    previous_rgba_bytes: bytes | bytearray | memoryview | None = None,
+    grid_width: int = MAX_RASTER_GRID_WIDTH,
+    grid_height: int = MAX_RASTER_GRID_HEIGHT,
+) -> PerceptualRasterEvidence:
+    """Downsample an already-copied, display-composited RGBA8 frame to CPU evidence.
+
+    This function does not capture a frame, access Qt/GL, own a buffer, or schedule work.
+    The existing output owner is responsible for copying the intended output into RGBA8
+    bytes away from the render thread and supplying the measured confidence.
+    """
+    for name, value in (
+        ("source_width", source_width),
+        ("source_height", source_height),
+        ("grid_width", grid_width),
+        ("grid_height", grid_height),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"{name} must be an integer.")
+    if not 1 <= source_width <= 16384 or not 1 <= source_height <= 16384:
+        raise ValueError("RGBA source dimensions must be within 1..16384.")
+    if not 1 <= grid_width <= MAX_RASTER_GRID_WIDTH:
+        raise ValueError("Raster grid width is outside its permitted bound.")
+    if not 1 <= grid_height <= MAX_RASTER_GRID_HEIGHT:
+        raise ValueError("Raster grid height is outside its permitted bound.")
+    if grid_width * grid_height > MAX_RASTER_SAMPLES:
+        raise ValueError("Raster grid exceeds the sample budget.")
+
+    expected_bytes = source_width * source_height * 4
+    current = memoryview(rgba_bytes)
+    if current.nbytes != expected_bytes:
+        raise ValueError("RGBA8 frame byte count does not match source dimensions.")
+    previous: memoryview | None = None
+    if previous_rgba_bytes is not None:
+        previous = memoryview(previous_rgba_bytes)
+        if previous.nbytes != expected_bytes:
+            raise ValueError("Previous RGBA8 frame byte count does not match current dimensions.")
+
+    def to_linear(channel: int) -> float:
+        value = channel / 255.0
+        return (
+            value / 12.92
+            if value <= 0.04045
+            else ((value + 0.055) / 1.055) ** 2.4
+        )
+
+    luminance: list[float] = []
+    motion: list[float] = []
+    for row in range(grid_height):
+        y = min(
+            source_height - 1,
+            int((row + 0.5) * source_height / grid_height),
+        )
+        for column in range(grid_width):
+            x = min(
+                source_width - 1,
+                int((column + 0.5) * source_width / grid_width),
+            )
+            offset = (y * source_width + x) * 4
+            red = to_linear(current[offset])
+            green = to_linear(current[offset + 1])
+            blue = to_linear(current[offset + 2])
+            value = (
+                0.2126 * red
+                + 0.7152 * green
+                + 0.0722 * blue
+            )
+            luminance.append(value)
+            if previous is not None:
+                old_red = to_linear(previous[offset])
+                old_green = to_linear(previous[offset + 1])
+                old_blue = to_linear(previous[offset + 2])
+                old_value = (
+                    0.2126 * old_red
+                    + 0.7152 * old_green
+                    + 0.0722 * old_blue
+                )
+                motion.append(abs(value - old_value))
+
+    return PerceptualRasterEvidence(
+        source_id=source_id,
+        width=grid_width,
+        height=grid_height,
+        resolution=(source_width, source_height),
+        luminance_samples=tuple(luminance),
+        motion_samples=tuple(motion),
+        confidence=confidence,
+        captured_at_monotonic_seconds=captured_at_monotonic_seconds,
+    )
+
+
 def _grid_edge_activity(evidence: PerceptualRasterEvidence) -> float:
     values = evidence.luminance_samples
     width, height = evidence.width, evidence.height
