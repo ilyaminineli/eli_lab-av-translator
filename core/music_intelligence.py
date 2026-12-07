@@ -7,7 +7,6 @@ from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
 from typing import Any
 from uuid import uuid4
-
 MUSIC_EVENT_SCHEMA_VERSION = 1
 AUDIO_OBSERVATION_SCHEMA_VERSION = 1
 MAPPING_RULE_SCHEMA_VERSION = 1

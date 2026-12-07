@@ -7,7 +7,6 @@ import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from typing import Any
-
 PERCEPTUAL_CONTEXT_SCHEMA_VERSION = 1
 PERCEPTUAL_METRIC_SCHEMA_VERSION = 1
 PERCEPTUAL_TARGET_SCHEMA_VERSION = 1

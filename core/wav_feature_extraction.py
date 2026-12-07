@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-
 MAX_WAV_BYTES = 256 * 1024 * 1024
 MAX_FEATURE_FRAMES = 20_000
 MAX_CHANNELS = 8
