@@ -651,8 +651,8 @@ class MusicIntelligenceService:
             self._seen_event_ids[(event.source_id, event.event_id)] = None
         while len(self._seen_event_ids) > MAX_SEEN_EVENT_IDS:
             self._seen_event_ids.popitem(last=False)
-        self._once_replayed_ids.clear()
-        self._pass_replayed_ids.clear()
+        self._execution_counts.clear()
+        self._executed_this_pass.clear()
         self._pass_index = 0
         self._smoothing_state.clear()
         self._recent_results.clear()
@@ -740,6 +740,8 @@ class MusicIntelligenceService:
         index = next((i for i, item in enumerate(self.score.hypotheses) if item.hypothesis_id == hypothesis_id), None)
         if index is None:
             raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
+        if self.score.hypotheses[index].status != "pending":
+            raise ValueError("Only pending offline hypotheses can be edited.")
         values = self.score.hypotheses[index].to_dict()
         for key in ("event_kind", "payload", "confidence", "evidence", "provenance", "clock_domain", "musical_time"):
             if key in changes:
@@ -762,6 +764,17 @@ class MusicIntelligenceService:
         item = next((value for value in self.score.hypotheses if value.hypothesis_id == hypothesis_id), None)
         if item is None:
             raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
+        existing = next(
+            (
+                value
+                for value in self.score.events
+                if value.source_id == "offline_analysis"
+                and value.event_id == item.hypothesis_id
+            ),
+            None,
+        )
+        if existing is not None:
+            return existing
         event = item.to_music_event()
         promoted = self.ingest(event, received_at=received_at)
         if promoted is None:
