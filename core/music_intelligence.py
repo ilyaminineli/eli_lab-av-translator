@@ -357,6 +357,8 @@ class MusicEvent:
         if self.event_kind == "audio_feature":
             if self.source_class != "live_audio_observation":
                 raise ValueError("Audio feature events must be live audio observations.")
+            if self.clock_domain != "immediate":
+                raise ValueError("Live audio feature events must use the immediate clock.")
             feature_id = self.payload.get("feature_id")
             if not isinstance(feature_id, str) or feature_id not in AUDIO_FEATURE_IDS:
                 raise ValueError("Audio feature event needs a supported feature_id.")
@@ -404,10 +406,10 @@ class MusicEvent:
             if len(encoded) > MAX_EVENT_JSON_BYTES:
                 raise ValueError("Music event OSC payload exceeds the 8 KiB limit.")
             value = json.loads(raw)
-        except ValueError:
-            raise
         except (json.JSONDecodeError, UnicodeError) as exc:
             raise ValueError("Music event OSC payload is not valid UTF-8 JSON.") from exc
+        except ValueError:
+            raise
         return cls.from_dict(value)
 
 
