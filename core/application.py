@@ -72,8 +72,8 @@ from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEv
 from core.performance_transport import InternalTransport, Quantization
 from core.project_manager import ProjectManager
 from core.scene_profiles import SceneProfile, SceneProfileRegistry
-from core.visual_model import VisualEvent
 from core.visual_audition import build_visual_pattern_audition
+from core.visual_model import VisualEvent
 from core.visual_mutation_adapter import VisualMutationAdapter
 from core.visual_operations import VisualOperationEngine
 from core.visual_perception import VisualPerceptionEngine
