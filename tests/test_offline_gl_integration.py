@@ -1,13 +1,43 @@
 from __future__ import annotations
 
 import os
+import struct
+import zlib
 
+import numpy as np
 import pytest
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ELI_LAB_RUN_OFFSCREEN_GL_TESTS") != "1",
     reason="Set ELI_LAB_RUN_OFFSCREEN_GL_TESTS=1 on a Windows OpenGL 3.3 test host.",
 )
+
+
+def _decode_rgba8_png(payload: bytes) -> np.ndarray:
+    assert payload.startswith(b"\x89PNG\r\n\x1a\n")
+    offset = 8
+    compressed = bytearray()
+    width = height = 0
+    while offset < len(payload):
+        chunk_size = struct.unpack(">I", payload[offset : offset + 4])[0]
+        chunk_type = payload[offset + 4 : offset + 8]
+        chunk_data = payload[offset + 8 : offset + 8 + chunk_size]
+        if chunk_type == b"IHDR":
+            width, height = struct.unpack(">II", chunk_data[:8])
+        elif chunk_type == b"IDAT":
+            compressed.extend(chunk_data)
+        offset += chunk_size + 12
+
+    decoded = zlib.decompress(bytes(compressed))
+    stride = width * 4
+    rows = []
+    for row_index in range(height):
+        row_start = row_index * (stride + 1)
+        assert decoded[row_start] == 0
+        rows.append(decoded[row_start + 1 : row_start + 1 + stride])
+    return np.frombuffer(b"".join(rows), dtype=np.uint8).reshape(
+        (height, width, 4)
+    )
 
 
 def test_real_offscreen_composition_rerender_is_pixel_identical(tmp_path) -> None:
@@ -30,7 +60,7 @@ def test_real_offscreen_composition_rerender_is_pixel_identical(tmp_path) -> Non
             source_type="generator",
             generator_type="geometry",
             generator_settings={
-                "pattern": "rings",
+                "pattern": "spiral",
                 "primary_color": "#E8E4DA",
                 "secondary_color": "#8678A8",
                 "density": 12,
@@ -65,9 +95,13 @@ def test_real_offscreen_composition_rerender_is_pixel_identical(tmp_path) -> Non
         assert first.completed_frames == second.completed_frames == 3
         for frame_index in range(contract.start_frame, contract.start_frame + 3):
             name = f"frame_{frame_index:06d}.png"
-            assert (first.output_dir / name).read_bytes() == (
-                second.output_dir / name
-            ).read_bytes()
+            first_png = (first.output_dir / name).read_bytes()
+            second_png = (second.output_dir / name).read_bytes()
+            first_pixels = _decode_rgba8_png(first_png)
+            second_pixels = _decode_rgba8_png(second_png)
+            assert first_png == second_png
+            assert np.unique(first_pixels.reshape(-1, 4), axis=0).shape[0] > 1
+            assert np.array_equal(first_pixels, second_pixels)
     finally:
         surface.close()
         # Keep the GUI application alive through surface destruction.
