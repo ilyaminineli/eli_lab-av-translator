@@ -428,10 +428,8 @@ class OfflineHypothesis:
     evidence: dict[str, Any] = field(default_factory=dict)
     provenance: dict[str, Any] = field(default_factory=dict)
     status: str = "pending"
-    clock_domain: str = "bar_beat"
-    musical_time: dict[str, int | float] = field(
-        default_factory=lambda: {"bar": 1, "beat": 1.0}
-    )
+    clock_domain: str = ""
+    musical_time: dict[str, int | float] = field(default_factory=dict)
     performance_time_seconds: float | None = None
 
     def normalize(self) -> None:
