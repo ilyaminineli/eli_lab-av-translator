@@ -734,6 +734,7 @@ def test_visual_score_ingress_queue_is_bounded_and_reports_dropped_inputs() -> N
 
     assert len(app._pending_visual_score_inputs) == MAX_PENDING_VISUAL_SCORE_INPUTS
     assert app._dropped_visual_score_inputs == 3
+    assert app._pending_visual_score_inputs[0][1].event_id == "queued-event-3"
     assert app.drain_pending_visual_score_inputs(max_items=1) == 1
     overflow_events = [
         payload
