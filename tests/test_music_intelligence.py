@@ -310,6 +310,7 @@ def test_audio_feature_mapping_is_fresh_unit_aware_and_non_semantic() -> None:
             source_unit="normalized_amplitude",
             target_unit="normalized_parameter",
             feature_id="audio.rms",
+            clock_domain="immediate",
             input_min=0.0,
             input_max=1.0,
             output_min=0.2,
