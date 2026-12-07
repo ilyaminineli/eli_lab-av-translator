@@ -409,7 +409,9 @@ class MusicEvent:
                 raise ValueError("Music event OSC payload exceeds the 8 KiB limit.")
             value = json.loads(raw)
         except (json.JSONDecodeError, UnicodeError) as exc:
-            raise ValueError("Music event OSC payload is not valid UTF-8 JSON; expected valid JSON.") from exc
+            raise ValueError(
+                "Music event OSC payload is not valid UTF-8 JSON; expected valid JSON."
+            ) from exc
         except ValueError:
             raise
         return cls.from_dict(value)
