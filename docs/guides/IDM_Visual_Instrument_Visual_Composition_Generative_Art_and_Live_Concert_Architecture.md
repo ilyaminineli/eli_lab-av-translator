@@ -2643,6 +2643,104 @@ Observable conditions required for release.
 
 ---
 
+# Part XXI — From visual-instrument doctrine to AVTranslator implementation
+
+This part translates the general principles in Volume 11 into a concrete development direction for eli_lab AVTranslator. It does not replace the visual ontology, safety rules, feature-specification template or artistic principles defined earlier.
+
+## 102. Product direction: an authored visual composition instrument
+
+AVTranslator should evolve into an IDM-oriented audiovisual composition instrument. It should understand enough about the work to create recurring identity, memory, phrase-level development, scene-level attention and long-range form. It must remain directly performable by an artist.
+
+The product decision is **one authored visual composition and score with two execution modes**:
+
+- Live mode evaluates the work against transport/event time, with strict frame budgets, low latency, immediate performer override, multi-output safety and recoverable degradation.
+- Offline music-video mode evaluates the same work at exact project times or frames, with shot/camera authoring, deterministic rerender, a separate render queue and synchronized audio/video export.
+
+The modes share semantic records and authored intent. They may have different schedulers, resource policies and GPU contexts. Offline rendering must not destabilise live mode.
+
+## 103. AV Maestro: a hierarchical visual director
+
+AV Maestro is the proposed name for the composition-aware direction layer. It is not a requirement to use an LLM in the live path. Its intelligence comes first from structured state, explicit visual grammar, candidate generation, perceptual evaluation, memory and artist-controlled commitment.
+
+It reasons across work/show, track/movement, section, phrase/cycle and object/frame scales. High-level decisions update on meaningful structural events, performer actions, scene transitions or a bounded planning tick. Rendering itself remains predictable and inexpensive.
+
+A planning snapshot combines MusicalContext, AudioObservationContext, VisualCompositionContext, PerceptualContext, ArtistIntentContext, RuntimeContext and VisualMemory. It is data-only and contains no Qt or GPU resources.
+
+## 104. Visual memory
+
+Maintain three horizons:
+
+- Immediate: current phrase, active gestures, pending transitions and temporary overrides.
+- Track: prior motif appearances, scene returns, omissions, transformations, section history and density trajectory.
+- Work: authored VisualIdentity, preferred motif families, reusable rules, constraints and relationships among tracks or movements.
+
+Memory enables return with meaningful difference. A motif may return with a changed material or spatial role while preserving defining invariants. An interrupted return may deliberately omit an expected component. Object destruction does not erase lineage or the identity of a surviving gesture.
+
+Motif membership is authored semantic data. Never infer it from visual similarity, naming or generator configuration.
+
+## 105. Musical facts and audio observations
+
+A director must distinguish:
+
+- **Musical fact:** explicitly supplied score, transport, authored marker, SONATA event, MIDI event or performer-authored structure.
+- **Audio observation:** a measured property of an audio signal with source, time, analysis window, freshness and confidence.
+- **Visual intention:** an authored or generated desired compositional action.
+- **Visual estimate:** an estimate of likely rendered/perceptual outcome, not an objective fact about every display or viewer.
+
+Use structured music data as the authoritative source when available. Offline analysis may propose editable hypotheses. Live low-level features may modulate bounded parameters, but must not silently become claims about musical form. Every event/observation declares source identity and clock domain; musical time is not interchangeable with frame time.
+
+## 106. Candidate generation and commitment
+
+A direction decision interprets the source and confidence, forms VisualIntent, generates bounded candidates, rejects candidates that violate safety/locks/contracts/timing/assets/resource budgets, estimates identity continuity/perceptual effect/music relationship/resource cost, ranks candidates, previews a proposal, commits through the established mutation boundary, and records explanation/seed/provenance/undo state.
+
+The current scene remaining unchanged is a valid candidate. Candidate generation must not mutate live composition. A proposal is not a commit; rejection leaves the work unchanged.
+
+## 107. Perceptual orchestration
+
+Begin with bounded estimates: screen coverage, object overlap, role distribution, luminance/contrast range, edge or texture activity, motion activity, negative-space estimate, dominant-object salience and output-safe regions.
+
+Do not enforce universal sparsity. Compare the current composition to the artist's authored target. Density may be intentional; accidental masking, loss of a visual anchor or unreadable typography may not be.
+
+Use metadata and simple measurements first. Optional vision models must declare confidence and resource cost.
+
+## 108. Material families as visual languages
+
+Build coherent families rather than unrelated one-off effects:
+
+- Geometric/vector drawing: paths, Bézier curves, contours, recursive geometry, hatching and animated strokes.
+- Temporal/printmaking: feedback, routed echoes, stutter, erosion, halftone, grain, thresholding and accumulation.
+- Fields/generative systems: flow fields, bounded particles, cellular patterns, reaction-diffusion-like systems and fragmentation/reassembly.
+- Signal materials: spectrogram, phase geometry, spectral particles and waveform deformation.
+- Spatial/2.5D/3D: depth layers, parallax, procedural meshes, instancing, camera movement and volumetric appearances.
+
+A family needs identity, bounded parameters, motion semantics, transformation rules, persistence/reset behaviour and resource requirements. Existing OpenGL 3.3/ModernGL remains the live baseline; higher-end features are optional and capability-gated.
+
+## 109. Role of AI
+
+AI may assist with offline track hypotheses, private asset search, concept boards, footage segmentation, depth/optical-flow preparation, masks, continuity checks and candidate explanations. It must not become a required live renderer or per-frame remote dependency. Procedural generation remains the core visual engine.
+
+Every model integration requires evaluation of maintenance, platform compatibility, latency, resources, licensing, redistribution, privacy and quality. Generated/external assets require provenance and explicit consent before user media is sent to a remote service.
+
+## 110. AVTranslator development sequence
+
+1. Close M7-C1 lineage-preserving operations and integration/acceptance.
+2. Implement M7-C2 perceptual orchestration with measurable baselines.
+3. Implement M7-C3 Visual Score and music mapping with explicit source/time contracts.
+4. Implement M7-C4 hierarchical direction, memory, candidate lifecycle, explanations and undo.
+5. Add M7-D through M7-G material/rendering families.
+6. Complete M7-H safety, integration, performance and target-machine validation.
+7. Develop M8 offline MV production on the shared composition and score model.
+
+The smallest convincing vertical slice is a motif that enters, survives a breakdown, returns in a seeded variation, retains identity and lineage, respects a lock and produces an inspectable explanation that can be reproduced.
+
+## 111. Implementation prompt governance
+
+Volume 11 is the governing reference. Coding agents must read it and the relevant milestone specification before architecture or code changes. They must inspect current source/tests/branch state; implement one dependency-satisfied slice; preserve Layer as the renderable unit; keep the ontology renderer-independent; preserve old project/set compatibility; maintain independent preview/projector GPU ownership; distinguish musical facts from audio observations; use mutation contracts and lock/override precedence; bound queues and simulations; and report tests, safety review and target-hardware limitations honestly.
+
+The product strategy is docs/AVTRANSLATOR_EVOLUTION_STRATEGY.md. Focused coding prompts are in docs/prompts/. M7/M8 checklists remain the delivery gates.
+
+---
+
 # Final declaration — Visual composition as an independent musical partner
 
 The purpose of an IDM concert visual instrument is not to decorate a composition, to show the audience that the software can analyse a spectrum, or to make every musical event visible. Its purpose is to create a second time-based artwork that can remember, anticipate, transform, contradict, support, and extend the music.
@@ -2673,3 +2771,18 @@ The links below point to the exact uploaded editions used when preparing this vo
 8. [Perceptual Orchestration, Attention & Musical Scene Architecture](<IDM_Perceptual_Orchestration_Attention_and_Musical_Scene_Architecture(1).md>)
 9. [Audio Engine, Rendering, Routing & Reproducible Production](<IDM_Audio_Engine_Rendering_Routing_and_Reproducible_Production(1).md>)
 10. [Creative Interaction, Composer Agency & Generative UX](<Creative_Interaction_Composer_Agency_and_Generative_UX(1).md>)
+
+
+
+# Appendix G — AVTranslator evolution strategy and agent prompts
+
+These documents translate Volume 11 into the active AVTranslator implementation programme. Volume 11 remains the governing creative specification.
+
+- [AVTranslator Evolution Strategy](../AVTRANSLATOR_EVOLUTION_STRATEGY.md) — product direction, AV Maestro, music intelligence, visual ontology, material families, Live/MV modes and milestones.
+- [M7 Evolution Coordinator Prompt](../prompts/00_M7_EVOLUTION_COORDINATOR.md) — common operating rules.
+- [M7-C1 Motif Grammar Prompt](../prompts/01_M7_C1_MOTIF_GRAMMAR.md) — lineage-preserving operations and motif workflow.
+- [M7 Music Intelligence Prompt](../prompts/02_M7_MUSIC_INTELLIGENCE.md) — authored music facts, audio observations and mapping.
+- [M7 AV Maestro Prompt](../prompts/03_M7_AV_MAESTRO_DIRECTOR.md) — hierarchical planning, memory and candidate lifecycle.
+- [M7 Visual Material Engines Prompt](../prompts/04_M7_VISUAL_MATERIAL_ENGINES.md) — drawing, printmaking, signal and spatial families.
+- [M8 Offline MV Prompt](../prompts/05_M8_OFFLINE_MV_PRODUCTION.md) — frame-accurate rendering, shot authoring and master export.
+- [Artistic QA Prompt](../prompts/06_ARTISTIC_QA_AND_ACCEPTANCE.md) — rehearsal and acceptance evidence.
