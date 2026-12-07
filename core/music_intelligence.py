@@ -502,6 +502,7 @@ class MappingRule:
     source_key: str = "motif_entry"
     source_classes: list[str] = field(default_factory=list)
     source_entity_id: str = ""
+    source_value_key: str = ""
     target_type: str = "visual_object"
     target_id: str = ""
     target_object_ids: list[str] = field(default_factory=list)
@@ -548,6 +549,11 @@ class MappingRule:
         self.source_entity_id = _identifier(
             self.source_entity_id,
             "Mapping source entity ID",
+            optional=True,
+        )
+        self.source_value_key = _identifier(
+            self.source_value_key,
+            "Mapping source value key",
             optional=True,
         )
         self.target_type = str(self.target_type).strip()
@@ -630,6 +636,8 @@ class MappingRule:
         self.seed = _seed(self.seed, "Mapping seed")
         if self.seed_policy == "fixed" and self.seed is None:
             raise ValueError("Fixed-seed mapping rules require an authored seed.")
+        if self.mode == "stochastic" and self.seed_policy == "none":
+            raise ValueError("Stochastic mapping rules require a deterministic seed policy.")
         if self.safety_clamp is not None:
             self.safety_clamp = _pair(self.safety_clamp, "Mapping safety clamp")
         self.missing_data_behavior = str(self.missing_data_behavior).strip()
@@ -1269,6 +1277,39 @@ class MusicIntelligenceEngine:
             ):
                 self._reject(item.event_id, "stale_music_event")
                 continue
+            mapped_value: float | None = None
+            mapped_payload: dict[str, object] = {}
+            if rule.mode == "continuous":
+                raw = item.payload.get(rule.source_value_key or "value")
+                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+                    self._reject(item.event_id, "continuous_music_mapping_requires_numeric_value")
+                    continue
+                mapped_value = self._map_numeric_value(rule, float(raw))
+                if mapped_value is None:
+                    continue
+            elif rule.mode == "categorical":
+                category = item.payload.get(rule.source_value_key or "category")
+                category_map = rule.target_payload.get("category_map")
+                if not isinstance(category, str) or not isinstance(category_map, dict):
+                    self._reject(item.event_id, "categorical_mapping_requires_category_map")
+                    continue
+                if category not in category_map:
+                    self._reject(item.event_id, "unmapped_music_category")
+                    continue
+                mapped_payload["mapped_category"] = category_map[category]
+            elif rule.mode == "stochastic":
+                choices = rule.target_payload.get("choices")
+                if (
+                    not isinstance(choices, list)
+                    or not 2 <= len(choices) <= 32
+                ):
+                    self._reject(item.event_id, "stochastic_mapping_requires_2_to_32_choices")
+                    continue
+                seed = self._cue_seed(rule, item.event_id)
+                if seed is None:
+                    self._reject(item.event_id, "stochastic_mapping_requires_seed")
+                    continue
+                mapped_payload["selected_choice"] = choices[seed % len(choices)]
             time_basis = (
                 "authored_music"
                 if item.musical_position is not None
@@ -1296,6 +1337,8 @@ class MusicIntelligenceEngine:
                 ),
                 timestamp_monotonic=item.timestamp_monotonic,
                 duration_seconds=item.duration_seconds,
+                value=mapped_value,
+                units=rule.output_units if mapped_value is not None else "",
                 confidence=item.confidence,
                 priority=min(
                     100,
@@ -1304,6 +1347,7 @@ class MusicIntelligenceEngine:
                 seed=self._cue_seed(rule, item.event_id),
                 payload={
                     **rule.target_payload,
+                    **mapped_payload,
                     "source_event_type": item.event_type,
                     "source_entity_id": item.source_entity_id,
                     "source_payload": item.payload,
