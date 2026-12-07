@@ -69,10 +69,11 @@ The renderer-independent `VisualLineage` record is extended additively with:
 - `operation_id`: stable identifier shared by outputs from one committed operation.
 - `transformation`: one of `duplicate`, `fracture`, `assemble` or `motif_return`.
 - `variation_id`, `variation_seed` and `variation_values`: optional accepted motif-return variation provenance.
+- `operation_parameters`: a bounded scalar map for reproducible operation settings, such as fracture seed, spread, child index and child count.
 
 Older VisualLineage records omit these fields and load with empty/default values. The fields contain identifiers and bounded scalar data only; they do not serialize Qt, renderer, GPU, timer or scheduler resources. Existing .eliav project v2 and .eliset v1 versions remain unchanged.
 
-Operation records describe the relationship of each new VisualObject to its source objects. Duplicate and fracture preserve the source's explicit motif reference and parent lineage. Fracture child order is the authored index order, and variation is derived from a bounded unsigned 64-bit seed and stable source object ID. Assembly records every declared input in source order and has no motif membership unless a registered motif ID is explicitly selected. Motif return records the source object, registered motif, accepted C1.5 variation ID/seed and selected variation values. Visual similarity never creates motif membership.
+Operation records describe the relationship of each new VisualObject to its source objects. Duplicate and fracture preserve the source's explicit motif reference and parent lineage. Fracture child order is the authored index order; each child records the bounded unsigned 64-bit seed, spread, one-based child index and child count, and its layout is derived from that seed and stable source object ID. Assembly records every declared input in source order and has no motif membership unless a registered motif ID is explicitly selected. Motif return records the source object, registered motif, accepted C1.5 variation ID/seed and selected variation values. Visual similarity never creates motif membership.
 
 Batch insertion is transactional: candidates are detached; source Layer IDs, VisualObject IDs, revisions and locks are checked immediately before commit; all candidate Layer/object pairs validate before either authoritative registry is changed. New operation sizes are bounded to 32 output objects and 32 assembly sources; the shared atomic insertion primitive has a hard limit of 64 pairs.
 
