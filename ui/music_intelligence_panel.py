@@ -49,6 +49,13 @@ class MusicIntelligencePanel(QWidget):
         self.clock_label.setWordWrap(True)
         root.addWidget(self.clock_label)
 
+        self.active_motif_label = QLabel("ACTIVE VISUAL MOTIF · none")
+        self.active_motif_label.setWordWrap(True)
+        self.active_motif_label.setToolTip(
+            "Current authored visual motif and the composition objects bound to it."
+        )
+        root.addWidget(self.active_motif_label)
+
         self.offline_analysis_button = QPushButton("ANALYZE FEATURE JSON")
         self.offline_analysis_button.setToolTip(
             "Prepare low-confidence phrase-boundary hypotheses from normalized "
@@ -385,6 +392,32 @@ class MusicIntelligencePanel(QWidget):
             )
         else:
             self.clock_label.setText("CLOCK · waiting for structured input")
+
+        active_motif_id = str(snapshot.get("active_motif_id", "") or "")
+        if active_motif_id:
+            composition = getattr(self.application, "composition", None)
+            motif = (
+                composition.get_visual_motif(active_motif_id)
+                if composition is not None
+                else None
+            )
+            realizations = (
+                composition.get_visual_objects_for_motif(active_motif_id)
+                if composition is not None
+                else []
+            )
+            motif_name = motif.name if motif is not None else active_motif_id
+            realization_text = (
+                f"{len(realizations)} OBJECT REALIZATION(S)"
+                if realizations
+                else "NO BOUND OBJECTS"
+            )
+            self.active_motif_label.setText(
+                f"ACTIVE VISUAL MOTIF · {motif_name} · "
+                f"{active_motif_id} · {realization_text}"
+            )
+        else:
+            self.active_motif_label.setText("ACTIVE VISUAL MOTIF · none")
 
         selected = self._selected_hypothesis_id
         self.event_list.clear()
