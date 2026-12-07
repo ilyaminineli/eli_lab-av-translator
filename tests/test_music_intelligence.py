@@ -160,6 +160,71 @@ def test_event_fixture_catalog_covers_structured_live_and_transport_events() -> 
         )
 
 
+def test_schema_rejects_unknown_fields_wrong_types_and_malformed_rewind() -> None:
+    valid = music_event().to_dict()
+    with pytest.raises(ValueError, match="unknown fields"):
+        MusicEvent.from_dict(valid | {"confidence_level": 0.9})
+
+    with pytest.raises(ValueError, match="missing required fields"):
+        MusicEvent.from_dict({"event_id": "missing-source"})
+
+    malformed_rewind = music_event(
+        event_id="malformed-rewind",
+        event_kind="transport_rewind",
+        musical_time={"bar": 2},
+        payload={},
+        replay_policy="never",
+    )
+    with pytest.raises(ValueError, match="exactly bar and beat"):
+        malformed_rewind.normalize()
+
+    with pytest.raises(ValueError, match="performer actions"):
+        music_event(
+            event_id="authored-pause",
+            event_kind="transport_pause",
+            source_class="authored_fact",
+            clock_domain="immediate",
+            payload={},
+            replay_policy="never",
+        ).normalize()
+
+    with pytest.raises(ValueError, match="non-replayable"):
+        music_event(
+            event_id="replayable-pause",
+            event_kind="transport_pause",
+            source_class="performer_action",
+            clock_domain="immediate",
+            payload={},
+            replay_policy="per_pass",
+        ).normalize()
+
+
+def test_mapping_contract_rejects_discrete_target_smoothing_and_bad_units() -> None:
+    with pytest.raises(ValueError, match="cannot be smoothed"):
+        MappingRule(
+            rule_id="smoothed-motif",
+            source_kind="event",
+            target_kind="visual_motif",
+            target_id="motif-alpha",
+            source_unit="event",
+            target_unit="motif",
+            event_kind="motif_enter",
+            mode="trigger",
+            smoothing_ms=25.0,
+        ).normalize()
+
+    with pytest.raises(ValueError, match="units must be strings"):
+        MappingRule(
+            rule_id="invalid-unit-types",
+            source_kind="event",
+            target_kind="visual_parameter",
+            target_id="master.brightness",
+            source_unit=1,
+            target_unit="normalized",
+            event_kind="section_enter",
+        ).normalize()
+
+
 def test_music_event_json_is_bounded_and_rejects_malformed_input() -> None:
     event = music_event()
     restored = MusicEvent.from_json(json.dumps(event.to_dict()))
