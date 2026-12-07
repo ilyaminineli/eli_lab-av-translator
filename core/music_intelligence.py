@@ -16,6 +16,7 @@ MAX_HYPOTHESES = 512
 MAX_MAPPING_RULES = 256
 MAX_EVENT_JSON_BYTES = 8192
 MAX_SEEN_EVENT_IDS = 4096
+MAX_MANUAL_OVERRIDES = 256
 
 MUSIC_SOURCE_CLASSES = frozenset(
     {
@@ -1230,6 +1231,11 @@ class MusicIntelligenceService:
         if not isinstance(active, bool):
             raise ValueError("Manual override state must be boolean.")
         if active:
+            if (
+                key not in self.manual_overrides
+                and len(self.manual_overrides) >= MAX_MANUAL_OVERRIDES
+            ):
+                raise ValueError("The manual override limit has been reached.")
             self.manual_overrides.add(key)
         else:
             self.manual_overrides.discard(key)
@@ -1342,6 +1348,8 @@ class MusicIntelligenceService:
         visual_motif_ids: set[str] | None = None,
         now: float | None = None,
     ) -> list[MusicMappingResult]:
+        item = event if isinstance(event, MusicEvent) else MusicEvent.from_dict(event)
+        item.normalize()
         current = (
             time.monotonic()
             if now is None
@@ -1350,13 +1358,13 @@ class MusicIntelligenceService:
         candidates: list[tuple[int, MappingRule, str, float]] = []
         motifs = visual_motif_ids or set()
         for index, rule in enumerate(self.score.mapping_rules):
-            if not rule.matches_event(event):
+            if not rule.matches_event(item):
                 continue
             try:
-                target_id = rule.resolve_target(event.payload)
+                target_id = rule.resolve_target(item.payload)
                 source_value = None
                 if rule.mode != "trigger":
-                    source_value = _read_path(event.payload, rule.source_field)
+                    source_value = _read_path(item.payload, rule.source_field)
                 value = self._smooth_value(
                     rule,
                     rule.map_value(source_value),
@@ -1367,7 +1375,7 @@ class MusicIntelligenceService:
             if rule.target_kind == "visual_motif" and target_id not in motifs:
                 continue
             candidates.append((index, rule, target_id, value))
-        return self._resolve_mappings(candidates, event=event, now=current)
+        return self._resolve_mappings(candidates, event=item, now=current)
 
     def apply_audio_mappings(self, *, now: float | None = None) -> list[MusicMappingResult]:
         current = (
@@ -1448,7 +1456,11 @@ class MusicIntelligenceService:
                     source_class=event.source_class,
                     confidence=event.confidence,
                     clock_domain=event.clock_domain,
-                    monotonic_timestamp_seconds=event.monotonic_timestamp_seconds or now,
+                    monotonic_timestamp_seconds=(
+                        event.monotonic_timestamp_seconds
+                        if event.monotonic_timestamp_seconds is not None
+                        else now
+                    ),
                     latency_ms=rule.latency_ms,
                 )
             )
