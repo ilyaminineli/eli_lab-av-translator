@@ -520,6 +520,8 @@ class VisualOperationEngine:
         visual_object.variation_id = candidate.variation_id
         visual_object.variation_seed = candidate.seed
         visual_object.variation_pattern_id = candidate.pattern_id
+        visual_object.lineage.variation_values = dict(candidate.values)
+        visual_object.lineage.normalize()
 
     @staticmethod
     def _assert_invariants(

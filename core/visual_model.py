@@ -183,6 +183,11 @@ class VisualLineage:
     operation_parameters: dict[str, str | int | float | bool] = field(
         default_factory=dict
     )
+    # C1 persisted seeded return values here; keep the detailed delta history
+    # while variation identity/seed live on VisualObject in the current schema.
+    variation_values: dict[str, str | int | float | bool] = field(
+        default_factory=dict
+    )
 
     def normalize(self) -> None:
         self.parent_object_id = (
@@ -228,6 +233,23 @@ class VisualLineage:
                 raw_value, f"Visual operation parameter {name!r}"
             )
         self.operation_parameters = clean_parameters
+        if not isinstance(self.variation_values, dict) or len(self.variation_values) > 64:
+            raise ValueError(
+                "Visual lineage variation values must be an object of at most 64 entries."
+            )
+        clean_variations: dict[str, str | int | float | bool] = {}
+        for raw_path, raw_value in self.variation_values.items():
+            path = str(raw_path).strip()
+            if not path or len(path) > 128:
+                raise ValueError(
+                    "Visual lineage variation paths must contain 1–128 characters."
+                )
+            clean_variations[path] = _visual_motif_scalar(
+                raw_value, f"Visual lineage variation {path!r}"
+            )
+        self.variation_values = clean_variations
+        if self.transformation != "motif_return" and self.variation_values:
+            raise ValueError("Seeded variation provenance is reserved for motif returns.")
 
     @classmethod
     def from_dict(cls, data: object) -> VisualLineage:
@@ -658,7 +680,15 @@ class VisualObject:
         if isinstance(values.get("identity"), dict):
             values["identity"] = VisualIdentity.from_dict(values["identity"])
         if isinstance(values.get("lineage"), dict):
-            values["lineage"] = VisualLineage.from_dict(values["lineage"])
+            # C1 stored variation identity/seed inside VisualLineage. Migrate those
+            # fields to the current VisualObject-owned fields without discarding
+            # the detailed path/value record that remains on the lineage.
+            legacy_lineage = values["lineage"]
+            if "variation_id" not in values and "variation_id" in legacy_lineage:
+                values["variation_id"] = legacy_lineage["variation_id"]
+            if "variation_seed" not in values and "variation_seed" in legacy_lineage:
+                values["variation_seed"] = legacy_lineage["variation_seed"]
+            values["lineage"] = VisualLineage.from_dict(legacy_lineage)
         if isinstance(values.get("mutation_contract"), dict):
             values["mutation_contract"] = VisualMutationContract.from_dict(
                 values["mutation_contract"]

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from typing import Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
@@ -278,22 +279,34 @@ class Composition:
             raise ValueError("Atomic layer addition requires a non-empty layer list.")
         if len(layers) > 64:
             raise ValueError("Atomic layer addition is limited to 64 layers.")
+        if visual_objects is not None and not isinstance(visual_objects, dict):
+            raise TypeError(
+                "Atomic visual objects must be supplied as an object-ID mapping."
+            )
         supplied = dict(visual_objects or {})
         staged_registry = dict(self.visual_objects)
         staged_layers: list[Layer] = []
         staged_layer_ids = {layer.id for layer in self.layers}
-        for layer in layers:
-            if not isinstance(layer, Layer):
+        for raw_layer in layers:
+            if not isinstance(raw_layer, Layer):
                 raise TypeError("Atomic layer addition accepts Layer instances only.")
+            # Stage detached, normalized candidates. A later validation failure
+            # must not mutate caller-owned Layer or VisualObject instances.
+            layer = deepcopy(raw_layer)
+            layer.__post_init__()
             if layer.id in staged_layer_ids:
                 raise ValueError(f"Layer id already exists: {layer.id}")
             if layer.visual_object_id in staged_registry:
                 raise ValueError(
                     f"Visual object ID already exists: {layer.visual_object_id}"
                 )
+            raw_object = supplied.get(layer.visual_object_id)
+            if raw_object is not None and not isinstance(raw_object, VisualObject):
+                raise TypeError("Atomic visual objects must be VisualObject instances.")
+            candidate_object = deepcopy(raw_object) if raw_object is not None else None
             selected = self._visual_object_for(
                 layer,
-                supplied.get(layer.visual_object_id),
+                candidate_object,
                 origin=origin,
             )
             if selected.object_id in staged_registry:

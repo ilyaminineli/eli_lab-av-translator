@@ -50,6 +50,30 @@ def test_legacy_composition_creates_identity_and_round_trips() -> None:
     assert restored_object.identity.geometry_signature == "video"
 
 
+def test_atomic_layer_addition_does_not_mutate_caller_candidates_on_late_failure() -> None:
+    composition = Composition()
+    first = Layer(id="batch-duplicate", visual_object_id="object-first")
+    first.opacity = 2.0
+    second = Layer(id="batch-duplicate", visual_object_id="object-second")
+    first_object = VisualObject.from_layer(first)
+    second_object = VisualObject.from_layer(second)
+    first_object.role = "  foreground_anchor  "
+    before = composition.to_dict()
+
+    with pytest.raises(ValueError, match="Layer id already exists"):
+        composition.add_layers_atomic(
+            [first, second],
+            {
+                first.visual_object_id: first_object,
+                second.visual_object_id: second_object,
+            },
+        )
+
+    assert composition.to_dict() == before
+    assert first.opacity == 2.0
+    assert first_object.role == "  foreground_anchor  "
+
+
 def test_add_and_remove_layer_keep_registry_in_sync() -> None:
     composition = Composition()
     layer = Layer(id="layer-one")
@@ -193,6 +217,38 @@ def test_visual_object_rejects_self_parent_and_duplicate_layer_association() -> 
     composition.add_layer(first)
     with pytest.raises(ValueError, match="Visual object ID already exists"):
         composition.add_layer(second)
+
+
+def test_c1_lineage_variation_provenance_migrates_to_current_visual_object_schema() -> None:
+    legacy = VisualObject.from_dict(
+        {
+            "object_id": "object-legacy-variation",
+            "layer_id": "layer-legacy-variation",
+            "lineage": {
+                "origin": "motif_return",
+                "transformation": "motif_return",
+                "variation_id": "variation-legacy",
+                "variation_seed": 23,
+                "variation_values": {"parameters.radius": 0.42},
+            },
+        }
+    )
+
+    assert legacy.variation_id == "variation-legacy"
+    assert legacy.variation_seed == 23
+    assert legacy.lineage.variation_values == {"parameters.radius": 0.42}
+
+    restored = VisualObject.from_dict(legacy.to_dict())
+    assert restored.variation_id == legacy.variation_id
+    assert restored.variation_seed == legacy.variation_seed
+    assert restored.lineage.variation_values == legacy.lineage.variation_values
+
+    invalid = VisualLineage(
+        transformation="duplicate",
+        variation_values={"parameters.radius": 0.42},
+    )
+    with pytest.raises(ValueError, match="reserved for motif returns"):
+        invalid.normalize()
 
 
 def test_visual_event_requires_explicit_time_domain_shape() -> None:

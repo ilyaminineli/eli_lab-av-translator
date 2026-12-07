@@ -6,6 +6,7 @@ on:
       - main
       - implementation/**
       - feature/**
+      - integration/**
       - m5-**
       - m7/**
   pull_request:

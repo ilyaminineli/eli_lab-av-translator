@@ -210,6 +210,9 @@ def test_motif_return_adopts_motif_identity_and_persists_variation_provenance() 
     }
     assert child.variation_id == receipt.variation_ids[0]
     assert child.variation_seed is not None
+    assert child.lineage.variation_values == {
+        "parameters.radius": child.realization_parameters["radius"]
+    }
     assert 0.2 <= child.realization_parameters["radius"] <= 0.8
     assert child.identity.geometry_signature == "seven-point-contour"
     assert child.identity.motion_identity == "slow-orbit"
@@ -317,6 +320,9 @@ def test_visual_operations_persist_operation_and_seed_provenance(tmp_path) -> No
     assert child.lineage.operation_parameters["seed_salt"] == 71
     assert child.variation_id == receipt.variation_ids[0]
     assert child.variation_seed is not None
+    assert child.lineage.variation_values == {
+        "parameters.radius": child.realization_parameters["radius"]
+    }
     assert child.realization_parameters["radius"] == pytest.approx(
         composition.get_visual_object(child.object_id).realization_parameters["radius"]
     )
