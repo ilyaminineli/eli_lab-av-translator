@@ -54,6 +54,7 @@ from ui.layer_panel import LayerPanel
 from ui.media_browser import MediaBrowser
 from ui.modulator_bank_panel import ModulatorBankPanel
 from ui.output_window import OutputWindowManager
+from ui.perceptual_context_panel import PerceptualContextPanel
 from ui.performance_control_panel import PerformanceControlPanel
 from ui.performance_timeline_panel import PerformanceTimelinePanel
 from ui.performance_view import AspectRatioPreview, PerformanceView
@@ -61,7 +62,6 @@ from ui.settings_dialog import SettingsDialog
 from ui.theme import apply_application_language
 from ui.transport_bar import TransportBar
 from ui.visual_grammar_panel import VisualGrammarPanel
-from ui.perceptual_context_panel import PerceptualContextPanel
 
 _LOG = logging.getLogger(__name__)
 
