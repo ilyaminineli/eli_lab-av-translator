@@ -53,6 +53,7 @@ MAPPING_MODES = frozenset({"trigger", "linear", "gate"})
 MAPPING_CONFLICT_POLICIES = frozenset(
     {"highest_priority", "last_wins", "reject", "manual_override"}
 )
+MAPPING_CLOCK_DOMAINS = MUSIC_CLOCK_DOMAINS | {"any"}
 AUDIO_FEATURE_IDS = frozenset(
     {
         "audio.rms",
@@ -370,7 +371,7 @@ class MappingRule:
     output_min: float = 0.0
     output_max: float = 1.0
     mode: str = "linear"
-    clock_domain: str = "immediate"
+    clock_domain: str = "any"
     latency_ms: float = 100.0
     smoothing_ms: float = 0.0
     priority: int = 0
@@ -416,7 +417,7 @@ class MappingRule:
             raise ValueError("Unsupported mapping mode.")
         if self.mode == "trigger" and self.source_kind != "event":
             raise ValueError("Trigger mappings require semantic events.")
-        if self.clock_domain not in MUSIC_CLOCK_DOMAINS:
+        if self.clock_domain not in MAPPING_CLOCK_DOMAINS:
             raise ValueError("Mapping clock domain is invalid.")
         for name in ("input_min", "input_max", "output_min", "output_max", "safety_min", "safety_max"):
             setattr(self, name, _finite_number(getattr(self, name), name))
@@ -443,7 +444,7 @@ class MappingRule:
             and self.event_kind == event.event_kind
             and (not self.source_class or self.source_class == event.source_class)
             and (not self.source_id or self.source_id == event.source_id)
-            and (event.clock_domain == self.clock_domain or self.clock_domain == "immediate")
+            and (self.clock_domain == "any" or event.clock_domain == self.clock_domain)
             and (
                 event.source_class != "offline_inferred_hypothesis"
                 or (self.allow_inferred and event.accepted)
@@ -464,7 +465,7 @@ class MappingRule:
             value = _finite_number(source_value, "Mapping source value")
             clamped = max(self.input_min, min(self.input_max, value))
             if self.mode == "gate":
-                mapped = self.output_max if clamped >= self.input_min else self.output_min
+                mapped = self.output_max if value >= self.input_min else self.output_min
             else:
                 fraction = (clamped - self.input_min) / (self.input_max - self.input_min)
                 mapped = self.output_min + fraction * (self.output_max - self.output_min)
@@ -642,6 +643,10 @@ class MusicIntelligenceService:
         self.active_motif_id = ""
         self.manual_overrides.clear()
         self._seen_event_ids.clear()
+        for event in self.score.events:
+            self._seen_event_ids[(event.source_id, event.event_id)] = None
+        while len(self._seen_event_ids) > MAX_SEEN_EVENT_IDS:
+            self._seen_event_ids.popitem(last=False)
         self._once_replayed_ids.clear()
         self._pass_replayed_ids.clear()
         self._pass_index = 0
