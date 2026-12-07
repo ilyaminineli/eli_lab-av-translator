@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
 
 from core.performance_timeline import PerformanceTimeline
 from core.project_manager import ProjectManager
-from core.visual_model import VisualEvent
 from core.visual_variation import VisualMotifVariation
 from scripts.generate_artistic_qa_projects import build_project_file, load_manifest
 from scripts.validate_artistic_qa import validate_manifest
@@ -146,3 +146,46 @@ def test_motif_variation_sidecar_is_reproducible(
     first_data = json.loads(Path(str(first["variation_path"])).read_text(encoding="utf-8"))
     second_data = json.loads(Path(str(second["variation_path"])).read_text(encoding="utf-8"))
     assert first_data == second_data
+
+
+
+def test_validator_rejects_overlapping_musical_sections(manifest: dict) -> None:
+    invalid = deepcopy(manifest)
+    case = invalid["cases"][0]
+    case["music"]["sections"][1]["start_bar"] = 16
+
+    errors = validate_manifest(invalid)
+
+    assert any("overlaps" in error for error in errors)
+
+
+def test_validator_rejects_events_outside_the_composition(manifest: dict) -> None:
+    invalid = deepcopy(manifest)
+    case = invalid["cases"][0]
+    case["timeline"][0]["bar"] = case["music"]["bars"] + 1
+
+    errors = validate_manifest(invalid)
+
+    assert any(".bar is outside the composition" in error for error in errors)
+
+
+def test_validator_requires_a_reviewable_visual_brief(manifest: dict) -> None:
+    invalid = deepcopy(manifest)
+    case = invalid["cases"][0]
+    case["visual"]["figure_ground"] = " "
+    case["acceptance"] = []
+
+    errors = validate_manifest(invalid)
+
+    assert any("visual.figure_ground" in error for error in errors)
+    assert any(".acceptance must be a non-empty list" in error for error in errors)
+
+
+def test_validator_rejects_video_layers_without_deck_assets(manifest: dict) -> None:
+    invalid = deepcopy(manifest)
+    case = invalid["cases"][-1]
+    case["visual"]["layers"][0]["deck_id"] = "deck_missing"
+
+    errors = validate_manifest(invalid)
+
+    assert any("references a missing video deck" in error for error in errors)
