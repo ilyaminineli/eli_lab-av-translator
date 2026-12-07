@@ -187,6 +187,8 @@ def test_music_event_requires_explicit_clock_and_bounded_confidence() -> None:
             hypothesis_id="missing-phrase-id",
             event_kind="phrase_enter",
             payload={},
+            clock_domain="bar_beat",
+            musical_time={"bar": 1, "beat": 1},
         ).normalize()
 
     with pytest.raises(ValueError, match="clock domain"):
@@ -509,6 +511,7 @@ def test_inferred_section_hypothesis_stays_pending_until_explicit_acceptance() -
         confidence=0.66,
         evidence={"novelty_score": 0.82},
         provenance={"provider_id": "feature-novelty-heuristic-v1"},
+        clock_domain="bar_beat",
         musical_time={"bar": 4, "beat": 1},
     )
     service.add_hypothesis(hypothesis)
@@ -546,6 +549,8 @@ def test_inferred_hypothesis_is_not_mapped_until_accepted_and_opted_in() -> None
         confidence=0.76,
         evidence={"onset_density": 0.81},
         provenance={"provider": "test-fixture"},
+        clock_domain="bar_beat",
+        musical_time={"bar": 1, "beat": 1},
     )
     service.add_hypothesis(hypothesis)
 
@@ -783,6 +788,8 @@ def test_offline_provider_results_are_stored_atomically_as_pending_hypotheses() 
                     confidence=0.68,
                     evidence={"novelty": 0.74},
                     provenance={"model": "fixture-model"},
+                    clock_domain="bar_beat",
+                    musical_time={"bar": 1, "beat": 1},
                 )
             ]
 
@@ -793,6 +800,8 @@ def test_offline_provider_results_are_stored_atomically_as_pending_hypotheses() 
         confidence=0.68,
         evidence={"novelty": 0.74},
         provenance={"model": "fixture-model"},
+        clock_domain="bar_beat",
+        musical_time={"bar": 1, "beat": 1},
     )
     original_provider = FixtureProvider()
 
@@ -827,12 +836,16 @@ def test_offline_provider_invalid_batch_does_not_partially_mutate_score() -> Non
                     hypothesis_id="valid-first",
                     event_kind="phrase_enter",
                     payload={"phrase_id": "phrase-a"},
+                    clock_domain="bar_beat",
+                    musical_time={"bar": 1, "beat": 1},
                 ),
                 OfflineHypothesis(
                     hypothesis_id="accepted-is-not-a-hypothesis",
                     event_kind="phrase_enter",
                     payload={"phrase_id": "phrase-b"},
                     status="accepted",
+                    clock_domain="bar_beat",
+                    musical_time={"bar": 1, "beat": 1},
                 ),
             ]
 
@@ -848,6 +861,8 @@ def test_pending_hypotheses_are_editable_and_accepted_hypotheses_are_immutable()
         hypothesis_id="hypothesis-edit",
         event_kind="section_enter",
         payload={"section_id": "intro"},
+        clock_domain="bar_beat",
+        musical_time={"bar": 1, "beat": 1},
     )
     service.add_hypothesis(hypothesis)
     service.edit_hypothesis(
@@ -870,6 +885,7 @@ def test_external_ingress_cannot_self_accept_offline_hypotheses() -> None:
         payload={"section_id": "self-declared"},
         confidence=0.99,
         status="accepted",
+        clock_domain="bar_beat",
         musical_time={"bar": 1, "beat": 1},
     ).to_music_event()
     app = Application.__new__(Application)
@@ -884,6 +900,7 @@ def test_acceptance_is_preserved_when_hypothesis_is_late_for_live_dispatch() -> 
         hypothesis_id="accepted-late-hypothesis",
         event_kind="section_enter",
         payload={"section_id": "earlier"},
+        clock_domain="bar_beat",
         musical_time={"bar": 2, "beat": 1},
         confidence=0.8,
     )
@@ -1208,6 +1225,8 @@ def test_visual_score_round_trip_keeps_facts_hypotheses_and_rules_separate() -> 
                 event_kind="phrase_enter",
                 payload={"phrase_id": "phrase-a"},
                 confidence=0.61,
+                clock_domain="bar_beat",
+                musical_time={"bar": 1, "beat": 1},
             )
         ],
     )
@@ -1255,6 +1274,8 @@ def test_visual_score_persistence_is_additive_for_new_and_legacy_projects(
                 event_kind="phrase_enter",
                 payload={"phrase_id": "phrase-candidate"},
                 confidence=0.63,
+                clock_domain="bar_beat",
+                musical_time={"bar": 1, "beat": 1},
             )
         ],
     )
