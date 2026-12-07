@@ -152,6 +152,8 @@ class OffscreenSurfaceLease:
         self.surface = surface
         self._gui_thread_id = gui_thread_id
         self._closed = False
+        self._active_contexts = 0
+        self._lock = threading.Lock()
 
     @classmethod
     def create(cls, reference_context: Any | None = None) -> OffscreenSurfaceLease:
@@ -230,15 +232,33 @@ class OffscreenSurfaceLease:
     def is_closed(self) -> bool:
         return self._closed
 
+    def acquire_context(self) -> None:
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("Cannot acquire a context from a closed surface lease.")
+            self._active_contexts += 1
+
+    def release_context(self) -> None:
+        with self._lock:
+            if self._active_contexts <= 0:
+                raise RuntimeError("Offscreen surface context lease underflow.")
+            self._active_contexts -= 1
+
     def close(self) -> None:
-        if self._closed:
-            return
         if threading.get_ident() != self._gui_thread_id:
             raise RuntimeError(
                 "QOffscreenSurface must be destroyed on the GUI thread."
             )
-        self.surface.destroy()
-        self._closed = True
+        with self._lock:
+            if self._closed:
+                return
+            if self._active_contexts:
+                raise RuntimeError(
+                    "Cannot destroy the offscreen surface while offline GL "
+                    "contexts are still active."
+                )
+            self.surface.destroy()
+            self._closed = True
 
     def __enter__(self) -> OffscreenSurfaceLease:
         if self._closed:
@@ -280,6 +300,7 @@ class OfflineOpenGLFrameRenderer:
         self._target_texture = None
         self._target_framebuffer = None
         self._closed = False
+        self._lease_acquired = False
 
         validate_offline_composition(self.composition, self.effects)
         expected_hash = project_render_sha256(self.composition, self.effects)
@@ -304,6 +325,8 @@ class OfflineOpenGLFrameRenderer:
         try:
             from PySide6.QtGui import QOpenGLContext
 
+            surface_lease.acquire_context()
+            self._lease_acquired = True
             if (
                 threading.get_ident() != surface_lease.gui_thread_id
                 and not QOpenGLContext.supportsThreadedOpenGL()
@@ -413,6 +436,9 @@ class OfflineOpenGLFrameRenderer:
             self._qt_context.doneCurrent()
             self._qt_context.destroy()
             self._qt_context = None
+        if self._lease_acquired:
+            self.surface_lease.release_context()
+            self._lease_acquired = False
         self._closed = True
 
     def __enter__(self) -> OfflineOpenGLFrameRenderer:
