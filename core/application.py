@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-
+from collections import deque
 import hashlib
 import json
 import logging
@@ -8,7 +8,6 @@ import math
 import random
 import tempfile
 import time
-from collections import deque
 from pathlib import Path
 from threading import Lock, get_ident
 from typing import Any
@@ -1185,7 +1184,7 @@ class Application:
             "live_audio_observation": 1,
         }
         priority = priorities.get(source_class, 2)
-        return min(priority, 1) if kind == "audio_observation" and source_class == "live_audio_observation" else priority
+        return priority
 
     def _enqueue_visual_score_input(
         self,
@@ -1210,7 +1209,9 @@ class Application:
             staged = AudioObservation.from_dict(record.to_dict())
             record_id = staged.observation_id
         else:
-            raise ValueError("Visual score input kind must be music_event or audio_observation.")
+            raise ValueError(
+                "Visual score input kind must be music_event or audio_observation."
+            )
 
         incoming_priority = self._visual_score_input_priority(selected_kind, staged)
         dropped = False
@@ -3682,7 +3683,13 @@ class Application:
             macro_values=self.performance_macro_values(),
         )
         self._monitor_performance_mode()
-        return visual_score_inputs + processed_events + processed_audio + len(clock_events) + midi_events
+        return (
+            visual_score_inputs
+            + processed_events
+            + processed_audio
+            + len(clock_events)
+            + midi_events
+        )
 
     def visual_perceptual_snapshot(self) -> dict[str, object]:
         """Return current bounded metadata-derived perceptual estimates and intent."""
