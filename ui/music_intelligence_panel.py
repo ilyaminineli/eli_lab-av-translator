@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QPlainTextEdit,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
+
+from core.application import Application
+
+
+class MusicIntelligencePanel(QWidget):
+    """Inspect semantic music inputs, mapping outcomes and review offline hypotheses."""
+
+    def __init__(self, application: Application, parent=None) -> None:
+        super().__init__(parent)
+        self.application = application
+        self._selected_hypothesis_id = ""
+        self._loading = False
+        self.setMinimumWidth(0)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(8, 8, 8, 8)
+        root.setSpacing(7)
+
+        self.summary_label = QLabel("MUSIC CONTEXT · READY")
+        self.summary_label.setObjectName("sectionHeading")
+        self.summary_label.setWordWrap(True)
+        root.addWidget(self.summary_label)
+
+        self.clock_label = QLabel("CLOCK · waiting for structured input")
+        self.clock_label.setWordWrap(True)
+        root.addWidget(self.clock_label)
+
+        split = QSplitter(Qt.Orientation.Vertical, self)
+        self.event_list = QListWidget(split)
+        self.event_list.setAlternatingRowColors(True)
+        self.event_list.setToolTip("Recent authored, imported and performer music events")
+
+        self.hypothesis_list = QListWidget(split)
+        self.hypothesis_list.setAlternatingRowColors(True)
+        self.hypothesis_list.setToolTip("Offline structural hypotheses awaiting review")
+        split.addWidget(self.event_list)
+        split.addWidget(self.hypothesis_list)
+        split.setStretchFactor(0, 1)
+        split.setStretchFactor(1, 1)
+        root.addWidget(split, 2)
+
+        self.detail_label = QLabel("HYPOTHESIS DETAIL · select an item to inspect or edit")
+        self.detail_label.setObjectName("sectionHeading")
+        root.addWidget(self.detail_label)
+
+        self.hypothesis_editor = QPlainTextEdit(self)
+        self.hypothesis_editor.setPlaceholderText(
+            "Select a hypothesis to inspect its evidence, confidence, timing and payload. "
+            "Edit the JSON and save before accepting or rejecting it."
+        )
+        self.hypothesis_editor.setMinimumHeight(120)
+        self.hypothesis_editor.setTabChangesFocus(True)
+        root.addWidget(self.hypothesis_editor, 2)
+
+        actions = QHBoxLayout()
+        self.save_button = QPushButton("SAVE EDIT")
+        self.accept_button = QPushButton("ACCEPT")
+        self.reject_button = QPushButton("REJECT")
+        self.save_button.clicked.connect(self._save_hypothesis)
+        self.accept_button.clicked.connect(lambda: self._set_hypothesis_status("accepted"))
+        self.reject_button.clicked.connect(lambda: self._set_hypothesis_status("rejected"))
+        actions.addWidget(self.save_button)
+        actions.addWidget(self.accept_button)
+        actions.addWidget(self.reject_button)
+        root.addLayout(actions)
+
+        self.mapping_label = QLabel("MAPPING OUTCOMES · none")
+        self.mapping_label.setWordWrap(True)
+        root.addWidget(self.mapping_label)
+
+        self.audio_label = QLabel("LIVE AUDIO · unavailable")
+        self.audio_label.setWordWrap(True)
+        root.addWidget(self.audio_label)
+
+        self.hypothesis_list.currentItemChanged.connect(self._select_hypothesis)
+        self.refresh(force=True)
+
+    def _select_hypothesis(
+        self,
+        current: QListWidgetItem | None,
+        previous: QListWidgetItem | None = None,
+    ) -> None:
+        del previous
+        if current is None:
+            self._selected_hypothesis_id = ""
+            self.hypothesis_editor.clear()
+            return
+        identity = str(current.data(Qt.ItemDataRole.UserRole) or "")
+        self._selected_hypothesis_id = identity
+        snapshot = self.application.music_intelligence_snapshot()
+        item = next(
+            (
+                value
+                for value in snapshot.get("hypotheses", [])
+                if value.get("hypothesis_id") == identity
+            ),
+            None,
+        )
+        if item is None:
+            self.hypothesis_editor.clear()
+            return
+        self._loading = True
+        self.hypothesis_editor.setPlainText(
+            json.dumps(item, ensure_ascii=False, indent=2)
+        )
+        self._loading = False
+
+    def _save_hypothesis(self) -> None:
+        if not self._selected_hypothesis_id:
+            return
+        try:
+            value = json.loads(self.hypothesis_editor.toPlainText())
+            if not isinstance(value, dict):
+                raise ValueError("Hypothesis editor must contain a JSON object.")
+            self.application.edit_music_hypothesis(
+                self._selected_hypothesis_id,
+                value,
+            )
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+            QMessageBox.warning(self, "Invalid hypothesis", str(exc))
+            return
+        self.refresh(force=True)
+
+    def _set_hypothesis_status(self, status: str) -> None:
+        if not self._selected_hypothesis_id:
+            return
+        try:
+            self.application.set_music_hypothesis_status(
+                self._selected_hypothesis_id,
+                status,
+            )
+        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+            QMessageBox.warning(self, "Hypothesis update failed", str(exc))
+            return
+        self.refresh(force=True)
+
+    def refresh(self, force: bool = False) -> None:
+        del force
+        snapshot = self.application.music_intelligence_snapshot()
+        self.summary_label.setText(
+            "MUSIC CONTEXT · "
+            f"{snapshot.get('event_count', 0)} EVENTS · "
+            f"{snapshot.get('pending_hypothesis_count', 0)} PENDING · "
+            f"{snapshot.get('mapping_rule_count', 0)} RULES"
+        )
+        event = snapshot.get("latest_event")
+        if isinstance(event, dict):
+            position = event.get("musical_time") or event.get("performance_time_seconds")
+            self.clock_label.setText(
+                f"{event.get('source_class', 'unknown').upper()} · "
+                f"{event.get('source_id', 'unknown')} · "
+                f"{event.get('event_kind', 'event')} · "
+                f"{event.get('clock_domain', 'unknown')} · "
+                f"T={position} · C={float(event.get('confidence', 0.0)):.2f}"
+            )
+        else:
+            self.clock_label.setText("CLOCK · waiting for structured input")
+
+        selected = self._selected_hypothesis_id
+        self.event_list.clear()
+        for value in reversed(snapshot.get("recent_events", [])):
+            description = (
+                f"{value.get('event_kind', 'event')} · "
+                f"{value.get('source_class', 'unknown')} · "
+                f"{value.get('source_id', 'unknown')} · "
+                f"C {float(value.get('confidence', 0.0)):.2f} · "
+                f"{value.get('clock_domain', 'unknown')}"
+            )
+            self.event_list.addItem(description)
+
+        self.hypothesis_list.blockSignals(True)
+        self.hypothesis_list.clear()
+        selected_item = None
+        for value in snapshot.get("hypotheses", []):
+            identity = str(value.get("hypothesis_id", ""))
+            item = QListWidgetItem(
+                f"{value.get('status', 'pending').upper()} · "
+                f"{value.get('event_kind', 'hypothesis')} · "
+                f"C {float(value.get('confidence', 0.0)):.2f} · "
+                f"{identity[:12]}"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, identity)
+            self.hypothesis_list.addItem(item)
+            if identity == selected:
+                selected_item = item
+        if selected_item is not None:
+            self.hypothesis_list.setCurrentItem(selected_item)
+        elif self.hypothesis_list.count():
+            self.hypothesis_list.setCurrentRow(0)
+        else:
+            self._selected_hypothesis_id = ""
+            self.hypothesis_editor.clear()
+        self.hypothesis_list.blockSignals(False)
+        if selected_item is not None and not self.hypothesis_editor.hasFocus():
+            self._select_hypothesis(selected_item)
+
+        mappings = snapshot.get("mapping_results", [])
+        if mappings:
+            latest = mappings[-1]
+            self.mapping_label.setText(
+                "MAPPING · "
+                f"{latest.get('status', 'unknown').upper()} · "
+                f"{latest.get('target_kind', 'target')}:{latest.get('target_id', '')} · "
+                f"{latest.get('rule_id', '')} · "
+                f"C {float(latest.get('confidence', 0.0)):.2f} · "
+                f"{latest.get('message', '')}"
+            )
+        else:
+            self.mapping_label.setText("MAPPING OUTCOMES · none")
+
+        audio = snapshot.get("audio_observation")
+        if isinstance(audio, dict):
+            features = audio.get("features", {})
+            self.audio_label.setText(
+                "LIVE AUDIO · "
+                f"{'FRESH' if audio.get('fresh') else 'STALE'} · "
+                f"age {float(audio.get('age_seconds', 0.0)):.2f}s · "
+                f"RMS {float(features.get('audio.rms', 0.0)):.2f} · "
+                f"ONSET {float(features.get('audio.onset', 0.0)):.2f} · "
+                "audio features are observations, not section/motif facts"
+            )
+        else:
+            self.audio_label.setText("LIVE AUDIO · unavailable")
