@@ -205,7 +205,7 @@ All rows must be evidenced:
 
 | Gate | Current evidence | State |
 | --- | --- | --- |
-| C1.6/C1.7 current-head Windows Quality, lint, tests | [Run #47801163053](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47801163053), 113 tests | Pass |
+| C1.6/C1.7 current-head Windows Quality, lint, tests | [Run #47807462965](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807462965), commit `12a98e1bee4c71cabcb80ff91f6e9cf1b6dfa5cc`, compile + Ruff + 113 tests + Japanese typography proof | Pass |
 | Target GPU identified and OpenGL capabilities recorded | Requires target machine report | Not run |
 | Actual projector signal path and output modes | Requires physical projector | Not run |
 | Preview/projector resource separation | Requires dual-output test | Not run |
