@@ -334,3 +334,46 @@ The detached prototype now includes `commit_with_memory()` in `prototypes/m7_c4_
 The test suite injects a failure after one memory horizon has been appended and verifies that neither composition nor any horizon remains partially updated. A separate test makes a target locked after acceptance and verifies the commit gate retains the prior state and returns the structured fallback report.
 
 This transaction coordinator is only a synthetic in-memory rehearsal. It does not provide persistence atomicity, crash recovery, filesystem/database journaling, Qt/Application mutation integration or general transaction semantics for real Composition/Layer objects. The existing production C0 mutation boundary remains a prerequisite design gap.
+
+
+## 12. Latest prerequisite refresh — 7 December 2026, 05:xx local audit
+
+This section supersedes the earlier C1/C3 branch-head and workflow observations in §9 where they differ.
+
+### 12.1 C1 software quality has now passed on the current work branch
+
+The inspected C1 head is now `4876ac9d43915d79c5dce70cd85c884040cd45e6`, 74 commits ahead of `main`. Its updated `docs/M7.md` marks the C1.6 and C1.7 implementation, test execution, Ruff and Windows Quality items complete. The documented Windows Quality run #857 passed 112 tests and the Japanese UI typography proof.
+
+More importantly, a Quality run was also found for the inspected current head itself: run `47741601327`, conclusion **success**. All steps reported success, including compile, formatting/lint, unit/regression tests and typography rendering/upload.
+
+The remaining C1 acceptance item is target-GPU/projector rendering, long-session stability and venue safety on target hardware. Therefore the C1 software contracts and automated integration evidence are now substantially in place; do not describe the earlier lint failure as current. However, C1 has not been treated as fully accepted by this C4 audit while its explicit hardware/venue acceptance item remains open and no final C1 acceptance decision is recorded.
+
+### 12.2 C2 remains the hard blocker
+
+The latest C1 M7 checklist still has all six C2 items unchecked: versioned perceptual contract, bounded metrics, authorable density/attention targets, candidate-scoring integration, deliberate hold/subtraction evidence, and safety/lock/override precedence. No C2 branch was returned by the latest branch search. C4 may not invent substitute perceptual semantics.
+
+### 12.3 C3 has a current contract document, but acceptance remains open
+
+The current C3 head is now `2c901945aba8c241df9820b5b982b14919661d43`, 60 commits ahead of `main`. The branch now includes `docs/M7_C3_MUSIC_INTELLIGENCE.md`, which explicitly labels the branch an implementation foundation and says acceptance remains open pending Windows Quality and representative rehearsal evaluation. The Quality run for this current head, `47741748561`, was **in progress** at the time of this refresh; it is not a passing result.
+
+The new C3 document resolves one concern from §9 by explicitly defining replay policy `once` as initial execution plus one replay. That is now documented semantics, not an unresolved naming question. It also explicitly states that `performance_seconds` events are stored for offline review and are not live-dispatched because the existing timeline is bar/beat based. C4 must preserve this limitation and must not add a second seconds scheduler.
+
+The following interface concerns remain visible in the current C3 implementation and matter directly to the proposed C4 snapshot:
+
+- `AudioObservation` still contains source ID, monotonic timestamp, normalized feature values and freshness only; it does not carry analysis-window definition, confidence, feature-level evidence or calibration metadata.
+- `apply_audio_mappings()` still creates a synthetic `MusicEvent` with confidence `1.0` and labels the synthetic payload feature ID as `audio.rms`, even when another observation feature drove a mapping. C4 must not mistake this synthetic semantic wrapper for measured confidence or provenance.
+- `MappingRule` adds a minimum-confidence threshold and inferred-event opt-in, but the inspected model still has no explicit seed policy or configurable missing/stale-data policy. Missing features are skipped and stale observations return no mappings; those are implementation defaults, not a declared per-rule policy.
+- The required `VisualCue` / score-cue meaning remains an interface question: C3 has a `score_cue` target kind and publishes `music.score.cue`, but the inspected module does not define a separate typed `VisualCue` record. C4 must consume whichever C3 contract is formally accepted rather than inventing a parallel type.
+
+C3's own verification document also leaves full SONATA producer/rehearsal validation and representative-IDM corpus evaluation outstanding. The C3 Quality workflow must be checked again after completion, but a green test run alone does not replace those creative/rehearsal acceptance items.
+
+### 12.4 Gate decision after refresh
+
+| Dependency | Current evidence | C4 gate |
+| --- | --- | --- |
+| C1 | 74 commits ahead; current-head Quality passed all workflow steps; C1.6/C1.7 software checks complete | Software contracts appear ready for formal owner acceptance; target-hardware/venue acceptance remains open |
+| C2 | No branch; all six acceptance checks remain unchecked | **Blocked** |
+| C3 | 60 commits ahead; dedicated contract doc; current-head Quality still in progress; rehearsal/corpus acceptance open; audio/mapping interface questions remain | **Blocked** |
+| C4 | Audit, provisional contract draft and detached CPU-only prototype | Pre-gate work only |
+
+**Final gate remains closed.** Even if C1 is formally accepted after hardware review, both C2 and C3 still require accepted contracts and evidence before production AV Maestro implementation may start.
