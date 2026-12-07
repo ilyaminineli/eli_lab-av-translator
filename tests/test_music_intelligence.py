@@ -569,6 +569,7 @@ def test_music_event_continuous_categorical_and_seeded_stochastic_modes_execute(
     continuous_score.add_mapping_rule(
         _music_rule(
             mapping_id="mapping-velocity",
+            source_classes=["imported_structured"],
             mode="continuous",
             source_value_key="velocity",
             input_units="midi_velocity",
