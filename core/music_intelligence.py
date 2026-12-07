@@ -835,6 +835,60 @@ class MusicIntelligenceService:
         self.score.normalize()
         return item.hypothesis_id
 
+    def analyze_offline(
+        self,
+        provider: OfflineAnalysisProvider,
+        source: object,
+        *,
+        provenance: dict[str, Any] | None = None,
+    ) -> list[str]:
+        """Run a replaceable offline provider and atomically store pending hypotheses."""
+        provider_id = _identifier(
+            getattr(provider, "provider_id", ""),
+            "Offline analysis provider ID",
+        )
+        supplied_provenance = dict(provenance or {})
+        _json_value(supplied_provenance)
+        generated = provider.analyze(source, provenance=supplied_provenance)
+        if not isinstance(generated, list):
+            raise ValueError("Offline analysis providers must return a list of hypotheses.")
+        if len(generated) > MAX_HYPOTHESES:
+            raise ValueError("Offline analysis provider returned too many hypotheses.")
+
+        candidates: list[OfflineHypothesis] = []
+        for raw in generated:
+            item = (
+                raw
+                if isinstance(raw, OfflineHypothesis)
+                else OfflineHypothesis.from_dict(raw)
+            )
+            item.normalize()
+            if item.status != "pending":
+                raise ValueError(
+                    "Offline analysis providers may only create pending hypotheses."
+                )
+            item.provenance = {
+                **item.provenance,
+                **supplied_provenance,
+                "provider_id": provider_id,
+                "analysis_mode": "offline",
+            }
+            item.normalize()
+            candidates.append(item)
+
+        known_ids = {item.hypothesis_id for item in self.score.hypotheses}
+        generated_ids = [item.hypothesis_id for item in candidates]
+        if len(generated_ids) != len(set(generated_ids)) or any(
+            identity in known_ids for identity in generated_ids
+        ):
+            raise ValueError("Offline analysis provider returned duplicate hypothesis IDs.")
+        if len(self.score.hypotheses) + len(candidates) > MAX_HYPOTHESES:
+            raise ValueError("VisualScore has reached its hypothesis limit.")
+
+        self.score.hypotheses.extend(candidates)
+        self.score.normalize()
+        return generated_ids
+
     def edit_hypothesis(self, hypothesis_id: str, changes: dict[str, Any]) -> None:
         index = next(
             (
