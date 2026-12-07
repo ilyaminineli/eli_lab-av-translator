@@ -627,12 +627,19 @@ class DetachedDirector:
         cost: float,
         summary: str,
     ) -> DirectorCandidate:
-        candidate_seed = _stable_seed(
-            snapshot.seed, snapshot.trigger_id, snapshot.composition_revision, kind
-        )
         change_key = ";".join(
             f"{item.object_id}:{item.path}:{item.before:.9f}:{item.after:.9f}"
             for item in changes
+        )
+        # Each candidate owns an independent stream identity. Recording only a
+        # trigger-wide seed would not reproduce the target-specific jitter.
+        candidate_seed = _stable_seed(
+            snapshot.seed,
+            snapshot.trigger_id,
+            snapshot.composition_revision,
+            kind,
+            change_key,
+            self.generator_version,
         )
         candidate_id = _stable_id(
             snapshot.trigger_id,
@@ -743,9 +750,17 @@ class CandidateSession:
         targets: list[tuple[SandboxObject, ParameterChange]] = []
         for change in self.candidate.changes:
             target = state.objects.get(change.object_id)
-            if target is None or not math.isclose(
-                target.activity, change.after, abs_tol=1e-9
-            ):
+            if target is None:
+                raise CandidateCommitError("Undo target no longer exists.")
+            if target.locked:
+                raise CandidateCommitError(
+                    f"Undo is blocked because {change.object_id} became locked."
+                )
+            if change.path in target.manual_override_fields:
+                raise CandidateCommitError(
+                    f"Undo is blocked by manual override on {change.object_id}.{change.path}."
+                )
+            if not math.isclose(target.activity, change.after, abs_tol=1e-9):
                 raise CandidateCommitError("Undo target no longer matches the committed result.")
             targets.append((target, change))
         for target, change in targets:
