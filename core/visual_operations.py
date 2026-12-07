@@ -59,6 +59,10 @@ class VisualCompositionOperations:
     def composition(self):
         return self.layer_manager.composition
 
+    def set_layer_manager(self, layer_manager: LayerManager) -> None:
+        """Rebind after project/session replacement."""
+        self.layer_manager = layer_manager
+
     def duplicate(
         self,
         source_layer_id: str,
