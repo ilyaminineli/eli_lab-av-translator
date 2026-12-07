@@ -186,8 +186,13 @@ class MusicEvent:
             raise ValueError(
                 "Unaccepted offline hypotheses must remain outside the MusicEvent stream."
             )
-        if self.event_kind == "transport_rewind" and self.clock_domain != "bar_beat":
-            raise ValueError("Transport rewind events must declare a bar_beat destination.")
+        if self.event_kind == "transport_rewind":
+            if self.clock_domain != "bar_beat":
+                raise ValueError(
+                    "Transport rewind events must declare a bar_beat destination."
+                )
+            if not float(self.musical_time["beat"]).is_integer():
+                raise ValueError("Transport rewind destinations must use whole beats.")
         if self.event_kind == "transport_resume" and self.clock_domain != "immediate":
             raise ValueError("Transport resume must use the immediate clock.")
         if not isinstance(self.musical_time, dict):
