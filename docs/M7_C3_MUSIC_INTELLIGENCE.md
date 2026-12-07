@@ -75,3 +75,9 @@ The C3 unit and Application integration tests cover:
 - lock/manual-override protection and pattern audition scheduling through the existing timeline.
 
 Windows Quality is the software acceptance gate. Hardware audio-device tests, live SONATA rehearsal and physical projector validation remain part of M7-H / artistic QA. No cloud service or heavyweight offline analysis is required for live operation.
+
+### Timeline cue reference model
+
+The Performance Timeline does not carry a second mutable copy of each VisualCue. It stores only the `score_id` and `cue_id`. At execution, Application resolves that stable reference against the active Composition-owned VisualScore and verifies the score identity. Missing/stale references fail safely with an inspectable error. The VisualScore remains the single authoritative record for source, exact musical position, confidence, mapping revision, deterministic seed and provenance.
+
+The timeline's bar/beat event is quantized to the next integer beat because the existing live scheduler is integer-beat based. The cue's authored fractional beat remains unchanged in the score and in its provenance; the timeline reference records only its scheduled execution point.
