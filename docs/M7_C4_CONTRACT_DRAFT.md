@@ -366,3 +366,10 @@ These observations sharpen the dependency review but do not change the gate: C4 
 The isolated experiment now has a provisional `VisualMemory` in `prototypes/m7_c4_detached/memory.py`. It stores immediate (work/track/phrase), track and work records, each with an independent capacity and stable ID. Records are derived only from a committed CandidateSession matching the DirectorDecision and complete planning snapshot fingerprint. Previewed, rejected and merely accepted-but-uncommitted candidates are excluded. A schema-versioned dictionary round trip and deterministic eviction tests cover this boundary.
 
 The planning snapshot fingerprint includes intent proposition, all prototype intent target values, operating mode, composition revision, trigger/source/confidence, work/track/scene/phrase IDs, seed, density/resource estimates and ordered object state. Candidate seeds record the actual per-target PRNG seed used by generation. These are testable prototype semantics, not finalized production schema or persistence decisions.
+
+
+## 15. Atomic commit + memory failure proposal
+
+The sandbox adds a transaction rehearsal that snapshots the detached composition state and memory horizons, commits an accepted candidate, then appends the matching decision at all horizons. If validation or memory recording fails, both stores are restored and a structured failure says `retain_last_valid_composition`.
+
+For production, this is not permission to implement two sequential persistent writes and compensate after the fact. C4 still requires one authoritative transaction/commit receipt or a durable journal/recovery protocol owned with the C0/C1 mutation boundary. Crash consistency, filesystem/project-save failure, undo durability, external performer edits and persistence schema migration remain outside this sandbox.
