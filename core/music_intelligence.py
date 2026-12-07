@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from collections import OrderedDict
+from dataclasses import asdict, dataclass, field
+
 import hashlib
 import math
 import time
-from collections import OrderedDict
-from dataclasses import asdict, dataclass, field
 from typing import Any
 from uuid import uuid4
 
