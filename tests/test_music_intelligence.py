@@ -194,7 +194,12 @@ def test_event_source_authority_is_preserved_in_visual_cue_priority() -> None:
         now_monotonic=30.0,
     )[0]
 
-    assert performer_cue.priority > authored.priority > imported_cue.priority > hypothesis_cue.priority
+    assert (
+        performer_cue.priority
+        > authored.priority
+        > imported_cue.priority
+        > hypothesis_cue.priority
+    )
     assert hypothesis_cue.source_class == "offline_analysis_hypothesis"
     assert performer_cue.source_class == "performer"
     assert performer_cue.time_basis == "performance_monotonic"
