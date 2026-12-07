@@ -397,3 +397,30 @@ The complete detached suite now reports **50 passing tests** with `compileall` s
 
 
 The seven-context prototype was completed by adding `VisualMemoryContext` to the immutable planning snapshot. The snapshot now carries bounded references to immediate/phrase, track and work entries plus recent decision IDs and per-horizon capacities; it does not embed the mutable memory store. Its tests validate the horizon keys, references and capacity rules. The complete detached suite now reports **52 passing tests** with `compileall` successful in the local prototype workspace. GitHub Windows Quality is separately used to validate the committed branch contents.
+
+
+## 14. Windows Quality findings and rehearsal plan
+
+### C4 branch workflow #47742266542
+
+A Windows Server / Python 3.12 Quality run was observed on an earlier C4 branch revision, before the final VisualMemoryContext and acceptance-rehearsal additions. On that run:
+
+- package/development dependency installation passed;
+- `compileall` passed;
+- Ruff passed;
+- `pytest -q` reported **127 passed, 1 failed**;
+- Japanese font/typography proof steps were skipped because pytest failed.
+
+The single failure was `tests/test_visual_variation.py::test_variation_rules_require_explicit_typed_bounds_or_choices`: its regex expects the phrase `requires integer bounds`, but the current exception text is `Integer variation rules require integer bounds.` The test module and implementation files have identical Git blob SHAs on `main` and this C4 branch (`2ad6676c...` and `68f9027c...` respectively). This establishes that the failing mismatch is inherited unchanged from the base branch, not introduced by C4.
+
+C4 has not received a passing Windows Quality run for the final branch head. The local detached prototype workspace reports **52 passing tests** and successful `compileall`, but this is separate from the Windows workflow and the local prototype copy is not being presented as proof of the entire repository's current-head Windows acceptance. Keep the failure visible; do not alter `core/visual_variation.py` or its tests from this gated C4 branch.
+
+### C3 current-head Quality workflow
+
+The current C3 run `47741748561` has completed with **failure** at Ruff. It reports one import-order issue in `tests/test_music_intelligence.py` (the `core.performance_transport` import should precede `core.project_manager`). Compile passed; regression tests and typography steps were skipped. That branch therefore remains unaccepted.
+
+### Dedicated artistic rehearsal plan
+
+`docs/M7_C4_ACCEPTANCE_REHEARSAL.md` now defines the first production rehearsal once the gates open. It covers the Anchor/FragmentField fixture, authored phrase-level return, breakdown omission, C2-driven perceptual-density choice, two explainable hold cases, performer agency/late override, deterministic replay, persistence/failure fallback, hard runtime/safety invariants, artistic review and a required evidence/sign-off bundle.
+
+This plan is not current test evidence. The existing `test_anchor_fragmentfield_scenario.py` remains a synthetic detached candidate-generation exercise and must not be described as the real application Anchor/FragmentField demonstration.
