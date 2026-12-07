@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
 from core.composition import Composition, Layer
+from core.application import Application
+from core.event_bus import EventBus
 from core.layer_manager import LayerManager
+from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
 from core.performance_environment import PerformanceScene, PerformanceSetStore
 from core.project_manager import ProjectManager
 from core.visual_model import (
@@ -481,3 +485,61 @@ def test_fracture_parameters_survive_composition_round_trip():
         "child_index": 2,
         "child_count": 3,
     }
+
+
+def test_external_timeline_pause_does_not_advance_and_rewind_replays_authored_visual_event():
+    composition, anchor, _ = _composition_with_anchor()
+    anchor.visible = False
+    app = object.__new__(Application)
+    app.composition = composition
+    app.events = EventBus()
+    app.layer_manager = LayerManager(composition, app.events)
+    app.visual_operations = VisualCompositionOperations(app.layer_manager)
+    app.performance_timeline = PerformanceTimeline()
+    app.performance_control = SimpleNamespace(
+        source_id="sonic_pi",
+        transport_running=True,
+        transport_paused=True,
+        bpm=120.0,
+        beats_per_bar=4,
+    )
+    app._external_clock_bar_at = 100.0
+    app._timeline_external_anchor_bar = 1
+
+    visual_event = VisualEvent(
+        event_type="reveal",
+        object_id="anchor-object",
+        time_domain="bar_beat",
+        position={"bar": 1, "beat": 2},
+        source_id="pause-rewind-test",
+        event_id="pause-rewind-visual",
+    )
+    app.performance_timeline.add_event(
+        PerformanceTimelineEvent(
+            event_id="pause-rewind-timeline",
+            bar=1,
+            beat=2,
+            event_type="visual_event",
+            label="Anchor reveal",
+            payload={"event": visual_event.to_dict()},
+        )
+    )
+    app.performance_timeline.arm(1, 1, transport_running=True)
+
+    # A paused Sonic Pi transport does not tick or consume the event.
+    app._tick_external_performance_timeline(now=100.5)
+    assert composition.get_layer(anchor.id).visible is False
+    assert app.performance_timeline.current_beat == 1
+
+    # Resume at the same external position: the existing event fires once.
+    app.performance_control.transport_paused = False
+    app._tick_external_performance_timeline(now=100.5)
+    assert composition.get_layer(anchor.id).visible is True
+
+    # Advance, rewind before the event, then replay the same authored position.
+    app.layer_manager.update_layer(anchor.id, visible=False)
+    app._tick_external_performance_timeline(now=102.0)
+    app._tick_external_performance_timeline(now=100.0)
+    assert composition.get_layer(anchor.id).visible is False
+    app._tick_external_performance_timeline(now=100.5)
+    assert composition.get_layer(anchor.id).visible is True
