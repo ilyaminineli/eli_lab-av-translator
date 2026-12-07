@@ -1523,7 +1523,6 @@ class Application:
 
     def set_music_manual_override(self, target_id: str, active: bool = True) -> None:
         """Hold/release a target and record the operator action in the VisualScore."""
-        self._apply_music_manual_override_state(target_id, active)
         event = MusicEvent(
             event_id=f"manual-override-{uuid4().hex}",
             source_id="performer",
@@ -1536,7 +1535,10 @@ class Application:
             duplicate_policy="reject",
             replay_policy="never",
         )
+        # Record the performer action before mutating runtime authority so a
+        # full/invalid score cannot leave an untraceable manual latch.
         self.music_intelligence.ingest(event)
+        self._apply_music_manual_override_state(target_id, active)
         self.events.publish(
             "music.manual_override",
             target_id=target_id,
