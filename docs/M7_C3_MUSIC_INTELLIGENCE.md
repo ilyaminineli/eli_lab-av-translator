@@ -45,6 +45,7 @@ Implementation lives in `core/music_intelligence.py` and uses schema version 1 f
 - [MappingRule v1 JSON Schema](schemas/mapping-rule-v1.schema.json)
 - [OfflineHypothesis v1 JSON Schema](schemas/offline-hypothesis-v1.schema.json)
 - [VisualScore v1 JSON Schema](schemas/visual-score-v1.schema.json)
+- [Offline feature-frame v1 JSON Schema](schemas/offline-feature-frame-v1.schema.json)
 - [SONATA semantic event route and delivery contract](M7_C3_SONATA_PROTOCOL.md)
 
 The JSON Schemas document the interoperable shape; runtime validation in the Python model remains authoritative for cross-field constraints and bounded payload size.
