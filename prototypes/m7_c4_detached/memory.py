@@ -9,6 +9,8 @@ from director import (
     CandidateStatus,
     DirectorDecision,
     PlanningSnapshot,
+    SandboxObject,
+    SandboxState,
 )
 
 
@@ -325,3 +327,84 @@ class VisualMemory:
             "track": len(self.track),
             "work": len(self.work),
         }
+
+
+
+@dataclass(frozen=True)
+class CommitFailureReport:
+    trigger_id: str
+    candidate_id: str
+    stage: str
+    error_type: str
+    message: str
+    fallback_action: str
+    retained_revision: int
+
+
+@dataclass(frozen=True)
+class CommitResult:
+    committed: bool
+    decision_id: str
+    before_revision: int
+    after_revision: int
+    memory_entry_ids: tuple[str, ...] = ()
+    failure: CommitFailureReport | None = None
+
+
+def commit_with_memory(
+    snapshot: PlanningSnapshot,
+    decision: DirectorDecision,
+    session: CandidateSession,
+    state: SandboxState,
+    memory: VisualMemory,
+) -> CommitResult:
+    """Commit the sandbox mutation and memory together, restoring both on failure."""
+    before_revision = state.revision
+    before_objects = {
+        object_id: SandboxObject(
+            activity=item.activity,
+            locked=item.locked,
+            manual_override_fields=set(item.manual_override_fields),
+        )
+        for object_id, item in state.objects.items()
+    }
+    memory_before = memory.to_dict()
+
+    stage = "commit"
+    try:
+        session.commit(state)
+        stage = "memory"
+        entries = memory.record_committed(snapshot, decision, session)
+        return CommitResult(
+            committed=True,
+            decision_id=decision.decision_id,
+            before_revision=before_revision,
+            after_revision=state.revision,
+            memory_entry_ids=tuple(item.entry_id for item in entries),
+        )
+    except Exception as exc:
+        state.revision = before_revision
+        state.objects = before_objects
+        restored = VisualMemory.from_dict(memory_before)
+        memory.immediate = restored.immediate
+        memory.track = restored.track
+        memory.work = restored.work
+        if session.status is CandidateStatus.COMMITTED:
+            session.status = CandidateStatus.EXPIRED
+        session._commit_revision = None
+        report = CommitFailureReport(
+            trigger_id=snapshot.trigger_id,
+            candidate_id=session.candidate.candidate_id,
+            stage=stage,
+            error_type=type(exc).__name__,
+            message=str(exc)[:512] or "Commit failed.",
+            fallback_action="retain_last_valid_composition",
+            retained_revision=before_revision,
+        )
+        return CommitResult(
+            committed=False,
+            decision_id=decision.decision_id,
+            before_revision=before_revision,
+            after_revision=state.revision,
+            failure=report,
+        )
