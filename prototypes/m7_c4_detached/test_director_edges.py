@@ -7,6 +7,7 @@ from director import (
     CandidateStatus,
     DetachedDirector,
     ObjectSnapshot,
+    OperatingMode,
     PlanningSnapshot,
     SandboxObject,
     SandboxState,
@@ -278,3 +279,18 @@ def test_undo_respects_late_performer_ownership(ownership):
     assert target.activity == committed_value
     assert state.revision == committed_revision
     assert session.status == CandidateStatus.COMMITTED
+
+
+def test_snapshot_fingerprint_includes_authored_intent_and_operating_mode():
+    from dataclasses import replace
+
+    snapshot = _edge_snapshot()
+    base = DetachedDirector().plan(snapshot).decision
+    changed_intent = replace(
+        snapshot,
+        intent=replace(snapshot.intent, target_activity=0.93),
+    )
+    changed_mode = replace(snapshot, mode=OperatingMode.AUTOMATIC)
+
+    assert DetachedDirector().plan(changed_intent).decision.snapshot_id != base.snapshot_id
+    assert DetachedDirector().plan(changed_mode).decision.snapshot_id != base.snapshot_id
