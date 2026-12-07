@@ -292,9 +292,13 @@ class VisualOperationEngine:
         *,
         minimum: int = 1,
     ) -> list[tuple[Layer, VisualObject]]:
-        if not isinstance(object_ids, list) or not minimum <= len(object_ids) <= MAX_OPERATION_SOURCES:
+        if (
+            not isinstance(object_ids, list)
+            or not minimum <= len(object_ids) <= MAX_OPERATION_SOURCES
+        ):
             raise ValueError(
-                f"Visual operation requires {minimum}–{MAX_OPERATION_SOURCES} source objects."
+                f"Visual operation requires {minimum}–{MAX_OPERATION_SOURCES} "
+                "source objects."
             )
         if len(set(str(value) for value in object_ids)) != len(object_ids):
             raise ValueError("Visual operation source IDs must be unique.")
