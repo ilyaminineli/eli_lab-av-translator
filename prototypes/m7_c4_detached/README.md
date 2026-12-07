@@ -24,16 +24,18 @@ Requires Python 3.10+ and pytest. The implementation itself uses only the Python
 - proposal, preview, accept, reject, commit, expire and undo transitions;
 - commit-time revision, lock and manual-override rechecks;
 - validation of every target before any sandbox write;
-- undo conflict protection and bounded snapshot/candidate sizes.
+- undo conflict protection and bounded snapshot/candidate sizes;
+- synthetic Anchor / FragmentField phrase-return proposal, breakdown subtraction and weak-evidence hold scenarios.
 
 ## Current test result
 
-**15 focused prototype tests passed locally** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
+**18 focused prototype tests passed locally** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
 
 ## Deliberate limitations
 
 - This does **not** import `core.application`, `Composition`, `Layer`, `VisualMutationAdapter`, rendering code or runtime services.
 - It uses a synthetic scalar `activity` field and illustrative heuristics. These are not accepted C2 PerceptualEstimate metrics or C3 music semantics.
+- The Anchor / FragmentField tests are proposal-level scenarios, not actual motif creation, phrase-event handling or rendering.
 - It does not implement production snapshot adapters, persistent memory, UI, runtime scheduling, safety profile integration or actual rendering.
 - Its sandbox transaction demonstrates the desired atomic semantics; it does not prove that the current production mutation boundary can commit arbitrary multi-object edits atomically.
 - Candidate scores currently use an authored fixed lexicographic priority. This is a design probe, not an accepted ranking policy.
