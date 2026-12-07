@@ -1527,6 +1527,27 @@ class Application:
             event=event.to_dict(),
         )
 
+    def analyze_offline_music(
+        self,
+        provider: object,
+        source: object,
+        *,
+        provenance: dict[str, Any] | None = None,
+    ) -> list[str]:
+        """Run offline preparation and publish reviewable hypothesis IDs."""
+        identities = self.music_intelligence.analyze_offline(
+            provider,
+            source,
+            provenance=provenance,
+        )
+        self.events.publish(
+            "music.offline.analysis.completed",
+            provider_id=getattr(provider, "provider_id", "unknown"),
+            hypothesis_ids=identities,
+            hypothesis_count=len(identities),
+        )
+        return identities
+
     def edit_music_hypothesis(
         self,
         hypothesis_id: str,
