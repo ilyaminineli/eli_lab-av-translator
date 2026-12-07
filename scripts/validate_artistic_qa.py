@@ -168,12 +168,19 @@ def validate_manifest(payload: dict[str, Any]) -> list[str]:
                 errors.append(f"{layer_prefix} must be an object.")
                 continue
             source = layer.get("source")
-            if source not in SUPPORTED_SOURCES:
+            if not isinstance(source, str) or source not in SUPPORTED_SOURCES:
                 errors.append(f"{layer_prefix} has an unsupported source.")
-            if source == "generator" and layer.get("generator_type") not in SUPPORTED_GENERATORS:
-                errors.append(f"{layer_prefix} has an unsupported generator_type.")
-            if source == "video" and layer.get("deck_id") not in deck_ids:
-                errors.append(f"{layer_prefix} references a missing video deck.")
+            if source == "generator":
+                generator_type = layer.get("generator_type")
+                if (
+                    not isinstance(generator_type, str)
+                    or generator_type not in SUPPORTED_GENERATORS
+                ):
+                    errors.append(f"{layer_prefix} has an unsupported generator_type.")
+            if source == "video":
+                deck_id = layer.get("deck_id")
+                if not isinstance(deck_id, str) or deck_id not in deck_ids:
+                    errors.append(f"{layer_prefix} references a missing video deck.")
 
         motifs = visual.get("motifs", [])
         if not isinstance(motifs, list):
@@ -201,7 +208,10 @@ def validate_manifest(payload: dict[str, Any]) -> list[str]:
             if (
                 isinstance(layer, dict)
                 and layer.get("motif_id")
-                and layer["motif_id"] not in motif_ids
+                and (
+                    not isinstance(layer["motif_id"], str)
+                    or layer["motif_id"] not in motif_ids
+                )
             ):
                 errors.append(
                     f"{prefix}.visual.layers[{layer_index}] references an undefined motif."
@@ -237,7 +247,12 @@ def validate_manifest(payload: dict[str, Any]) -> list[str]:
                 continue
             unit, basis = pattern.get("cycle_unit"), pattern.get("timing_basis")
             expected_basis = "visual_clock" if unit == "seconds" else "authored_music"
-            if unit not in {"seconds", "beats", "bars"} or basis != expected_basis:
+            if (
+                not isinstance(unit, str)
+                or unit not in {"seconds", "beats", "bars"}
+                or not isinstance(basis, str)
+                or basis != expected_basis
+            ):
                 errors.append(f"{pattern_prefix} has an invalid cycle unit/time basis.")
             if not _positive_number(pattern.get("cycle_length")):
                 errors.append(f"{pattern_prefix}.cycle_length must be positive and finite.")
@@ -254,7 +269,11 @@ def validate_manifest(payload: dict[str, Any]) -> list[str]:
                 continue
             for step_index, step in enumerate(steps):
                 step_prefix = f"{pattern_prefix}.steps[{step_index}]"
-                if not isinstance(step, dict) or step.get("gesture_id") not in gesture_ids:
+                if (
+                    not isinstance(step, dict)
+                    or not isinstance(step.get("gesture_id"), str)
+                    or step.get("gesture_id") not in gesture_ids
+                ):
                     errors.append(f"{step_prefix} references an undefined gesture.")
                     continue
                 for field, value in (
@@ -291,7 +310,11 @@ def validate_manifest(payload: dict[str, Any]) -> list[str]:
             if not event_id or event_id in timeline_ids:
                 errors.append(f"{prefix}.timeline contains a missing or duplicate event_id.")
             timeline_ids.add(event_id)
-            if event.get("event_type") not in SUPPORTED_TIMELINE_EVENTS:
+            event_type = event.get("event_type")
+            if (
+                not isinstance(event_type, str)
+                or event_type not in SUPPORTED_TIMELINE_EVENTS
+            ):
                 errors.append(f"{event_prefix} has an unsupported fixture event_type.")
             bar, beat = event.get("bar"), event.get("beat")
             if not _positive_int(bar) or (_positive_int(bars) and bar > bars):
@@ -300,10 +323,18 @@ def validate_manifest(payload: dict[str, Any]) -> list[str]:
                 valid_meter and isinstance(beat, int) and beat > meter[0]
             ):
                 errors.append(f"{event_prefix}.beat is outside the authored meter.")
-            if event.get("event_type") == "visual_event":
-                if event.get("target_layer_id") not in layer_ids:
+            if event_type == "visual_event":
+                target_layer_id = event.get("target_layer_id")
+                if (
+                    not isinstance(target_layer_id, str)
+                    or target_layer_id not in layer_ids
+                ):
                     errors.append(f"{event_prefix} references a missing target layer.")
-                if event.get("visual_action") not in EXECUTABLE_VISUAL_ACTIONS:
+                visual_action = event.get("visual_action")
+                if (
+                    not isinstance(visual_action, str)
+                    or visual_action not in EXECUTABLE_VISUAL_ACTIONS
+                ):
                     errors.append(
                         f"{event_prefix} uses an action not executable in the current application."
                     )
