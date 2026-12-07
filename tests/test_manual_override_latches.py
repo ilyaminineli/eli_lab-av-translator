@@ -5,7 +5,7 @@ from core.automation import AutomationDirector
 from core.composition import Composition, Layer
 from core.event_bus import EventBus
 from core.modulation import ModulationMatrix, ModulationRoute
-from core.music_intelligence import MusicIntelligenceService
+from core.music_intelligence import MusicEvent, MusicIntelligenceService
 from core.performance_modifiers import (
     LayerPerformanceModifier,
     LayerPerformanceModifierEngine,
@@ -141,3 +141,19 @@ def test_application_manual_hold_and_release_updates_all_override_authority() ->
         "target_id": "selected_layer.opacity",
         "active": False,
     }
+
+    remote_action = MusicEvent(
+        event_id="remote-manual-hold",
+        source_id="performer-controller",
+        source_class="performer_action",
+        event_kind="manual_override",
+        payload={"target_id": "selected_layer.opacity", "active": True},
+        clock_domain="immediate",
+        replay_policy="never",
+    )
+    app.music_intelligence.ingest(remote_action)
+    app._receive_music_event(remote_action)
+    assert "selected_layer.opacity" in app.music_intelligence.manual_overrides
+    assert layer.id in app.automation._manual_layer_latched
+    assert (layer.id, "layer.opacity") in app.performance_modifier_engine._manual_latched
+    assert app.music_intelligence.score.events[-1].event_id == "remote-manual-hold"
