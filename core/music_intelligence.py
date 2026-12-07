@@ -393,6 +393,7 @@ class MappingRule:
     source_id: str = ""
     feature_id: str = ""
     source_field: str = "value"
+    minimum_confidence: float = 0.0
     input_min: float = 0.0
     input_max: float = 1.0
     output_min: float = 0.0
@@ -446,6 +447,9 @@ class MappingRule:
                 raise ValueError("Audio observations may map only to numeric visual parameters.")
             if self.mode == "trigger":
                 raise ValueError("Audio-feature mappings must use linear or gate mode.")
+        self.minimum_confidence = _finite_number(
+            self.minimum_confidence, "Mapping minimum confidence", 0.0, 1.0
+        )
         if self.mode not in MAPPING_MODES:
             raise ValueError("Unsupported mapping mode.")
         if self.mode == "trigger" and self.source_kind != "event":
@@ -489,6 +493,7 @@ class MappingRule:
             and (not self.source_class or self.source_class == event.source_class)
             and (not self.source_id or self.source_id == event.source_id)
             and (self.clock_domain == "any" or event.clock_domain == self.clock_domain)
+            and event.confidence >= self.minimum_confidence
             and (
                 event.source_class != "offline_inferred_hypothesis"
                 or (self.allow_inferred and event.accepted)
