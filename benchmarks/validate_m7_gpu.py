@@ -18,7 +18,6 @@ from rendering.layer_feedback import LayerFeedbackBank
 from rendering.spatial import _FRAGMENT_SHADER as SPATIAL_FRAGMENT_SHADER
 from rendering.spatial import _VERTEX_SHADER as SPATIAL_VERTEX_SHADER
 
-
 OUTPUT_NAMES = ("preview", "projector")
 TARGET_SIZES = ((1280, 720), (1920, 1080))
 
