@@ -1502,8 +1502,12 @@ class Application:
         """Return bounded operator diagnostics for semantic music and mappings."""
         return self.music_intelligence.snapshot()
 
-    def set_music_manual_override(self, target_id: str, active: bool = True) -> None:
-        """Hold/release a target across C3, modulation and layer automation systems."""
+    def _apply_music_manual_override_state(
+        self,
+        target_id: str,
+        active: bool,
+    ) -> None:
+        """Synchronize live override authority across all existing engines."""
         if not isinstance(active, bool):
             raise ValueError("Manual override state must be boolean.")
         self.music_intelligence.set_manual_override(target_id, active)
@@ -1511,6 +1515,15 @@ class Application:
             target_id,
             duration_seconds=None if active else 0.0,
         )
+        self.events.publish(
+            "music.manual_override.state",
+            target_id=target_id,
+            active=active,
+        )
+
+    def set_music_manual_override(self, target_id: str, active: bool = True) -> None:
+        """Hold/release a target and record the operator action in the VisualScore."""
+        self._apply_music_manual_override_state(target_id, active)
         event = MusicEvent(
             event_id=f"manual-override-{uuid4().hex}",
             source_id="performer",
@@ -1730,11 +1743,18 @@ class Application:
         if prepared is None:
             return False, "Suppressed by event replay policy."
         self._apply_music_transport_semantics(prepared, now)
-        results = self.music_intelligence.apply_event_mappings(
-            prepared,
-            visual_motif_ids=set(self.composition.visual_motifs),
-            now=now,
-        )
+        if prepared.event_kind == "manual_override":
+            self._apply_music_manual_override_state(
+                prepared.payload["target_id"],
+                prepared.payload["active"],
+            )
+            results = []
+        else:
+            results = self.music_intelligence.apply_event_mappings(
+                prepared,
+                visual_motif_ids=set(self.composition.visual_motifs),
+                now=now,
+            )
         self._publish_music_mapping_results(results)
         self.events.publish(
             "music.event.applied",
