@@ -456,9 +456,6 @@ class VisualPerceptionEngine:
             }
             boxes.append(box)
 
-            visible_width = max(0.0, min(1.0, box["right"]) - max(0.0, box["left"]))
-            visible_height = max(0.0, min(1.0, box["bottom"]) - max(0.0, box["top"]))
-            visible_area = visible_width * visible_height
             scale_activity = min(
                 1.0,
                 0.5 * (
