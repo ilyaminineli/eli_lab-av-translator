@@ -722,3 +722,34 @@ def test_mapping_rule_update_advances_revision_and_remove_preserves_old_cues() -
     assert score.mapping_rules == []
     assert score.cues[0].cue_id == initial.cue_id
     assert score.remove_mapping_rule(rule.mapping_id) is False
+
+def test_timeline_pause_resume_does_not_duplicate_mapped_cue_and_rewind_replays() -> None:
+    timeline = PerformanceTimeline()
+    cue = MusicIntelligenceEngine(
+        VisualScore(mapping_rules=[_music_rule()])
+    ).process_music_event(
+        _authored_motif_entry("pause-resume-event"),
+        now_monotonic=200.0,
+    )[0]
+    timeline.add_event(
+        PerformanceTimelineEvent(
+            bar=12,
+            beat=4,
+            event_type="visual_cue",
+            label="Mapped motif cue",
+            payload={"score_id": "pause-resume-score", "cue_id": cue.cue_id},
+        )
+    )
+    timeline.arm(current_bar=12, current_beat=3, transport_running=True)
+    first = timeline.tick(12, 4, 4)
+    assert len(first) == 1
+
+    timeline.disarm()
+    assert timeline.tick(12, 4, 4) == []
+    timeline.arm(current_bar=12, current_beat=3, transport_running=True)
+    assert timeline.tick(12, 4, 4) == []
+
+    timeline.reset_playback()
+    timeline.arm(current_bar=12, current_beat=3, transport_running=True)
+    replayed = timeline.tick(12, 4, 4)
+    assert len(replayed) == 1
