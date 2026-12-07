@@ -592,13 +592,9 @@ class MappingRule:
             raise ValueError("Unsupported mapping target kind.")
         if not isinstance(self.target_id, str):
             raise ValueError("Mapping target ID must be a string.")
-        self.target_id = self.target_id.strip()
-        if (
-            not self.target_id
-            or len(self.target_id) > 128
-            or any(not part for part in self.target_id.split("."))
-        ):
-            raise ValueError("Mapping target ID must contain 1–128 valid characters.")
+        self.target_id = _identifier(self.target_id, "Mapping target ID")
+        if any(not part for part in self.target_id.split(".")):
+            raise ValueError("Mapping target ID contains an empty path segment.")
         if not isinstance(self.source_unit, str) or not isinstance(
             self.target_unit, str
         ):
