@@ -809,6 +809,7 @@ def test_external_ingress_cannot_self_accept_offline_hypotheses() -> None:
         payload={"section_id": "self-declared"},
         confidence=0.99,
         status="accepted",
+        musical_time={"bar": 1, "beat": 1},
     ).to_music_event()
     app = Application.__new__(Application)
 
