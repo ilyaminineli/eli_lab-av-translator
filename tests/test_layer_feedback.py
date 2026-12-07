@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from rendering.compositor import _COMPOSITE_FRAG
 from rendering.layer_feedback import LayerFeedbackBank
 
 
@@ -187,3 +188,12 @@ def test_gpu_layer_feedback_default_budget_holds_five_full_hd_rgba_frames() -> N
 
     one_frame = 1920 * 1080 * 4
     assert MAX_LAYER_FEEDBACK_TOTAL_BYTES >= one_frame * 5
+
+
+def test_compositor_shader_exposes_layer_echo_and_stutter_routes() -> None:
+    assert "uniform sampler2D u_layer_history;" in _COMPOSITE_FRAG
+    assert "uniform int u_layer_history_valid;" in _COMPOSITE_FRAG
+    assert "stage_type == 14 || stage_type == 15" in _COMPOSITE_FRAG
+    assert "u_layer_history_mode == 14" in _COMPOSITE_FRAG
+    assert "u_layer_history_mode == 15" in _COMPOSITE_FRAG
+    assert "u_fx_stage_decay[i]" in _COMPOSITE_FRAG
