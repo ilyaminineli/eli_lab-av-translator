@@ -42,6 +42,8 @@ Open the **PERCEPTION** dock.
 4. Apply the context. It is saved with the Composition.
 5. Use **ANALYZE / RANK** to inspect the current estimate and bounded hold/subtraction previews. These previews are detached and do not mutate the live scene.
 
+The Visual Grammar dock also exposes an explicit semantic role selector for a selected VisualObject: foreground anchor/accent/motif, midground motion/structure, background environment/memory, transition material, spatial boundary, latent object, negative space or unassigned. Role changes update the authored VisualObject revision without changing the renderable Layer. This keeps figure/ground estimates grounded in artist-authored semantics rather than automatic guessing.
+
 The Visual Grammar dock remains responsible for motif/gesture/pattern authoring; perceptual intent is a separate composition-level target.
 
 ## Director integration
