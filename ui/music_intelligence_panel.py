@@ -431,15 +431,26 @@ class MusicIntelligencePanel(QWidget):
                 if isinstance(receipt, (int, float))
                 else "receipt time unavailable"
             )
+            provenance = value.get("provenance", {})
+            provenance_summary = (
+                json.dumps(provenance, ensure_ascii=False, sort_keys=True)
+                if isinstance(provenance, dict)
+                else str(provenance)
+            )
+            if len(provenance_summary) > 72:
+                provenance_summary = provenance_summary[:69] + "..."
             description = (
                 f"{value.get('event_kind', 'event')} · "
                 f"{value.get('source_class', 'unknown')} · "
                 f"{value.get('source_id', 'unknown')} · "
+                f"ID {str(value.get('event_id', ''))[:12]} · "
                 f"C {float(value.get('confidence', 0.0)):.2f} · "
                 f"{value.get('clock_domain', 'unknown')} {position} · "
-                f"{receipt_label}"
+                f"{receipt_label} · VIA {provenance_summary}"
             )
-            self.event_list.addItem(description)
+            item = QListWidgetItem(description)
+            item.setToolTip(json.dumps(value, ensure_ascii=False, indent=2))
+            self.event_list.addItem(item)
 
         self.hypothesis_list.blockSignals(True)
         self.hypothesis_list.clear()
