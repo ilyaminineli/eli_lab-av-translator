@@ -236,8 +236,8 @@ Windows Quality passed on commit `1b89b71c6d27baecceed92fd662c978520e6e6be` (run
 ### Explicit remaining work
 
 1. Keep Windows Quality green on subsequent branch commits; run #1372 passed all 153 tests and the typography proof on 7 December 2026.
-2. Extend the separate Sonic Pi companion patch `04_LIVE/SEULPIRLEAMBACY/SONATA_expanded.rb` to emit the new semantic route at explicitly authored section/phrase positions. The audited producer currently sends legacy routes only; the checked-in semantic trace fixture is synthetic, not a live capture.
-3. Validate the actual SONATA producer contract and one full rehearsal trace, including tempo change, pause/resume, rewind, duplicate and stale delivery. Preserve the raw OSC capture and the corresponding accepted event/timeline trace.
+2. Run the already-implemented Sonic Pi producer bridge on `feature/m7-c3-sonata-semantic-events` (commit `6c3d9883fd24ddf229b5bb932dc1a520c44c55b9`) through a full 384-bar rehearsal. It emits authored section/phrase events while preserving the existing session/sequence and legacy routes; the default companion `main` branch remains legacy-only.
+3. Capture the real OSC trace and validate the full SONATA producer contract, including section/phrase counts, sequence integrity, tempo probe, pause/resume, rewind, duplicate and stale delivery. Preserve raw packets and the accepted event/timeline trace. The checked-in AVTranslator trace fixture is synthetic, not a live capture.
 4. Run a licensed IDM corpus evaluation before adding an offline analysis dependency.
 5. Extend the existing timeline for declared fractional beat subdivisions if the music generator needs them; do not add a parallel scheduler.
 6. Complete downstream director/renderer consumption for motif activations and score cues under the dependent M7-C1/C4 contracts.
