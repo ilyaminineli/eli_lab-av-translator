@@ -153,3 +153,26 @@ def test_manual_override_callback_runs_before_audition_snapshot_and_restore():
     assert composition.get_layer(layer.id).position == pytest.approx((0.5, 0.5))
     service.cancel("audition-pattern")
     assert composition.get_layer(layer.id).position == pytest.approx((0.4, 0.55))
+
+
+@pytest.mark.parametrize(
+    "kind,parameters",
+    [
+        ("translate", {"dx": 0.26, "dy": 0.0}),
+        ("rotate", {"degrees": 181.0}),
+        ("scale", {"factor": 2.01}),
+    ],
+)
+def test_one_shot_audition_rejects_high_motion_parameters(kind, parameters):
+    composition, layer, _ = _service()
+    composition.motion_gestures["translate-right"].kind = kind
+    composition.motion_gestures["translate-right"].parameters = parameters
+
+    with pytest.raises(ValueError, match="One-shot audition"):
+        VisualPatternAuditionService(LayerManager(composition)).audition_step(
+            "audition-pattern",
+            "audition-object",
+            "audition-step",
+        )
+
+    assert composition.get_layer(layer.id).position == (0.5, 0.5)
