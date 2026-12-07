@@ -554,3 +554,26 @@ def test_audio_feature_snapshot_adapter_maps_existing_rms_callback() -> None:
     assert cues[0].payload["window_seconds"] == 0.05
     assert cues[0].payload["hop_seconds"] == 0.025
     assert app.composition.get_layer("mapped-object-layer").opacity == 0.68
+
+def test_visual_cue_timeline_references_round_trip_without_embedding_cue_state() -> None:
+    timeline = PerformanceTimeline()
+    timeline.add_event(
+        PerformanceTimelineEvent(
+            bar=48,
+            beat=1,
+            event_type="visual_cue",
+            label="Motif A",
+            payload={"score_id": "score-roundtrip", "cue_id": "cue-roundtrip"},
+        )
+    )
+    payload = timeline.to_dict()
+    restored = PerformanceTimeline()
+    restored.load_dict(payload)
+    events = restored.list_events()
+
+    assert len(events) == 1
+    assert events[0].event_type == "visual_cue"
+    assert events[0].payload == {
+        "score_id": "score-roundtrip",
+        "cue_id": "cue-roundtrip",
+    }
