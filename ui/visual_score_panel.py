@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -20,6 +22,8 @@ from PySide6.QtWidgets import (
 )
 
 from core.music_intelligence import (
+    AudioObservation,
+    MusicEvent,
     MAPPING_ACTIONS,
     MAPPING_CONFLICT_POLICIES,
     MAPPING_CURVES,
@@ -82,6 +86,15 @@ class VisualScorePanel(QWidget):
         hypothesis_row.addWidget(self.music_hypotheses, 1)
         hypothesis_row.addWidget(self.audio_hypotheses, 1)
         layout.addLayout(hypothesis_row, 2)
+
+        import_row = QHBoxLayout()
+        self.import_music_button = QPushButton("IMPORT STRUCTURED MUSIC JSON")
+        self.import_audio_button = QPushButton("IMPORT OFFLINE AUDIO JSON")
+        self.import_music_button.clicked.connect(self._import_music_events)
+        self.import_audio_button.clicked.connect(self._import_audio_observations)
+        import_row.addWidget(self.import_music_button)
+        import_row.addWidget(self.import_audio_button)
+        layout.addLayout(import_row)
 
         review_row = QHBoxLayout()
         self.accept_music_button = QPushButton("ACCEPT MUSIC HYPOTHESIS")
@@ -478,6 +491,100 @@ class VisualScorePanel(QWidget):
         self.composition_changed.emit()
         self.refresh()
         self.status.setText(f"Mapping rule removed · {mapping_id}")
+
+    @staticmethod
+    def _load_json_records(path: str, collection_keys: tuple[str, ...]) -> list[dict[str, object]]:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(payload, dict):
+            selected = None
+            for key in collection_keys:
+                if key in payload:
+                    selected = payload[key]
+                    break
+            if selected is None:
+                selected = [payload]
+        else:
+            selected = payload
+        if not isinstance(selected, list) or len(selected) > 4096:
+            raise ValueError("Import must contain a bounded JSON record array.")
+        if not all(isinstance(item, dict) for item in selected):
+            raise ValueError("Every imported record must be a JSON object.")
+        return selected
+
+    def _import_music_events(self) -> None:
+        path, _selected_filter = QFileDialog.getOpenFileName(
+            self,
+            "Import structured music events",
+            "",
+            "JSON files (*.json)",
+        )
+        if not path:
+            return
+        try:
+            records = self._load_json_records(
+                path,
+                ("events", "music_events", "records"),
+            )
+            accepted = 0
+            hypotheses = 0
+            for raw in records:
+                event = MusicEvent.from_dict(raw)
+                if event.source_class not in {
+                    "imported_structured",
+                    "offline_analysis_hypothesis",
+                }:
+                    raise ValueError(
+                        "Imported music records must use imported_structured or "
+                        "offline_analysis_hypothesis source class."
+                    )
+                if event.source_class == "offline_analysis_hypothesis":
+                    event.accepted = False
+                    hypotheses += 1
+                self.application.submit_music_event(event)
+                accepted += 1
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            self.status.setText(f"Music event import failed · {exc}")
+            return
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText(
+            f"Imported {accepted} structured music record(s) · "
+            f"{hypotheses} pending review"
+        )
+
+    def _import_audio_observations(self) -> None:
+        path, _selected_filter = QFileDialog.getOpenFileName(
+            self,
+            "Import offline audio analysis",
+            "",
+            "JSON files (*.json)",
+        )
+        if not path:
+            return
+        try:
+            records = self._load_json_records(
+                path,
+                ("observations", "audio_observations", "records"),
+            )
+            imported = 0
+            for raw in records:
+                observation = AudioObservation.from_dict(raw)
+                if observation.source_class != "offline_analysis_hypothesis":
+                    raise ValueError(
+                        "Offline audio imports must use "
+                        "offline_analysis_hypothesis source class."
+                    )
+                observation.accepted = False
+                self.application.submit_audio_observation(observation)
+                imported += 1
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            self.status.setText(f"Audio analysis import failed · {exc}")
+            return
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText(
+            f"Imported {imported} offline audio observation(s) for review"
+        )
 
     def _accept_music(self) -> None:
         item = self.music_hypotheses.currentItem()
