@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from config import VID_DECK_IDS
 from core.performance_macros import PERF_MACRO_IDS
+from core.music_intelligence import MusicEvent
 from core.visual_model import VisualEvent
 from effects.settings import PSETS
 from generators.palettes import palette_names
@@ -26,6 +27,7 @@ TMLN_EVT_TYPES = (
     "modulation",
     "transition_cue",
     "visual_event",
+    "music_event",
 )
 
 TMLN_EVT_LABELS = {
@@ -39,6 +41,7 @@ TMLN_EVT_LABELS = {
     "modulation": "Modulation event",
     "transition_cue": "Transition cue",
     "visual_event": "Visual event",
+    "music_event": "Music event",
 }
 
 EFFECT_SETTING_FLDS = frozenset(
@@ -323,6 +326,18 @@ class PerformanceTimelineEvent:
                 raise ValueError("Timeline visual events must use the bar_beat time domain.")
             if normalized["position"] != {"bar": self.bar, "beat": float(self.beat)}:
                 raise ValueError("Visual event and timeline event positions must match.")
+            self.payload = {"event": normalized}
+
+        elif self.event_type == "music_event":
+            music_event = self.payload.get("event")
+            if not isinstance(music_event, dict):
+                raise ValueError("Music timeline events need an event object.")
+            normalized = MusicEvent.from_dict(music_event).to_dict()
+            if normalized["clock_domain"] != "bar_beat":
+                raise ValueError("Timeline music events must use the bar_beat clock domain.")
+            position = normalized["musical_time"]
+            if position != {"bar": self.bar, "beat": float(self.beat)}:
+                raise ValueError("Music event and timeline positions must match.")
             self.payload = {"event": normalized}
 
         elif self.event_type == "modulation":
