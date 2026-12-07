@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ilyaminineli/eli_lab-av-translator/blob/main/docs/schemas/offline-feature-frame-v1.schema.json",
+  "title": "AVTranslator Offline Feature Frames v1",
+  "description": "Normalized, non-semantic feature frames for offline review. One input must use a single ordered clock domain.",
+  "oneOf": [
+    {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20000,
+      "items": {
+        "$ref": "#/$defs/frame"
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frames"
+      ],
+      "properties": {
+        "frames": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20000,
+          "items": {
+            "$ref": "#/$defs/frame"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "features"
+      ],
+      "properties": {
+        "musical_time": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bar",
+            "beat"
+          ],
+          "properties": {
+            "bar": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            "beat": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 16
+            }
+          }
+        },
+        "performance_time_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 86400000
+        },
+        "features": {
+          "type": "object",
+          "minProperties": 2,
+          "additionalProperties": false,
+          "properties": {
+            "audio.rms": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "audio.peak": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "audio.low": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "audio.mid": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "audio.high": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "audio.onset": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "audio.beat_confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "audio.bpm_normalized": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "musical_time"
+          ],
+          "not": {
+            "required": [
+              "performance_time_seconds"
+            ]
+          }
+        },
+        {
+          "required": [
+            "performance_time_seconds"
+          ],
+          "not": {
+            "required": [
+              "musical_time"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
