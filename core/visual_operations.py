@@ -314,6 +314,11 @@ class VisualOperationEngine:
                 )
             if layer.locked:
                 raise PermissionError(f"Layer {layer.id!r} is locked.")
+            if layer.source_type == "overlay":
+                raise ValueError(
+                    "Overlay layers cannot be cloned by visual operations yet; "
+                    "their playback runtime is owned by Application."
+                )
             result.append((layer, visual_object))
         return result
 
