@@ -270,8 +270,8 @@ class PerceptualRasterEvidence:
     height: int
     resolution: tuple[int, int]
     luminance_samples: tuple[float, ...]
-    motion_samples: tuple[float, ...] = ()
     confidence: float
+    motion_samples: tuple[float, ...] = ()
     captured_at_monotonic_seconds: float = 0.0
 
     def __post_init__(self) -> None:
