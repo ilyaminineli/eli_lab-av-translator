@@ -127,7 +127,10 @@ def test_pattern_audition_is_manual_and_does_not_add_a_scheduler_or_timeline():
 
     assert not hasattr(service, "tick")
     assert not hasattr(service, "queue")
-    assert composition.get_visual_pattern("audition-pattern").timing_basis == "authored_music"
+    assert (
+        composition.get_visual_pattern("audition-pattern").timing_basis
+        == "authored_music"
+    )
 
 
 def test_manual_override_callback_runs_before_audition_snapshot_and_restore():
