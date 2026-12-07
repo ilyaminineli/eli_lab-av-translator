@@ -377,6 +377,7 @@ def test_automation_layout_director_holds_when_proposal_breaks_authored_safe_reg
         role="foreground_anchor",
     )
     visual_object = VisualObject.from_layer(layer)
+    visual_object.role = "foreground_anchor"
     automation = AutomationDirector(seed=7)
     automation.rng = FixedRandom()
     automation._layers = [layer]
