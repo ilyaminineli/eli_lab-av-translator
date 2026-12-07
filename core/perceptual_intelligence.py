@@ -686,13 +686,15 @@ def estimate_perceptual_context(
         raise ValueError("Perceptual estimation requires a typed scene snapshot.")
     now = _number(now_monotonic_seconds, "Estimator time", 0.0)
     freshness = _number(freshness_seconds, "Estimator freshness", 0.01, 3600.0)
-    active = [
-        item
+    visible_pairs = [
+        (item, clipped)
         for item in snapshot.objects
-        if item.visible and item.opacity > 0.0 and item.bounds.clipped() is not None
+        if item.visible and item.opacity > 0.0
+        for clipped in (item.bounds.clipped(),)
+        if clipped is not None
     ]
-    clipped = [item.bounds.clipped() for item in active]
-    rectangles = [item for item in clipped if item is not None]
+    active = [item for item, _ in visible_pairs]
+    rectangles = [rect for _, rect in visible_pairs]
     coverage, overlap = _union_and_overlap_area(rectangles)
     resolution = (snapshot.output_profile.width, snapshot.output_profile.height)
     metrics: list[PerceptualMetricEstimate] = []
@@ -772,7 +774,7 @@ def estimate_perceptual_context(
         )
 
     salience_values: list[tuple[str, float]] = []
-    for item, rect in zip(active, rectangles):
+    for item, rect in visible_pairs:
         center_x = rect.x + rect.width / 2.0
         center_y = rect.y + rect.height / 2.0
         centrality = max(
@@ -979,6 +981,7 @@ class PerceptualMetricTarget:
     hard_maximum: float | None = None
     minimum_confidence: float = 0.0
     priority: int = 0
+    required: bool = True
 
     def __post_init__(self) -> None:
         if self.metric_id not in METRIC_UNITS:
@@ -1003,6 +1006,8 @@ class PerceptualMetricTarget:
         object.__setattr__(
             self, "minimum_confidence", _unit(self.minimum_confidence, "Target minimum confidence")
         )
+        if not isinstance(self.required, bool):
+            raise ValueError("Perceptual target required flag must be boolean.")
         if isinstance(self.priority, bool) or not isinstance(self.priority, int):
             raise ValueError("Target priority must be an integer.")
 
@@ -1017,8 +1022,11 @@ class PerceptualTargetProfile:
     schema_version: int = PERCEPTUAL_TARGET_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
-        for name in ("profile_id", "name", "intent"):
-            object.__setattr__(self, name, _identifier(getattr(self, name), name, 512))
+        object.__setattr__(self, "profile_id", _identifier(self.profile_id, "profile_id", 128))
+        for name in ("name", "intent"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip() or len(value) > 512:
+                raise ValueError(f"Perceptual profile {name} must be non-empty bounded text.")
         if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
             raise ValueError("Target profile revision must be a non-negative integer.")
         if self.schema_version != PERCEPTUAL_TARGET_SCHEMA_VERSION:
@@ -1102,12 +1110,21 @@ def assess_perceptual_targets(
         metric = context.get(target.metric_id)
         if metric is None:
             missing.append(target.metric_id)
+            if target.required:
+                blockers.append(f"{target.metric_id} is required but no estimate is available.")
             continue
         if not metric.is_fresh(now):
             missing.append(target.metric_id)
+            if target.required:
+                blockers.append(f"{target.metric_id} is required but its estimate is stale.")
             continue
         if metric.confidence < target.minimum_confidence:
             missing.append(target.metric_id)
+            if target.required:
+                blockers.append(
+                    f"{target.metric_id} is required but confidence "
+                    f"{metric.confidence:.3f} is below {target.minimum_confidence:.3f}."
+                )
             continue
         value = metric.value
         within = target.preferred_minimum <= value <= target.preferred_maximum
