@@ -160,7 +160,12 @@ class MusicEvent:
     schema_version: int = MUSIC_EVENT_SCHEMA_VERSION
 
     def normalize(self) -> None:
-        if self.schema_version > MUSIC_EVENT_SCHEMA_VERSION or self.schema_version < 1:
+        if (
+            isinstance(self.schema_version, bool)
+            or not isinstance(self.schema_version, int)
+            or self.schema_version < 1
+            or self.schema_version > MUSIC_EVENT_SCHEMA_VERSION
+        ):
             raise ValueError(f"Unsupported music event schema: {self.schema_version}.")
         self.event_id = _identifier(self.event_id, "Music event ID")
         self.source_id = _identifier(self.source_id, "Music source ID")
@@ -175,6 +180,8 @@ class MusicEvent:
         if self.source_class == "offline_inferred_hypothesis" and self.accepted is False:
             # Unaccepted hypotheses are stored in OfflineHypothesis, not the live event stream.
             pass
+        if not isinstance(self.musical_time, dict):
+            raise ValueError("Music event musical_time must be an object.")
         if self.clock_domain == "immediate":
             if self.musical_time or self.performance_time_seconds is not None:
                 raise ValueError("Immediate events must not declare musical or performance time.")
@@ -278,6 +285,8 @@ class OfflineHypothesis:
 
     def normalize(self) -> None:
         self.hypothesis_id = _identifier(self.hypothesis_id, "Hypothesis ID")
+        if not isinstance(self.musical_time, dict):
+            raise ValueError("Hypothesis musical_time must be an object.")
         if self.event_kind not in {
             "section_enter",
             "section_exit",
@@ -418,6 +427,8 @@ class MappingRule:
         else:
             if self.feature_id not in AUDIO_FEATURE_IDS:
                 raise ValueError("Audio-feature mapping needs a supported feature_id.")
+            if self.clock_domain != "immediate":
+                raise ValueError("Live audio-feature mappings must use the immediate clock.")
             if self.target_kind != "visual_parameter":
                 raise ValueError("Audio observations may map only to numeric visual parameters.")
             if self.mode == "trigger":
@@ -561,7 +572,12 @@ class VisualScore:
     schema_version: int = VISUAL_SCORE_SCHEMA_VERSION
 
     def normalize(self) -> None:
-        if self.schema_version > VISUAL_SCORE_SCHEMA_VERSION or self.schema_version < 1:
+        if (
+            isinstance(self.schema_version, bool)
+            or not isinstance(self.schema_version, int)
+            or self.schema_version < 1
+            or self.schema_version > VISUAL_SCORE_SCHEMA_VERSION
+        ):
             raise ValueError(f"Unsupported VisualScore schema: {self.schema_version}.")
         self.name = str(self.name).strip()[:128] or "Untitled Visual Score"
         if len(self.events) > MAX_SCORE_EVENTS or len(self.mapping_rules) > MAX_MAPPING_RULES or len(self.hypotheses) > MAX_HYPOTHESES:
