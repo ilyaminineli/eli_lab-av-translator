@@ -702,3 +702,23 @@ def test_mapping_contract_rejects_incompatible_source_classes_targets_and_choice
             mode="stochastic",
             target_payload={"choices": ["only-one"]},
         ).normalize()
+
+def test_mapping_rule_update_advances_revision_and_remove_preserves_old_cues() -> None:
+    score = VisualScore()
+    rule = _music_rule(mapping_id="mapping-revision")
+    score.add_mapping_rule(rule)
+    initial = MusicIntelligenceEngine(score).process_music_event(
+        _authored_motif_entry("before-rule-update"),
+        now_monotonic=130.0,
+    )[0]
+
+    revised = MappingRule.from_dict(rule.to_dict())
+    revised.priority = 88
+    updated = score.update_mapping_rule(revised)
+
+    assert updated.revision == rule.revision + 1
+    assert updated.priority == 88
+    assert score.remove_mapping_rule(rule.mapping_id) is True
+    assert score.mapping_rules == []
+    assert score.cues[0].cue_id == initial.cue_id
+    assert score.remove_mapping_rule(rule.mapping_id) is False
