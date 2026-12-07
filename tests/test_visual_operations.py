@@ -5,12 +5,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.composition import Composition, Layer
 from core.application import Application
+from core.composition import Composition, Layer
 from core.event_bus import EventBus
 from core.layer_manager import LayerManager
-from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
 from core.performance_environment import PerformanceScene, PerformanceSetStore
+from core.performance_timeline import (
+    PerformanceTimeline,
+    PerformanceTimelineEvent,
+)
 from core.project_manager import ProjectManager
 from core.visual_model import (
     VisualEvent,
