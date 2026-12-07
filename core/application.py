@@ -194,7 +194,9 @@ class Application:
         self._pending_visual_score_inputs: deque[
             tuple[str, MusicEvent | AudioObservation]
         ] = deque()
+        self._visual_score_input_times: dict[tuple[str, str], float | None] = {}
         self._dropped_visual_score_inputs = 0
+        self._total_dropped_visual_score_inputs = 0
         self.control_events = ControlEventQueue()
         self.osc_receiver = OSCReceiver(self.submit_control_event)
         self.performance_control = PerformanceControlState()
@@ -555,6 +557,7 @@ class Application:
         )
 
     def reset_project(self) -> None:
+        self._clear_pending_visual_score_inputs()
         if self.performance_mode.enabled:
             self.stop_performance_mode()
         self.automation.stop()
@@ -1164,6 +1167,174 @@ class Application:
         """Bind the score mapper to the active Composition-owned VisualScore."""
         self.music_intelligence = MusicIntelligenceEngine(self.composition.visual_score)
 
+    @staticmethod
+    def _visual_score_input_priority(
+        kind: str,
+        record: MusicEvent | AudioObservation,
+    ) -> int:
+        """Protect authored and performer intent from high-rate observation pressure."""
+        source_class = str(record.source_class)
+        priorities = {
+            "performer": 5,
+            "performer_action": 5,
+            "authored": 4,
+            "authored_fact": 4,
+            "imported_structured": 3,
+            "imported_structured_fact": 3,
+            "offline_analysis_hypothesis": 2,
+            "offline_inferred_hypothesis": 2,
+            "live_audio_observation": 1,
+        }
+        priority = priorities.get(source_class, 2)
+        return min(priority, 1) if kind == "audio_observation" and source_class == "live_audio_observation" else priority
+
+    def _enqueue_visual_score_input(
+        self,
+        kind: str,
+        record: MusicEvent | AudioObservation,
+        *,
+        now_monotonic: float | None = None,
+    ) -> bool:
+        """Queue worker-thread score input without touching Composition or VisualScore.
+
+        The fixed-size FIFO uses source priority only when capacity is exhausted:
+        lower-priority live audio is discarded before authored/performer events,
+        while equal-priority input remains FIFO and the oldest record is replaced.
+        """
+        selected_kind = str(kind).strip()
+        if selected_kind == "music_event":
+            if not isinstance(record, MusicEvent):
+                raise TypeError("Music score ingress requires a MusicEvent.")
+            staged: MusicEvent | AudioObservation = MusicEvent.from_dict(record.to_dict())
+            record_id = staged.event_id
+        elif selected_kind == "audio_observation":
+            if not isinstance(record, AudioObservation):
+                raise TypeError("Audio score ingress requires an AudioObservation.")
+            staged = AudioObservation.from_dict(record.to_dict())
+            record_id = staged.observation_id
+        else:
+            raise ValueError("Visual score input kind must be music_event or audio_observation.")
+
+        if now_monotonic is not None:
+            timestamp = float(now_monotonic)
+            if not math.isfinite(timestamp) or timestamp < 0.0:
+                raise ValueError("Visual score ingress timestamp must be finite and non-negative.")
+            now_monotonic = timestamp
+
+        key = (selected_kind, record_id)
+        incoming_priority = self._visual_score_input_priority(selected_kind, staged)
+        dropped = False
+        queue_limit = MAX_PENDING_VISUAL_SCORE_INPUTS
+
+        with self._visual_input_lock:
+            queue = self._pending_visual_score_inputs
+            if len(queue) >= queue_limit:
+                priorities = [
+                    self._visual_score_input_priority(existing_kind, existing_record)
+                    for existing_kind, existing_record in queue
+                ]
+                lowest_priority = min(priorities)
+                if incoming_priority < lowest_priority:
+                    dropped = True
+                else:
+                    # Remove the oldest record at the lowest priority. This
+                    # preserves FIFO order among every item that remains.
+                    remove_index = priorities.index(lowest_priority)
+                    existing_kind, existing_record = queue[remove_index]
+                    del queue[remove_index]
+                    existing_id = (
+                        existing_record.event_id
+                        if existing_kind == "music_event"
+                        else existing_record.observation_id
+                    )
+                    self._visual_score_input_times.pop((existing_kind, existing_id), None)
+                    dropped = True
+                    queue.append((selected_kind, staged))
+                    self._visual_score_input_times[key] = now_monotonic
+            else:
+                queue.append((selected_kind, staged))
+                self._visual_score_input_times[key] = now_monotonic
+
+            if dropped:
+                self._dropped_visual_score_inputs = (
+                    getattr(self, "_dropped_visual_score_inputs", 0) + 1
+                )
+                self._total_dropped_visual_score_inputs = (
+                    getattr(self, "_total_dropped_visual_score_inputs", 0) + 1
+                )
+                dropped_count = self._dropped_visual_score_inputs
+                dropped_total = self._total_dropped_visual_score_inputs
+                queue_depth = len(queue)
+            else:
+                dropped_count = 0
+                dropped_total = getattr(self, "_total_dropped_visual_score_inputs", 0)
+                queue_depth = len(queue)
+
+        if dropped:
+            self.events.publish(
+                "visual.score.input_overflow",
+                dropped_count=dropped_count,
+                dropped_total=dropped_total,
+                queue_depth=queue_depth,
+                queue_limit=queue_limit,
+                incoming_kind=selected_kind,
+                incoming_source_class=staged.source_class,
+            )
+        return not (dropped and incoming_priority < lowest_priority if 'lowest_priority' in locals() else False)
+
+    def visual_score_input_status(self) -> dict[str, int]:
+        with self._visual_input_lock:
+            pending = len(self._pending_visual_score_inputs)
+            dropped_total = getattr(self, "_total_dropped_visual_score_inputs", 0)
+        return {
+            "pending": pending,
+            "dropped_total": dropped_total,
+            "queue_limit": MAX_PENDING_VISUAL_SCORE_INPUTS,
+        }
+
+    def drain_pending_visual_score_inputs(self, max_items: int = 64) -> int:
+        """Apply a bounded batch on the Application-owning thread."""
+        if get_ident() != self._visual_input_thread_id:
+            raise RuntimeError("Visual score ingress must be drained on the application thread.")
+        if isinstance(max_items, bool) or not isinstance(max_items, int) or max_items < 1:
+            raise ValueError("Visual score drain limit must be a positive integer.")
+
+        staged: list[tuple[str, MusicEvent | AudioObservation, float | None]] = []
+        with self._visual_input_lock:
+            while self._pending_visual_score_inputs and len(staged) < min(max_items, 256):
+                kind, record = self._pending_visual_score_inputs.popleft()
+                record_id = record.event_id if kind == "music_event" else record.observation_id
+                timestamp = self._visual_score_input_times.pop((kind, record_id), None)
+                staged.append((kind, record, timestamp))
+
+        for kind, record, timestamp in staged:
+            try:
+                if kind == "music_event":
+                    self.submit_music_event(record, now_monotonic=timestamp)
+                else:
+                    self.submit_audio_observation(record, now_monotonic=timestamp)
+            except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                _LOG.warning("Queued visual score input %s was rejected: %s", kind, exc)
+                self.events.publish(
+                    "visual.score.input_rejected",
+                    input_kind=kind,
+                    source_record_id=(
+                        record.event_id if kind == "music_event" else record.observation_id
+                    ),
+                    message=str(exc),
+                )
+        return len(staged)
+
+    def _clear_pending_visual_score_inputs(self) -> int:
+        """Discard ingress from the previous composition during reset or project load."""
+        with self._visual_input_lock:
+            count = len(self._pending_visual_score_inputs)
+            self._pending_visual_score_inputs.clear()
+            self._visual_score_input_times.clear()
+        if count:
+            self.events.publish("visual.score.input_queue_cleared", dropped_count=count)
+        return count
+
     def update_music_mapping_rule(self, rule: MappingRule) -> MappingRule:
         updated = self.music_intelligence.score.update_mapping_rule(rule)
         self.events.publish(
@@ -1240,6 +1411,14 @@ class Application:
         now_monotonic: float | None = None,
     ) -> list[VisualCue]:
         """Map a structured fact or accepted hypothesis without inventing audio semantics."""
+        if get_ident() != self._visual_input_thread_id:
+            item = event if isinstance(event, MusicEvent) else MusicEvent.from_dict(event)
+            self._enqueue_visual_score_input(
+                "music_event",
+                item,
+                now_monotonic=now_monotonic,
+            )
+            return []
         cues = self.music_intelligence.process_music_event(
             event,
             now_monotonic=now_monotonic,
@@ -1285,6 +1464,18 @@ class Application:
         now_monotonic: float | None = None,
     ) -> list[VisualCue]:
         """Map fresh audio observations on their source callback; no second clock is created."""
+        if get_ident() != self._visual_input_thread_id:
+            item = (
+                observation
+                if isinstance(observation, AudioObservation)
+                else AudioObservation.from_dict(observation)
+            )
+            self._enqueue_visual_score_input(
+                "audio_observation",
+                item,
+                now_monotonic=now_monotonic,
+            )
+            return []
         cues = self.music_intelligence.process_audio_observation(
             observation,
             now_monotonic=now_monotonic,
@@ -3489,6 +3680,7 @@ class Application:
         self.events.publish("performance.modulation.updated")
 
     def tick_performance_control(self) -> int:
+        visual_score_inputs = self.drain_pending_visual_score_inputs(max_items=64)
         midi_events = self.midi_input.drain(64)
         clock_events = self.transport.tick()
         for event in clock_events:
@@ -3510,7 +3702,7 @@ class Application:
             macro_values=self.performance_macro_values(),
         )
         self._monitor_performance_mode()
-        return processed_events + processed_audio + len(clock_events) + midi_events
+        return visual_score_inputs + processed_events + processed_audio + len(clock_events) + midi_events
 
     def visual_perceptual_snapshot(self) -> dict[str, object]:
         """Return current bounded metadata-derived perceptual estimates and intent."""
