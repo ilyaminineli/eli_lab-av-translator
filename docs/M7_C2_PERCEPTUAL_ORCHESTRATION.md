@@ -202,9 +202,9 @@ The repository Windows Quality workflow compiles the repository, runs Ruff on th
 
 ## 9. Acceptance still required
 
-- [ ] Current-head Windows Quality: compile, Ruff, all tests and typography proof.
-- [ ] Baseline metric review against golden geometry/raster fixtures at multiple aspect ratios and output resolutions.
-- [ ] Author at least three profiles: sparse breakdown, dense peak/controlled overload, and text-heavy/archive-reading scene.
+- [x] Current-head Windows Quality: [run #47807178788](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807178788), commit `5815869f5b2756d484495070374aac681f05f7b4`: compile, Ruff, **140 tests**, and typography proof passed.
+- [x] Deterministic geometry/raster baseline fixtures cover 4:3, 16:9 and ultrawide output resolutions.
+- [x] Author three example profiles: sparse breakdown, dense peak/controlled overload, and text-heavy/archive-reading scene (`examples/perceptual-target-profiles.json`).
 - [ ] Verify safe-region behaviour on preview and physical output profiles.
 - [ ] Add a representative raster sampling adapter owned by existing render/output services, with frame-time/resource budget and no render-thread blocking.
 - [ ] Compare proxy estimates with actual frame captures and independent human review; calibrate confidence and method labels.
@@ -213,4 +213,4 @@ The repository Windows Quality workflow compiles the repository, runs Ruff on th
 - [ ] Human evaluation at realistic projector size/viewing distance, including deliberate overload, negative space, motion and legibility.
 - [ ] C2 owner review and acceptance record with fixture versions and evidence.
 
-**Current status:** contract, baseline model, target assessment and vector comparison are implemented in this branch. Raster evidence is caller-supplied; no live renderer integration or human/venue validation has been performed. C2 is not yet accepted.
+**Current status:** contract, baseline model, target assessment and vector comparison are implemented; current-head Windows Quality is green (140 tests). Raster evidence remains caller-supplied, the output-owned capture adapter is not integrated, and no physical-output/human or artist sign-off has been performed. C2 is not yet accepted.
