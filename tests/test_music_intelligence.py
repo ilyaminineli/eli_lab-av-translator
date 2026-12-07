@@ -18,8 +18,8 @@ from core.music_intelligence import (
 from core.osc_protocol import OSCProtocolAdapter
 from core.performance_control import PerformanceControlState
 from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
-from core.project_manager import ProjectManager
 from core.performance_transport import InternalTransport
+from core.project_manager import ProjectManager
 from core.visual_model import VisualMotif
 
 
