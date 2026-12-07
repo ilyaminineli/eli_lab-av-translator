@@ -618,8 +618,6 @@ class MusicIntelligenceService:
         self.active_motif_id = ""
         self.manual_overrides: set[str] = set()
         self._seen_event_ids: OrderedDict[tuple[str, str], None] = OrderedDict()
-        self._once_replayed_ids: set[tuple[str, str]] = set()
-        self._pass_replayed_ids: set[tuple[str, str]] = set()
         self._execution_counts: dict[tuple[str, str], int] = {}
         self._executed_this_pass: set[tuple[str, str]] = set()
         self._pass_index = 0
@@ -633,8 +631,6 @@ class MusicIntelligenceService:
         self.active_motif_id = ""
         self.manual_overrides.clear()
         self._seen_event_ids.clear()
-        self._once_replayed_ids.clear()
-        self._pass_replayed_ids.clear()
         self._execution_counts.clear()
         self._executed_this_pass.clear()
         self._pass_index = 0
@@ -782,8 +778,22 @@ class MusicIntelligenceService:
     def begin_pass(self) -> int:
         """Advance the replay pass; per-pass events become eligible once again."""
         self._pass_index += 1
-        self._pass_replayed_ids.clear()
+        self._executed_this_pass.clear()
         return self._pass_index
+
+    def can_execute_event(self, event: MusicEvent) -> bool:
+        """Check replay policy without changing the execution ledger."""
+        item = event if isinstance(event, MusicEvent) else MusicEvent.from_dict(event)
+        item.normalize()
+        key = (item.source_id, item.event_id)
+        count = self._execution_counts.get(key, 0)
+        if item.replay_policy == "never" and count >= 1:
+            return False
+        if item.replay_policy == "once" and count >= 2:
+            return False
+        return not (
+            item.replay_policy == "per_pass" and key in self._executed_this_pass
+        )
 
     def prepare_execution(
         self,
@@ -794,16 +804,10 @@ class MusicIntelligenceService:
         """Claim one execution according to its explicit pass/replay policy."""
         item = event if isinstance(event, MusicEvent) else MusicEvent.from_dict(event)
         item.normalize()
+        if not self.can_execute_event(item):
+            return None
         key = (item.source_id, item.event_id)
-        count = self._execution_counts.get(key, 0)
-        policy = item.replay_policy
-        if policy == "never" and count >= 1:
-            return None
-        if policy == "once" and count >= 2:
-            return None
-        if policy == "per_pass" and key in self._executed_this_pass:
-            return None
-        self._execution_counts[key] = count + 1
+        self._execution_counts[key] = self._execution_counts.get(key, 0) + 1
         self._executed_this_pass.add(key)
         stamp = time.monotonic() if now is None else _finite_number(now, "Execution timestamp", 0.0)
         prepared = MusicEvent.from_dict(item.to_dict())
