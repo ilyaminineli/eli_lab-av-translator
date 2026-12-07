@@ -941,6 +941,46 @@ class VisualScore:
         self.mapping_rules.append(item)
         self.revision += 1
 
+    def update_mapping_rule(self, rule: MappingRule) -> MappingRule:
+        """Replace one authored mapping rule while advancing its revision."""
+        item = (
+            rule
+            if isinstance(rule, MappingRule)
+            else MappingRule.from_dict(rule)
+        )
+        item.normalize()
+        index = next(
+            (
+                i
+                for i, existing in enumerate(self.mapping_rules)
+                if existing.mapping_id == item.mapping_id
+            ),
+            None,
+        )
+        if index is None:
+            raise KeyError(f"Unknown visual score mapping rule: {item.mapping_id}")
+        item.revision = self.mapping_rules[index].revision + 1
+        item.normalize()
+        self.mapping_rules[index] = item
+        self.revision += 1
+        return item
+
+    def remove_mapping_rule(self, mapping_id: str) -> bool:
+        """Remove an authored mapping without rewriting previously committed cues."""
+        index = next(
+            (
+                i
+                for i, existing in enumerate(self.mapping_rules)
+                if existing.mapping_id == str(mapping_id)
+            ),
+            None,
+        )
+        if index is None:
+            return False
+        self.mapping_rules.pop(index)
+        self.revision += 1
+        return True
+
     def add_cue(self, cue: VisualCue) -> None:
         item = cue if isinstance(cue, VisualCue) else VisualCue.from_dict(cue)
         item.normalize()
