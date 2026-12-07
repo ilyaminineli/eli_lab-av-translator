@@ -393,7 +393,9 @@ class MusicEvent:
         try:
             result = cls(**values)
         except TypeError as exc:
-            raise ValueError("Music event is missing required fields or has invalid types.") from exc
+            raise ValueError(
+                "Music event is missing required fields or has invalid types."
+            ) from exc
         result.normalize()
         return result
 
@@ -782,7 +784,9 @@ class MappingRule:
         try:
             result = cls(**values)
         except TypeError as exc:
-            raise ValueError("Mapping rule is missing required fields or has invalid types.") from exc
+            raise ValueError(
+                "Mapping rule is missing required fields or has invalid types."
+            ) from exc
         result.normalize()
         return result
 
@@ -825,9 +829,13 @@ class AudioObservation:
     def normalize(self) -> None:
         self.source_id = _identifier(self.source_id, "Audio observation source ID")
         if self.source_class != "live_audio_observation":
-            raise ValueError("Audio observations must retain the live_audio_observation source class.")
+            raise ValueError(
+                "Audio observations must retain the live_audio_observation source class."
+            )
         if self.clock_domain != "monotonic":
-            raise ValueError("Audio observation capture timestamp must use the monotonic clock domain.")
+            raise ValueError(
+                "Audio observation capture timestamp must use the monotonic clock domain."
+            )
         self.monotonic_timestamp_seconds = _finite_number(
             self.monotonic_timestamp_seconds, "Audio observation timestamp", 0.0
         )
@@ -859,7 +867,10 @@ class AudioObservation:
                     self.musical_time["beat"], "Audio observation musical beat", 1.0, 16.0
                 ),
             }
-        if not isinstance(self.features, dict) or not 1 <= len(self.features) <= len(AUDIO_FEATURE_IDS):
+        if (
+            not isinstance(self.features, dict)
+            or not 1 <= len(self.features) <= len(AUDIO_FEATURE_IDS)
+        ):
             raise ValueError("Audio observation features must be a non-empty bounded object.")
         clean: dict[str, float] = {}
         for key, value in self.features.items():
