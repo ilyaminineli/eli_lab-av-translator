@@ -7,8 +7,8 @@ import wave
 import pytest
 
 import core.wav_feature_extraction as wav_module
-from core.offline_music_analysis import FeatureNoveltyHypothesisProvider
 from core.music_intelligence import MusicIntelligenceService
+from core.offline_music_analysis import FeatureNoveltyHypothesisProvider
 from core.wav_feature_extraction import WavFeatureFrameExtractor
 
 
