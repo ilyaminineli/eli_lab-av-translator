@@ -217,6 +217,12 @@ class VisualCompositionOperations:
                     operation="fracture",
                     operation_id=operation_id,
                     sources=[visual_object.object_id],
+                    operation_parameters={
+                        "seed": seed_value,
+                        "spread": spread_value,
+                        "child_index": index + 1,
+                        "child_count": count,
+                    },
                 )
             )
 
@@ -449,6 +455,7 @@ class VisualCompositionOperations:
         operation: str,
         operation_id: str,
         sources: list[str],
+        operation_parameters: dict[str, str | int | float | bool] | None = None,
     ) -> VisualObject:
         candidate = VisualObject.from_layer(layer, origin=operation)
         candidate.role = source.role
@@ -462,6 +469,7 @@ class VisualCompositionOperations:
             source_object_ids=list(sources),
             operation_id=operation_id,
             transformation=operation,
+            operation_parameters=dict(operation_parameters or {}),
         )
         candidate.revision = source.revision + 1
         candidate.normalize()
