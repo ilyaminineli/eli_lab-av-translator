@@ -191,3 +191,33 @@ def test_decision_contains_stable_snapshot_intent_target_override_and_undo_prove
     assert len(first.parameter_changes) == 1
     assert first.undo_payload == first.parameter_changes
     assert first.replay_fingerprint == second.replay_fingerprint
+
+
+def test_planner_has_no_application_clock_or_rendering_dependencies():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).with_name("director.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    forbidden_roots = {
+        "core",
+        "ui",
+        "PySide6",
+        "PyQt6",
+        "OpenGL",
+        "moderngl",
+        "time",
+        "threading",
+        "asyncio",
+        "sched",
+        "socket",
+        "urllib",
+        "requests",
+    }
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".", 1)[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".", 1)[0])
+    assert imported.isdisjoint(forbidden_roots)
