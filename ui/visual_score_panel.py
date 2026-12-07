@@ -26,9 +26,9 @@ from core.music_intelligence import (
     MAPPING_MODES,
     MAPPING_SEED_POLICIES,
     MAPPING_SOURCE_TYPES,
-    MappingRule,
     MAPPING_TARGET_TYPES,
     MISSING_DATA_BEHAVIORS,
+    MappingRule,
 )
 
 
