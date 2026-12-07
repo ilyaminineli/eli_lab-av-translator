@@ -41,6 +41,7 @@ MUSIC_EVENT_KINDS = frozenset(
         "transport_resume",
         "transport_rewind",
         "audio_feature",
+        "manual_override",
     }
 )
 MUSIC_CLOCK_DOMAINS = frozenset({"immediate", "performance_seconds", "bar_beat"})
@@ -285,6 +286,19 @@ class MusicEvent:
         )
         if self.event_kind == "tempo_change":
             _finite_number(self.payload.get("bpm"), "Tempo", 20.0, 300.0)
+        if self.event_kind == "manual_override":
+            if self.source_class != "performer_action":
+                raise ValueError("Manual override events must be performer actions.")
+            if self.clock_domain != "immediate":
+                raise ValueError("Manual override events must use the immediate clock.")
+            self.payload["target_id"] = _identifier(
+                self.payload.get("target_id"),
+                "Manual override target ID",
+            )
+            if not isinstance(self.payload.get("active"), bool):
+                raise ValueError("Manual override events need an explicit active boolean.")
+            if self.replay_policy != "never":
+                raise ValueError("Manual override events must be non-replayable.")
         if self.event_kind == "audio_feature":
             feature_id = self.payload.get("feature_id")
             if feature_id not in AUDIO_FEATURE_IDS:
@@ -1046,6 +1060,8 @@ class MusicIntelligenceService:
 
     def set_manual_override(self, target_id: str, active: bool = True) -> None:
         key = _identifier(target_id, "Manual override target ID")
+        if not isinstance(active, bool):
+            raise ValueError("Manual override state must be boolean.")
         if active:
             self.manual_overrides.add(key)
         else:
