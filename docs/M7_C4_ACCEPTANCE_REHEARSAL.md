@@ -2,7 +2,7 @@
 
 **Status:** Pre-implementation test plan; not evidence of production acceptance  
 **Branch:** `feature/m7-c4-av-maestro-director-memory`  
-**Gate:** Do not execute against the live AVTranslator application until C1, C2 and C3 are formally accepted.
+**Gate:** Do not execute against the live AVTranslator application until C1, C2 and C3 are formally accepted. The current evidence/status register is [M7 C1–C3 Acceptance Ledger and C4 Production Gate](M7_C1_C2_C3_ACCEPTANCE_AND_C4_GATE_LEDGER.md); its current decision is CLOSED.
 
 This document defines the first integrated C4 artistic acceptance rehearsal. It is deliberately separate from the current synthetic prototype tests. It describes what a production implementation must prove after the upstream contracts are stable.
 
