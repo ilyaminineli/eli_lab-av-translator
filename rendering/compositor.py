@@ -1178,14 +1178,17 @@ class Compositor:
                 layer.source_type == "generator"
                 and layer.generator_type == "spatial_mesh"
             )
+            source_texture_id = layer.source_id
+            if not source_texture_id and layer.source_type == "generator":
+                source_texture_id = f"generator:{layer.id}"
             if is_particle_system:
                 layer_texture = particle_outputs.get(layer.id)
             elif is_spatial_mesh:
                 layer_texture = spatial_outputs.get(layer.id) or self.source_textures.get(
-                    layer.source_id
+                    source_texture_id
                 )
             else:
-                layer_texture = self.source_textures.get(layer.source_id)
+                layer_texture = self.source_textures.get(source_texture_id)
             if layer_texture is None and not is_particle_layer:
                 continue
 
