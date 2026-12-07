@@ -176,3 +176,24 @@ def test_one_shot_audition_rejects_high_motion_parameters(kind, parameters):
         )
 
     assert composition.get_layer(layer.id).position == (0.5, 0.5)
+
+
+def test_cancel_preserves_operator_edit_made_after_audition():
+    composition, layer, service = _service()
+    service.audition_step(
+        "audition-pattern",
+        "audition-object",
+        "audition-step",
+    )
+    LayerManager(composition).update_layer(
+        layer.id,
+        position=(0.91, 0.18),
+    )
+
+    assert service.cancel("audition-pattern") is True
+    assert composition.get_layer(layer.id).position == (0.91, 0.18)
+    assert service.state("audition-pattern").restore_values == {}
+    assert service.state("audition-pattern").expected_values == {}
+    assert service.state("audition-pattern").last_result == (
+        "cancelled; preserved later operator changes"
+    )
