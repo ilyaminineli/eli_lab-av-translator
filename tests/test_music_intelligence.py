@@ -40,7 +40,11 @@ def music_event(
         source_id="sonic_pi",
         source_class=source_class,
         event_kind=event_kind,
-        payload=payload or {"motif_id": "motif-alpha"},
+        payload=(
+            payload
+            if payload is not None
+            else {"motif_id": "motif-alpha"}
+        ),
         clock_domain=clock_domain,
         musical_time=(
             {"bar": 1, "beat": 1.0}
