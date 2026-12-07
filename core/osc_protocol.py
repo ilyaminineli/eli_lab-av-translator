@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 import logging
 import re
 import threading
@@ -9,6 +10,7 @@ from collections import OrderedDict, deque
 from collections.abc import Callable
 
 from core.performance_control import ControlEvent
+from core.music_intelligence import MusicEvent
 
 _LOG = logging.getLogger(__name__)
 _NAMESPACE = "/eli_lab/v1"
@@ -105,6 +107,18 @@ class OSCProtocolAdapter:
                 raise ValueError("transport/stop takes no additional arguments.")
             payload = {}
             kind = "transport.stop"
+        elif route == "music/event":
+            if len(payload_args) != 1:
+                raise ValueError("music/event expects one JSON string payload.")
+            music_event = MusicEvent.from_json(payload_args[0])
+            payload = {
+                "event_json": json.dumps(
+                    music_event.to_dict(),
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+            }
+            kind = "music.event"
         elif route == "transport/tempo":
             if len(payload_args) != 1:
                 raise ValueError("transport/tempo expects one BPM value.")
