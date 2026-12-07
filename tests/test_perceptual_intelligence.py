@@ -19,6 +19,7 @@ from core.perceptual_intelligence import (
     assess_perceptual_targets,
     compare_perceptual_candidate,
     estimate_perceptual_context,
+    sample_rgba_frame,
     transformed_layer_bounds,
 )
 
@@ -867,3 +868,51 @@ def test_geometry_estimates_use_normalized_canvas_but_report_output_resolution(
 
     assert context.get("screen_coverage").value == pytest.approx(0.39)
     assert context.get("screen_coverage").resolution == (width, height)
+
+
+def test_rgba_sampler_builds_bounded_linear_luminance_and_motion_evidence():
+    black = bytes((0, 0, 0, 255))
+    white = bytes((255, 255, 255, 255))
+    current = black + white + white + black
+    previous = black * 4
+
+    evidence = sample_rgba_frame(
+        source_id="copied-preview-frame",
+        rgba_bytes=current,
+        previous_rgba_bytes=previous,
+        source_width=2,
+        source_height=2,
+        captured_at_monotonic_seconds=12.5,
+        confidence=0.92,
+        grid_width=2,
+        grid_height=2,
+    )
+
+    assert evidence.resolution == (2, 2)
+    assert evidence.width == 2 and evidence.height == 2
+    assert evidence.luminance_samples == pytest.approx((0.0, 1.0, 1.0, 0.0))
+    assert evidence.motion_samples == pytest.approx((0.0, 1.0, 1.0, 0.0))
+    assert evidence.confidence == pytest.approx(0.92)
+
+
+def test_rgba_sampler_rejects_mismatched_or_unbounded_input():
+    with pytest.raises(ValueError, match="byte count"):
+        sample_rgba_frame(
+            source_id="bad-frame",
+            rgba_bytes=b"short",
+            source_width=2,
+            source_height=2,
+            captured_at_monotonic_seconds=1.0,
+            confidence=0.8,
+        )
+    with pytest.raises(ValueError, match="sample budget"):
+        sample_rgba_frame(
+            source_id="oversized-grid",
+            rgba_bytes=bytes(4 * 4 * 4),
+            source_width=4,
+            source_height=4,
+            captured_at_monotonic_seconds=1.0,
+            confidence=0.8,
+            grid_width=64,
+            grid_height=64,
+        )
