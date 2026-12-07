@@ -40,7 +40,7 @@ def _contract(**overrides) -> OfflineRenderContract:
         "frame_rate": FrameRate(30, 1),
         "frame_count": 3,
         "resolution": RenderResolution(8, 4),
-        "output_profile": "png-rgba8-srgb",
+        "output_profile": "png-rgba8",
         "seed": 731,
     }
     values.update(overrides)
