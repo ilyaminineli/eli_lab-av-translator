@@ -73,7 +73,10 @@ class VisualCompositionOperations:
             raise TypeError("Visual event execution requires a VisualEvent.")
         event.normalize()
         if event.time_domain != "bar_beat":
-            return False, "motif operations accept timeline-authored bar/beat events only"
+            return (
+                False,
+                "motif operations accept timeline-authored bar/beat events only",
+            )
         if not event.object_id:
             return False, "visual event requires an explicit object target"
         target = self.composition.get_visual_object(event.object_id)
@@ -91,7 +94,9 @@ class VisualCompositionOperations:
         elif event.event_type == "conceal":
             changes = {"visible": False}
         elif event.event_type == "fade":
-            opacity = self._bounded_range(payload.get("opacity", 0.0), 0.0, 1.0, "fade opacity")
+            opacity = self._bounded_range(
+                payload.get("opacity", 0.0), 0.0, 1.0, "fade opacity"
+            )
             changes = {"opacity": opacity}
         elif event.event_type == "move":
             position = payload.get("position")
@@ -389,9 +394,13 @@ class VisualCompositionOperations:
         *,
         minimum: int,
     ) -> list[tuple[Layer, VisualObject]]:
-        if not isinstance(layer_ids, list) or not minimum <= len(layer_ids) <= MAX_VISUAL_OPERATION_OBJECTS:
+        if (
+            not isinstance(layer_ids, list)
+            or not minimum <= len(layer_ids) <= MAX_VISUAL_OPERATION_OBJECTS
+        ):
             raise ValueError(
-                f"A visual operation requires {minimum}–{MAX_VISUAL_OPERATION_OBJECTS} source layers."
+                "A visual operation requires "
+                f"{minimum}–{MAX_VISUAL_OPERATION_OBJECTS} source layers."
             )
         if len(set(str(item) for item in layer_ids)) != len(layer_ids):
             raise ValueError("A source layer may only be declared once per operation.")
@@ -405,7 +414,8 @@ class VisualCompositionOperations:
             visual_object = self.composition.visual_object_for_layer(layer.id)
             if visual_object is None or visual_object.layer_id != layer.id:
                 raise RuntimeError(
-                    f"Source layer {layer.id!r} has no resolvable VisualObject association."
+                    "Source layer "
+                    f"{layer.id!r} has no resolvable VisualObject association."
                 )
             visual_object.mutation_contract.validate("assemble", set())
             result.append((layer, visual_object))
@@ -502,7 +512,9 @@ class VisualCompositionOperations:
                 }:
                     setattr(motif.identity, field, str(value))
                 else:
-                    raise ValueError(f"Unsupported motif identity variation path: {path}")
+                    raise ValueError(
+                        f"Unsupported motif identity variation path: {path}"
+                    )
             elif path.startswith("parameters."):
                 parameter = path.removeprefix("parameters.")
                 motif.parameters[parameter] = value
@@ -555,7 +567,9 @@ class VisualCompositionOperations:
                 if isinstance(value, bool) or not isinstance(value, int):
                     raise ValueError("The z_index motif parameter must be an integer.")
                 if not -1_000_000 <= value <= 1_000_000:
-                    raise ValueError("The z_index motif parameter is outside its bounds.")
+                    raise ValueError(
+                        "The z_index motif parameter is outside its bounds."
+                    )
                 layer.z_index = value
             elif (
                 layer.source_type == "generator"
@@ -566,7 +580,8 @@ class VisualCompositionOperations:
                 settings_changed = True
             else:
                 raise ValueError(
-                    f"Motif parameter {parameter!r} has no compatible target on the return Layer."
+                    "Motif parameter "
+                    f"{parameter!r} has no compatible target on the return Layer."
                 )
         layer.position = (position[0], position[1])
         layer.scale = (scale[0], scale[1])
@@ -577,7 +592,12 @@ class VisualCompositionOperations:
         layer.__post_init__()
 
     @staticmethod
-    def _bounded_range(value: object, minimum: float, maximum: float, label: str) -> float:
+    def _bounded_range(
+        value: object,
+        minimum: float,
+        maximum: float,
+        label: str,
+    ) -> float:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"{label} must be numeric.")
         result = float(value)
@@ -596,7 +616,11 @@ class VisualCompositionOperations:
 
     @staticmethod
     def _seed(value: object) -> int:
-        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= _UINT64_MAX:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or not 0 <= value <= _UINT64_MAX
+        ):
             raise ValueError("Visual operation seed must be an unsigned 64-bit integer.")
         return value
 
