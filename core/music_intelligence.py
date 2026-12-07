@@ -746,6 +746,24 @@ class MappingRule:
                 mapped = self.output_min + fraction * (self.output_max - self.output_min)
         return max(self.safety_min, min(self.safety_max, mapped))
 
+
+        if not isinstance(self.allow_inferred, bool) or not isinstance(
+            self.enabled, bool
+        ):
+            raise ValueError("Mapping rule flags must be booleans.")
+        if not isinstance(self.source_id, str):
+            raise ValueError("Mapping source ID must be a string.")
+        if self.source_id:
+            self.source_id = _identifier(
+                self.source_id,
+                "Mapping source ID",
+            )
+        if self.input_max <= self.input_min:
+            raise ValueError("Mapping input_max must be greater than input_min.")
+        if self.output_max < self.output_min:
+            raise ValueError("Mapping output_max cannot be below output_min.")
+        if self.safety_max < self.safety_min:
+            raise ValueError("Mapping safety_max cannot be below safety_min.")
     def to_dict(self) -> dict[str, Any]:
         self.normalize()
         return asdict(self)
