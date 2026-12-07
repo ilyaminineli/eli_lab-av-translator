@@ -808,29 +808,76 @@ class MusicMappingResult:
 
 @dataclass
 class AudioObservation:
-    """Latest measured audio features; never a musical section or motif assertion."""
+    """Measured, host-timestamped audio features; never a musical fact."""
 
     source_id: str
     monotonic_timestamp_seconds: float
     features: dict[str, float]
     freshness_seconds: float = 1.5
+    source_class: str = "live_audio_observation"
+    clock_domain: str = "monotonic"
+    musical_time: dict[str, int | float] = field(default_factory=dict)
+    analysis_window_seconds: float | None = None
+    confidence: float | None = None
+    feature_confidence: dict[str, float] = field(default_factory=dict)
+    provenance: dict[str, Any] = field(default_factory=dict)
 
     def normalize(self) -> None:
         self.source_id = _identifier(self.source_id, "Audio observation source ID")
+        if self.source_class != "live_audio_observation":
+            raise ValueError("Audio observations must retain the live_audio_observation source class.")
+        if self.clock_domain != "monotonic":
+            raise ValueError("Audio observation capture timestamp must use the monotonic clock domain.")
         self.monotonic_timestamp_seconds = _finite_number(
             self.monotonic_timestamp_seconds, "Audio observation timestamp", 0.0
         )
         self.freshness_seconds = _finite_number(
             self.freshness_seconds, "Audio observation freshness", 0.05, 10.0
         )
-        if not isinstance(self.features, dict) or len(self.features) > len(AUDIO_FEATURE_IDS):
-            raise ValueError("Audio observation features must be a bounded object.")
+        if self.analysis_window_seconds is not None:
+            self.analysis_window_seconds = _finite_number(
+                self.analysis_window_seconds,
+                "Audio observation analysis window",
+                0.001,
+                10.0,
+            )
+        if self.confidence is not None:
+            self.confidence = _finite_number(
+                self.confidence, "Audio observation confidence", 0.0, 1.0
+            )
+        if not isinstance(self.musical_time, dict):
+            raise ValueError("Audio observation musical_time must be an object.")
+        if self.musical_time:
+            if set(self.musical_time) != {"bar", "beat"}:
+                raise ValueError("Audio observation musical_time needs bar and beat.")
+            bar = self.musical_time["bar"]
+            if isinstance(bar, bool) or not isinstance(bar, int) or bar < 1:
+                raise ValueError("Audio observation musical bar must be a positive integer.")
+            self.musical_time = {
+                "bar": bar,
+                "beat": _finite_number(
+                    self.musical_time["beat"], "Audio observation musical beat", 1.0, 16.0
+                ),
+            }
+        if not isinstance(self.features, dict) or not 1 <= len(self.features) <= len(AUDIO_FEATURE_IDS):
+            raise ValueError("Audio observation features must be a non-empty bounded object.")
         clean: dict[str, float] = {}
         for key, value in self.features.items():
             if key not in AUDIO_FEATURE_IDS:
                 raise ValueError(f"Unsupported audio observation feature: {key!r}.")
             clean[key] = _finite_number(value, key, 0.0, 1.0)
         self.features = clean
+        if not isinstance(self.feature_confidence, dict):
+            raise ValueError("Audio feature confidence must be an object.")
+        if set(self.feature_confidence).difference(clean):
+            raise ValueError("Audio feature confidence references an absent feature.")
+        self.feature_confidence = {
+            key: _finite_number(value, f"{key} confidence", 0.0, 1.0)
+            for key, value in self.feature_confidence.items()
+        }
+        self.provenance = _bounded_object(
+            self.provenance, "Audio observation provenance"
+        )
 
     def fresh(self, now: float | None = None) -> bool:
         stamp = time.monotonic() if now is None else float(now)
@@ -1346,12 +1393,22 @@ class MusicIntelligenceService:
         source_id: str = "live_audio",
         timestamp: float | None = None,
         freshness_seconds: float = 1.5,
+        musical_time: dict[str, int | float] | None = None,
+        analysis_window_seconds: float | None = None,
+        confidence: float | None = None,
+        feature_confidence: dict[str, float] | None = None,
+        provenance: dict[str, Any] | None = None,
     ) -> AudioObservation:
         observation = AudioObservation(
             source_id=source_id,
             monotonic_timestamp_seconds=time.monotonic() if timestamp is None else timestamp,
             features=dict(features),
             freshness_seconds=freshness_seconds,
+            musical_time=dict(musical_time or {}),
+            analysis_window_seconds=analysis_window_seconds,
+            confidence=confidence,
+            feature_confidence=dict(feature_confidence or {}),
+            provenance=dict(provenance or {}),
         )
         observation.normalize()
         self.latest_audio_observation = observation
@@ -1392,7 +1449,7 @@ class MusicIntelligenceService:
             if now is None
             else _finite_number(now, "Mapping timestamp", 0.0)
         )
-        candidates: list[tuple[int, MappingRule, str, float]] = []
+        candidates: list[tuple[int, MappingRule, str, float, float]] = []
         motifs = visual_motif_ids or set()
         for index, rule in enumerate(self.score.mapping_rules):
             if not rule.matches_event(item):
@@ -1411,7 +1468,7 @@ class MusicIntelligenceService:
                 continue
             if rule.target_kind == "visual_motif" and target_id not in motifs:
                 continue
-            candidates.append((index, rule, target_id, value))
+            candidates.append((index, rule, target_id, value, item.confidence))
         return self._resolve_mappings(candidates, event=item, now=current)
 
     def apply_audio_mappings(self, *, now: float | None = None) -> list[MusicMappingResult]:
@@ -1423,11 +1480,18 @@ class MusicIntelligenceService:
         observation = self.latest_audio_observation
         if observation is None or not observation.fresh(current):
             return []
-        candidates: list[tuple[int, MappingRule, str, float]] = []
+        candidates: list[tuple[int, MappingRule, str, float, float]] = []
         for index, rule in enumerate(self.score.mapping_rules):
             if not rule.enabled or rule.source_kind != "audio_feature":
                 continue
             if rule.feature_id not in observation.features:
+                continue
+            confidence = observation.feature_confidence.get(
+                rule.feature_id, observation.confidence
+            )
+            # Unknown confidence is represented as 0.0, never promoted to certainty.
+            confidence = 0.0 if confidence is None else confidence
+            if confidence < rule.minimum_confidence:
                 continue
             age_ms = max(0.0, (current - observation.monotonic_timestamp_seconds) * 1000.0)
             if rule.latency_ms > 0.0 and age_ms > rule.latency_ms:
@@ -1437,38 +1501,49 @@ class MusicIntelligenceService:
                 rule.map_value(observation.features[rule.feature_id]),
                 current,
             )
-            candidates.append((index, rule, rule.target_id, value))
+            candidates.append((index, rule, rule.target_id, value, confidence))
         synthetic = MusicEvent(
             event_id=f"audio-{int(observation.monotonic_timestamp_seconds * 1000)}",
             source_id=observation.source_id,
-            source_class="live_audio_observation",
+            source_class=observation.source_class,
             event_kind="audio_feature",
             payload={
-                "feature_id": "audio.rms",
-                "value": observation.features.get("audio.rms", 0.0),
+                "features": dict(observation.features),
+                "feature_confidence": dict(observation.feature_confidence),
+                "analysis_window_seconds": observation.analysis_window_seconds,
+                "musical_time": dict(observation.musical_time),
             },
             clock_domain="immediate",
             monotonic_timestamp_seconds=observation.monotonic_timestamp_seconds,
-            confidence=1.0,
+            confidence=0.0 if observation.confidence is None else observation.confidence,
+            provenance={
+                **observation.provenance,
+                "observation_clock_domain": observation.clock_domain,
+                "analysis_window_seconds": observation.analysis_window_seconds,
+            },
             duplicate_policy="ignore",
         )
         return self._resolve_mappings(candidates, event=synthetic, now=current)
 
     def _resolve_mappings(
         self,
-        candidates: list[tuple[int, MappingRule, str, float]],
+        candidates: list[tuple[int, MappingRule, str, float, float]],
         *,
         event: MusicEvent,
         now: float,
     ) -> list[MusicMappingResult]:
-        grouped: dict[tuple[str, str], list[tuple[int, MappingRule, float]]] = {}
-        for index, rule, target_id, value in candidates:
-            grouped.setdefault((rule.target_kind, target_id), []).append((index, rule, value))
+        grouped: dict[
+            tuple[str, str], list[tuple[int, MappingRule, float, float]]
+        ] = {}
+        for index, rule, target_id, value, confidence in candidates:
+            grouped.setdefault((rule.target_kind, target_id), []).append(
+                (index, rule, value, confidence)
+            )
         results: list[MusicMappingResult] = []
         for (target_kind, target_id), values in grouped.items():
             if target_id in self.manual_overrides:
                 continue
-            policies = {rule.conflict_policy for _, rule, _ in values}
+            policies = {rule.conflict_policy for _, rule, _, _ in values}
             if len(values) > 1 and "reject" in policies:
                 continue
             policy = next(iter(policies)) if len(policies) == 1 else "highest_priority"
@@ -1476,7 +1551,7 @@ class MusicIntelligenceService:
                 selected = max(values, key=lambda item: (item[1].priority, -item[0]))
             else:
                 selected = max(values, key=lambda item: item[0])
-            _, rule, value = selected
+            _, rule, value, confidence = selected
             if rule.latency_ms > 0.0 and event.monotonic_timestamp_seconds is not None:
                 age_ms = max(0.0, (now - event.monotonic_timestamp_seconds) * 1000.0)
                 if age_ms > rule.latency_ms:
@@ -1491,7 +1566,7 @@ class MusicIntelligenceService:
                     value=value,
                     source_event_id=event.event_id,
                     source_class=event.source_class,
-                    confidence=event.confidence,
+                    confidence=confidence,
                     clock_domain=event.clock_domain,
                     monotonic_timestamp_seconds=(
                         event.monotonic_timestamp_seconds
