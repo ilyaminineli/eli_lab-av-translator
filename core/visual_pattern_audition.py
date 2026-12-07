@@ -240,9 +240,9 @@ class VisualPatternAuditionService:
                         preserved_fields.append(field_name)
             if restore_changes:
                 restored = self.layer_manager.update_layer(
-                layer_id,
-                operation="pattern_audition_restore",
-                respect_lock=True,
+                    layer_id,
+                    operation="pattern_audition_restore",
+                    respect_lock=True,
                     **restore_changes,
                 )
         state.restore_values.clear()
