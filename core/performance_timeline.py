@@ -6,8 +6,8 @@ from dataclasses import asdict, dataclass, field
 from uuid import uuid4
 
 from config import VID_DECK_IDS
-from core.performance_macros import PERF_MACRO_IDS
 from core.music_intelligence import MusicEvent
+from core.performance_macros import PERF_MACRO_IDS
 from core.visual_model import VisualEvent
 from effects.settings import PSETS
 from generators.palettes import palette_names
