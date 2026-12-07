@@ -230,8 +230,11 @@ def test_music_event_json_is_bounded_and_rejects_malformed_input() -> None:
     restored = MusicEvent.from_json(json.dumps(event.to_dict()))
     assert restored.event_id == event.event_id
 
-    with pytest.raises(ValueError, match="valid JSON"):
+    with pytest.raises(ValueError, match="valid UTF-8 JSON"):
         MusicEvent.from_json("{not-json")
+
+    with pytest.raises(ValueError, match="valid UTF-8 JSON"):
+        MusicEvent.from_json("\\ud800")
 
     with pytest.raises(ValueError, match="8 KiB"):
         MusicEvent.from_json('"' + ("x" * 9000) + '"')
@@ -246,6 +249,29 @@ def test_event_metadata_has_an_aggregate_size_limit() -> None:
         music_event(
             event_id="oversized-payload",
             payload=large_metadata,
+        ).normalize()
+
+
+def test_audio_feature_events_require_live_observation_source_and_immediate_clock() -> None:
+    with pytest.raises(ValueError, match="live audio observations"):
+        MusicEvent(
+            event_id="authored-rms",
+            source_id="sequencer",
+            source_class="authored_fact",
+            event_kind="audio_feature",
+            payload={"feature_id": "audio.rms", "value": 0.4},
+            clock_domain="immediate",
+        ).normalize()
+
+    with pytest.raises(ValueError, match="immediate clock"):
+        MusicEvent(
+            event_id="scheduled-rms",
+            source_id="live-audio",
+            source_class="live_audio_observation",
+            event_kind="audio_feature",
+            payload={"feature_id": "audio.rms", "value": 0.4},
+            clock_domain="bar_beat",
+            musical_time={"bar": 1, "beat": 1},
         ).normalize()
 
 
@@ -1006,6 +1032,25 @@ def test_unaccepted_inferred_fact_cannot_enter_music_event_stream() -> None:
             musical_time={"bar": 8, "beat": 1},
             accepted=False,
         ).normalize()
+
+
+def test_visual_score_revalidates_typed_items_and_rejects_unknown_fields() -> None:
+    invalid = music_event()
+    invalid.confidence = 2.0
+    with pytest.raises(ValueError, match="confidence"):
+        VisualScore(events=[invalid]).normalize()
+
+    with pytest.raises(ValueError, match="unknown fields"):
+        VisualScore.from_dict(
+            {
+                "schema_version": 1,
+                "name": "Strict",
+                "events": [],
+                "mapping_rules": [],
+                "hypotheses": [],
+                "hidden_events": [],
+            }
+        )
 
 
 def test_timeline_music_event_uses_existing_bar_beat_cursor() -> None:
