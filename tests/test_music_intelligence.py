@@ -826,3 +826,67 @@ def test_legacy_project_and_performance_set_fixtures_load_with_empty_visual_scor
         )
         assert snapshot_composition.visual_score.mapping_rules == []
         assert snapshot_composition.visual_score.cues == []
+
+def test_visual_score_sections_and_motif_relationships_are_typed_and_source_aware() -> None:
+    from core.music_intelligence import MotifRelationship, ScoreSection
+
+    score = VisualScore(name="Section and motif relationship score")
+    later = ScoreSection(
+        section_id="section-breakdown",
+        label="Breakdown",
+        function="breakdown",
+        start={"bar": 32, "beat": 1, "beats_per_bar": 4},
+        end={"bar": 48, "beat": 1, "beats_per_bar": 4},
+        source_class="authored",
+        provenance={"source": "SONATA"},
+    )
+    earlier = ScoreSection(
+        section_id="section-intro",
+        label="Introduction",
+        function="introduction",
+        start={"bar": 1, "beat": 1, "beats_per_bar": 4},
+        end={"bar": 16, "beat": 1, "beats_per_bar": 4},
+        source_class="authored",
+    )
+    score.add_section(later)
+    score.add_section(earlier)
+    assert [item.section_id for item in score.sections] == [
+        "section-intro",
+        "section-breakdown",
+    ]
+
+    relationship = MotifRelationship(
+        relationship_id="music-motif-to-visual-anchor",
+        music_motif_id="music-motif-A",
+        visual_motif_id="visual-motif-anchor",
+        relationship="return",
+        musical_position={"bar": 36, "beat": 1, "beats_per_bar": 4},
+        section_id="section-breakdown",
+        source_class="imported_structured",
+        confidence=0.94,
+        intent="Return the anchor visual motif when the imported musical motif returns.",
+        provenance={"importer": "midi-structure"},
+    )
+    score.add_motif_relationship(relationship)
+    restored = VisualScore.from_dict(score.to_dict())
+    assert restored.sections == score.sections
+    assert restored.motif_relationships == score.motif_relationships
+    assert restored.motif_relationships[0].source_class == "imported_structured"
+
+    with pytest.raises(ValueError, match="unknown section"):
+        score.add_motif_relationship(
+            MotifRelationship(
+                relationship_id="orphan-relationship",
+                music_motif_id="music-motif-B",
+                visual_motif_id="visual-motif-other",
+                section_id="missing-section",
+            )
+        )
+
+    with pytest.raises(ValueError, match="end must follow"):
+        ScoreSection(
+            section_id="reversed-section",
+            label="Reversed",
+            start={"bar": 12, "beat": 1, "beats_per_bar": 4},
+            end={"bar": 12, "beat": 1, "beats_per_bar": 4},
+        ).normalize()
