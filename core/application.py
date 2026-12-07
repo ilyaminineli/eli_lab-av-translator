@@ -1614,7 +1614,16 @@ class Application:
             if event.clock_domain == "bar_beat":
                 position = (
                     int(event.musical_time["bar"]),
-                    max(1, int(math.floor(float(event.musical_time["beat"])))),
+                    int(float(event.musical_time["beat"])),
+                )
+            beats_per_bar = max(
+                1,
+                min(16, int(self.performance_control.beats_per_bar)),
+            )
+            if position[1] > beats_per_bar:
+                raise ValueError(
+                    f"Rewind destination beat {position[1]} exceeds the current "
+                    f"{beats_per_bar}/4 transport meter."
                 )
             if self.performance_control.source_id == "sonic_pi":
                 self._timeline_external_anchor_bar = position[0]
@@ -1694,6 +1703,15 @@ class Application:
                 int(event.musical_time["bar"]),
                 int(musical_beat),
             )
+            beats_per_bar = max(
+                1,
+                min(16, int(self.performance_control.beats_per_bar)),
+            )
+            if target[1] > beats_per_bar:
+                raise ValueError(
+                    f"Music event beat {target[1]} exceeds the current "
+                    f"{beats_per_bar}/4 transport meter."
+                )
             current: tuple[int, int] | None = None
             if self.performance_control.transport_running:
                 if (
