@@ -1584,7 +1584,7 @@ class Application:
         if status == "accepted":
             event = self.music_intelligence.promote_hypothesis(hypothesis_id)
             try:
-                self._receive_music_event(event)
+                self._receive_music_event(event, allow_inferred=True)
             except (KeyError, TypeError, ValueError) as exc:
                 dispatch_error = str(exc)
                 self.events.publish(
@@ -1769,8 +1769,21 @@ class Application:
         )
         return True, f"{prepared.event_kind} · {len(results)} mapping(s)"
 
-    def _receive_music_event(self, event: MusicEvent) -> None:
-        """Dispatch now or enqueue on the existing bar/beat timeline cursor."""
+    def _receive_music_event(
+        self,
+        event: MusicEvent,
+        *,
+        allow_inferred: bool = False,
+    ) -> None:
+        """Dispatch external facts, or explicitly accepted local hypotheses."""
+        if (
+            event.source_class == "offline_inferred_hypothesis"
+            and not allow_inferred
+        ):
+            raise ValueError(
+                "Offline inferred events may enter live dispatch only through "
+                "the local accepted-hypothesis review action."
+            )
         if event.event_kind == "transport_rewind":
             # A rewind is a performer/transport command whose musical_time is its
             # destination, not a score event that can be late relative to the old cursor.
