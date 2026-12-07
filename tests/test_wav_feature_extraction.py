@@ -6,6 +6,7 @@ import wave
 
 import pytest
 
+import core.wav_feature_extraction as wav_module
 from core.wav_feature_extraction import WavFeatureFrameExtractor
 
 
@@ -103,6 +104,50 @@ def test_pcm_wav_extractor_downmixes_channels_before_feature_analysis(tmp_path) 
     )
 
 
+def test_pcm_wav_streaming_batches_preserve_cross_batch_spectral_flux(tmp_path) -> None:
+    sample_rate = 16000
+    samples = []
+    for index in range(16384):
+        frequency = 110.0 if index < 8192 else 1760.0
+        amplitude = 0.55 if index < 8192 else 0.9
+        samples.append(
+            int(
+                amplitude
+                * 32767
+                * math.sin(2.0 * math.pi * frequency * index / sample_rate)
+            )
+        )
+    path = tmp_path / "batch-boundaries.wav"
+    _write_pcm_wav(path, samples=samples, sample_rate=sample_rate)
+
+    single_frame_batches, _ = WavFeatureFrameExtractor(
+        frame_size=512,
+        hop_size=256,
+        batch_size=1,
+    ).extract_file(path)
+    multi_frame_batches, _ = WavFeatureFrameExtractor(
+        frame_size=512,
+        hop_size=256,
+        batch_size=9,
+    ).extract_file(path)
+
+    assert len(single_frame_batches) == len(multi_frame_batches)
+    for expected, actual in zip(
+        single_frame_batches,
+        multi_frame_batches,
+        strict=True,
+    ):
+        assert actual["performance_time_seconds"] == pytest.approx(
+            expected["performance_time_seconds"]
+        )
+        for feature_id, expected_value in expected["features"].items():
+            assert actual["features"][feature_id] == pytest.approx(
+                expected_value,
+                rel=1e-7,
+                abs=1e-9,
+            )
+
+
 def test_pcm_wav_extractor_decodes_24_bit_signed_samples() -> None:
     raw_values = []
     for sample in (-8388608, -1, 0, 1, 8388607):
@@ -160,8 +205,6 @@ def test_pcm_wav_extractor_enforces_channel_sample_rate_and_frame_limits(
         sample_rate=8000,
     )
     extractor = WavFeatureFrameExtractor(frame_size=256, hop_size=64)
-    import core.wav_feature_extraction as wav_module
-
     monkeypatch.setattr(wav_module, "MAX_FEATURE_FRAMES", 8)
     with pytest.raises(ValueError, match="feature frames"):
         extractor.extract_file(long_enough)
