@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import threading
+
 import pytest
 
 from core.composition import Composition, Layer
 from core.offline_render import FrameRate, RenderResolution
 from effects.settings import EffectSettings
 from rendering.offline_gl_renderer import (
+    OffscreenSurfaceLease,
     build_offline_render_contract,
     project_render_sha256,
     validate_offline_composition,
@@ -112,3 +115,28 @@ def test_supported_generator_version_is_recorded(kind: str) -> None:
         seed=7,
     )
     assert f"generator.{kind}" in dict(contract.generator_versions)
+
+
+
+def test_surface_lease_cannot_close_while_gl_context_is_active() -> None:
+    class FakeSurface:
+        destroyed = False
+
+        def destroy(self) -> None:
+            self.destroyed = True
+
+    surface = FakeSurface()
+    lease = OffscreenSurfaceLease(surface, threading.get_ident())
+
+    lease.acquire_context()
+    with pytest.raises(RuntimeError, match="contexts are still active"):
+        lease.close()
+    assert not surface.destroyed
+
+    lease.release_context()
+    lease.close()
+    assert surface.destroyed
+    assert lease.is_closed
+
+    with pytest.raises(RuntimeError, match="lease underflow"):
+        lease.release_context()
