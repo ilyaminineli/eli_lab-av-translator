@@ -336,6 +336,16 @@ def test_audio_feature_events_require_live_observation_source_and_immediate_cloc
         ).normalize()
 
 
+def test_ingress_replaces_sender_monotonic_timestamp_with_host_receipt_time() -> None:
+    service = MusicIntelligenceService()
+    event = music_event(
+        event_id="forged-receiver-clock",
+        monotonic_timestamp_seconds=1.0,
+    )
+    accepted = service.ingest(event, received_at=105.5, now=105.5)
+    assert accepted.monotonic_timestamp_seconds == 105.5
+
+
 def test_ingress_rejects_duplicate_and_stale_events() -> None:
     service = MusicIntelligenceService()
     event = music_event()
