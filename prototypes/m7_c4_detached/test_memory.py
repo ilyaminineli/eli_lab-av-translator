@@ -45,8 +45,8 @@ def _commit(snapshot):
     director = DetachedDirector()
     plan = director.plan(snapshot)
     candidate = next(
-        (item for item in plan.candidates if item.kind != "hold"),
-        plan.candidates[0],
+        item for item in plan.candidates
+        if item.candidate_id == plan.decision.selected_candidate_id
     )
     validation = next(
         item for item in plan.validations
