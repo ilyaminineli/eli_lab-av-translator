@@ -408,6 +408,27 @@ class MusicEvent:
             if len(encoded) > MAX_EVENT_JSON_BYTES:
                 raise ValueError("Music event OSC payload exceeds the 8 KiB limit.")
             value = json.loads(raw)
+            if not isinstance(value, dict):
+                raise ValueError("Music event JSON must contain an object.")
+            required_contract_fields = {
+                "event_id",
+                "source_id",
+                "source_class",
+                "event_kind",
+                "payload",
+                "clock_domain",
+                "confidence",
+                "provenance",
+                "duplicate_policy",
+                "replay_policy",
+                "schema_version",
+            }
+            missing = required_contract_fields.difference(value)
+            if missing:
+                raise ValueError(
+                    "Music event JSON is missing required contract fields: "
+                    + ", ".join(sorted(missing))
+                )
         except (json.JSONDecodeError, UnicodeError) as exc:
             raise ValueError(
                 "Music event OSC payload is not valid UTF-8 JSON; expected valid JSON."
