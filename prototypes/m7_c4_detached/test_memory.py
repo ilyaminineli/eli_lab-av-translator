@@ -271,3 +271,20 @@ def test_memory_rejects_snapshot_with_changed_intent_even_when_intent_id_is_reus
     with pytest.raises(ValueError, match="fingerprint"):
         memory.record_committed(changed_snapshot, decision, session)
     assert memory.counts() == {"immediate": 0, "track": 0, "work": 0}
+
+
+def test_memory_rejects_unbounded_or_empty_identity_fields():
+    snapshot = _snapshot()
+    session, decision = _commit(snapshot)
+    memory = VisualMemory()
+    memory.record_committed(snapshot, decision, session)
+    payload = memory.to_dict()
+
+    payload["work"][0]["reason"] = ""
+    with pytest.raises(ValueError, match="reason"):
+        VisualMemory.from_dict(payload)
+
+    payload = memory.to_dict()
+    payload["track"][0]["object_ids"] = ["x" * 129]
+    with pytest.raises(ValueError, match="bounded IDs"):
+        VisualMemory.from_dict(payload)
