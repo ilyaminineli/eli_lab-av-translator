@@ -62,6 +62,9 @@ def test_pcm_wav_extractor_returns_bounded_time_ordered_feature_frames(tmp_path)
     assert metadata["channels"] == 1
     assert metadata["analysis_mode"] == "offline_pcm_wav"
     assert metadata["feature_frame_count"] == len(frames)
+    assert metadata["frame_size_samples"] == 512
+    assert metadata["hop_size_samples"] == 256
+    assert metadata["batch_size_frames"] == 7
     timestamps = [frame["performance_time_seconds"] for frame in frames]
     assert timestamps == sorted(timestamps)
     assert len(set(timestamps)) == len(timestamps)
