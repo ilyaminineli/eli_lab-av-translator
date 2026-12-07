@@ -1592,11 +1592,6 @@ class Application:
         elif kind == "transport_resume":
             if self.performance_control.source_id == "sonic_pi":
                 position = self._external_clock_paused_position
-                if event.clock_domain == "bar_beat":
-                    position = (
-                        int(event.musical_time["bar"]),
-                        max(1, int(math.floor(float(event.musical_time["beat"])))),
-                    )
                 if position is None:
                     position = (self._timeline_external_anchor_bar, 1)
                 self._timeline_external_anchor_bar = max(1, position[0])
@@ -1623,7 +1618,7 @@ class Application:
             if position[1] > beats_per_bar:
                 raise ValueError(
                     f"Rewind destination beat {position[1]} exceeds the current "
-                    f"{beats_per_bar}/4 transport meter."
+                    f"{beats_per_bar}-beat bar."
                 )
             if self.performance_control.source_id == "sonic_pi":
                 self._timeline_external_anchor_bar = position[0]
@@ -1797,6 +1792,7 @@ class Application:
                 first_external_bar = False
                 if event.source == "sonic_pi" and event.kind == "transport.start":
                     # Sonic Pi is the clock authority while its session is active.
+                    self._external_clock_paused_position = None
                     self.transport.stop()
                     self.transport.set_tempo(float(event.payload["bpm"]))
                     self.transport.set_meter(int(event.payload["beats_per_bar"]))
@@ -1832,6 +1828,7 @@ class Application:
                 elif event.source == "sonic_pi" and event.kind == "transport.stop":
                     self.transport.stop()
                     self._external_clock_bar_at = None
+                    self._external_clock_paused_position = None
                 elif event.source != "sonic_pi" and event.kind == "transport.start":
                     self._external_clock_bar_at = None
                 if self.performance_control.apply(event):
