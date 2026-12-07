@@ -94,11 +94,11 @@ def test_mapping_rule_validates_bounds_units_confidence_and_seed_policy() -> Non
             seed_policy="fixed",
         ).normalize()
     with pytest.raises(ValueError, match="minimum must be less than maximum"):
-        MappingRule(input_range=(1.0, 1.0)).normalize()
+        MappingRule(target_id="object-anchor", input_range=(1.0, 1.0)).normalize()
     with pytest.raises(ValueError, match="minimum confidence"):
-        MappingRule(minimum_confidence=1.2).normalize()
+        MappingRule(target_id="object-anchor", minimum_confidence=1.2).normalize()
     with pytest.raises(ValueError, match="maximum latency"):
-        MappingRule(maximum_latency_ms=10_000).normalize()
+        MappingRule(target_id="object-anchor", maximum_latency_ms=10_000).normalize()
     with pytest.raises(ValueError, match="Mapping threshold"):
         MappingRule(target_id="object-anchor", threshold=1.2).normalize()
 
