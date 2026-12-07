@@ -318,6 +318,54 @@ class RuntimeContext:
 
 
 @dataclass(frozen=True)
+class VisualMemoryContext:
+    """Bounded semantic references to existing memory horizons."""
+
+    work_key: str
+    track_key: str
+    phrase_key: str
+    immediate_entry_ids: tuple[str, ...] = ()
+    track_entry_ids: tuple[str, ...] = ()
+    work_entry_ids: tuple[str, ...] = ()
+    recent_decision_ids: tuple[str, ...] = ()
+    immediate_capacity: int = 8
+    track_capacity: int = 32
+    work_capacity: int = 64
+    schema_version: int = 1
+
+    def __post_init__(self) -> None:
+        for field_name in ("work_key", "track_key", "phrase_key"):
+            object.__setattr__(
+                self, field_name, _text(getattr(self, field_name), field_name)
+            )
+        for field_name in (
+            "immediate_entry_ids",
+            "track_entry_ids",
+            "work_entry_ids",
+            "recent_decision_ids",
+        ):
+            object.__setattr__(
+                self, field_name, _ids(getattr(self, field_name), field_name, 128)
+            )
+        for field_name in (
+            "immediate_capacity",
+            "track_capacity",
+            "work_capacity",
+        ):
+            value = getattr(self, field_name)
+            if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 4096:
+                raise ValueError(f"{field_name} must be between 1 and 4096.")
+        if len(self.immediate_entry_ids) > self.immediate_capacity:
+            raise ValueError("Immediate memory references exceed configured capacity.")
+        if len(self.track_entry_ids) > self.track_capacity:
+            raise ValueError("Track memory references exceed configured capacity.")
+        if len(self.work_entry_ids) > self.work_capacity:
+            raise ValueError("Work memory references exceed configured capacity.")
+        if self.schema_version != 1:
+            raise ValueError("Unsupported VisualMemoryContext schema version.")
+
+
+@dataclass(frozen=True)
 class RendererIndependentPlanningSnapshot:
     trigger_id: str
     work_id: str
@@ -331,6 +379,7 @@ class RendererIndependentPlanningSnapshot:
     perceptual: PerceptualContext
     artist: ArtistIntentContext
     runtime: RuntimeContext
+    memory: VisualMemoryContext
     schema_version: int = 1
 
     def __post_init__(self) -> None:
@@ -361,6 +410,8 @@ class RendererIndependentPlanningSnapshot:
             raise ValueError("Snapshot needs a typed ArtistIntentContext.")
         if not isinstance(self.runtime, RuntimeContext):
             raise ValueError("Snapshot needs a typed RuntimeContext.")
+        if not isinstance(self.memory, VisualMemoryContext):
+            raise ValueError("Snapshot needs a typed VisualMemoryContext.")
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
