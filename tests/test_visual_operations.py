@@ -8,7 +8,7 @@ from core.composition import Composition, Layer
 from core.layer_manager import LayerManager
 from core.performance_environment import PerformanceScene, PerformanceSetStore
 from core.project_manager import ProjectManager
-from core.visual_model import VisualEvent, VisualIdentity, VisualLineage, VisualMotif, VisualObject
+from core.visual_model import VisualEvent, VisualIdentity, VisualMotif, VisualObject
 from core.visual_operations import VisualCompositionOperations
 from core.visual_variation import VisualVariationRule
 
