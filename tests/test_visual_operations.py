@@ -6,7 +6,7 @@ import pytest
 
 from core.composition import Composition, Layer
 from core.layer_manager import LayerManager
-from core.visual_model import VisualIdentity, VisualLineage, VisualMotif, VisualObject
+from core.visual_model import VisualEvent, VisualIdentity, VisualLineage, VisualMotif, VisualObject
 from core.visual_operations import VisualCompositionOperations
 from core.visual_variation import VisualVariationRule
 
@@ -179,7 +179,7 @@ def test_assemble_only_binds_a_motif_when_explicitly_requested():
 
 
 def test_motif_return_preserves_invariants_and_records_seeded_variation():
-    composition, source, motif = _composition_with_anchor()
+    composition, _, motif = _composition_with_anchor()
     operations = _operations(composition)
     template = Layer(name="return", source_type="video", source_id="return-source")
 
@@ -215,7 +215,7 @@ def test_motif_return_preserves_invariants_and_records_seeded_variation():
 
 
 def test_motif_return_rejects_unresolved_motif_and_unbound_source():
-    composition, source, motif = _composition_with_anchor()
+    composition, _, motif = _composition_with_anchor()
     operations = _operations(composition)
 
     with pytest.raises(ValueError, match="unresolved visual motif"):
@@ -261,7 +261,7 @@ def test_multi_layer_commit_rolls_back_all_candidates_when_later_pair_is_invalid
 
 
 def test_operation_and_variation_provenance_round_trip_in_legacy_compatible_composition():
-    composition, source, motif = _composition_with_anchor()
+    composition, _, motif = _composition_with_anchor()
     result = _operations(composition).motif_return(
         motif.motif_id,
         "anchor-object",
@@ -278,3 +278,77 @@ def test_operation_and_variation_provenance_round_trip_in_legacy_compatible_comp
     assert item.lineage.variation_id == result.variation.variation_id
     assert item.lineage.variation_values == result.variation.values
     assert restored.get_visual_motif(motif.motif_id) == motif
+
+
+def test_visual_event_entry_uses_existing_timeline_event_and_layer_manager_boundary():
+    composition, anchor, _ = _composition_with_anchor()
+    operations = _operations(composition)
+    anchor.visible = False
+    event = VisualEvent(
+        event_type="reveal",
+        object_id="anchor-object",
+        time_domain="bar_beat",
+        position={"bar": 1, "beat": 1},
+        source_id="test-entry",
+    )
+
+    success, message = operations.execute_visual_event(event)
+
+    assert success is True
+    assert "reveal applied" in message
+    assert composition.get_layer(anchor.id).visible is True
+
+
+def test_visual_event_executor_rejects_locked_or_missing_targets():
+    composition, anchor, _ = _composition_with_anchor()
+    operations = _operations(composition)
+    event = VisualEvent(
+        event_type="reveal",
+        object_id="anchor-object",
+        time_domain="bar_beat",
+        position={"bar": 1, "beat": 1},
+        source_id="test-entry",
+    )
+    anchor.locked = True
+    success, message = operations.execute_visual_event(event)
+    assert success is False and "locked" in message
+    anchor.locked = False
+    composition.remove_layer(anchor.id)
+    success, message = operations.execute_visual_event(event)
+    assert success is False and "no longer exists" in message
+
+
+def test_commit_rechecks_source_revision_captured_before_candidate_staging():
+    composition, source, _ = _composition_with_anchor()
+    manager = LayerManager(composition)
+    source_object = composition.visual_object_for_layer(source.id)
+    expected = {source.id: (source_object.object_id, source_object.revision)}
+    manager.update_layer(source.id, position=(0.6, 0.5))
+
+    candidate = Layer(id="candidate-layer", visual_object_id="candidate-object")
+    candidate_object = VisualObject.from_layer(candidate)
+    with pytest.raises(RuntimeError, match="changed while the operation was staged"):
+        manager.create_layers_atomic(
+            [candidate],
+            [candidate_object],
+            source_expectations=expected,
+        )
+    assert composition.get_layer("candidate-layer") is None
+
+
+def test_commit_rechecks_source_lock_after_candidate_staging():
+    composition, source, _ = _composition_with_anchor()
+    manager = LayerManager(composition)
+    source_object = composition.visual_object_for_layer(source.id)
+    expected = {source.id: (source_object.object_id, source_object.revision)}
+    source.locked = True
+
+    candidate = Layer(id="candidate-layer", visual_object_id="candidate-object")
+    candidate_object = VisualObject.from_layer(candidate)
+    with pytest.raises(PermissionError, match="locked"):
+        manager.create_layers_atomic(
+            [candidate],
+            [candidate_object],
+            source_expectations=expected,
+        )
+    assert composition.get_layer("candidate-layer") is None
