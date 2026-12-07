@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 
-import numpy as np
 import pytest
 
 pytestmark = pytest.mark.skipif(
@@ -11,15 +10,15 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_real_offscreen_compositor_rerender_is_pixel_identical() -> None:
+def test_real_offscreen_composition_rerender_is_pixel_identical(tmp_path) -> None:
     from PySide6.QtGui import QGuiApplication
 
     from core.composition import Composition, Layer
     from core.offline_render import FrameRate, RenderResolution
     from rendering.offline_gl_renderer import (
-        OfflineOpenGLFrameRenderer,
         OffscreenSurfaceLease,
         build_offline_render_contract,
+        render_composition_sequence,
     )
 
     application = QGuiApplication.instance() or QGuiApplication([])
@@ -54,24 +53,22 @@ def test_real_offscreen_compositor_rerender_is_pixel_identical() -> None:
 
     surface = OffscreenSurfaceLease.create()
     try:
-        first_frames = []
-        with OfflineOpenGLFrameRenderer(composition, contract, surface.surface) as renderer:
-            for evaluation in contract.iter_frames():
-                first_frames.append(renderer.render_frame(evaluation))
-
-        second_frames = []
-        with OfflineOpenGLFrameRenderer(composition, contract, surface.surface) as renderer:
-            for evaluation in contract.iter_frames():
-                second_frames.append(renderer.render_frame(evaluation))
-
-        assert len(first_frames) == len(second_frames) == contract.frame_count
-        assert all(
-            first.dtype == second.dtype == np.uint8
-            and first.shape == second.shape == (180, 320, 4)
-            and np.array_equal(first, second)
-            for first, second in zip(first_frames, second_frames, strict=True)
+        first = render_composition_sequence(
+            composition, contract, surface.surface, tmp_path / "first"
         )
+        second = render_composition_sequence(
+            composition, contract, surface.surface, tmp_path / "second"
+        )
+
+        assert first.complete
+        assert second.complete
+        assert first.completed_frames == second.completed_frames == 3
+        for frame_index in range(contract.start_frame, contract.start_frame + 3):
+            name = f"frame_{frame_index:06d}.png"
+            assert (first.output_dir / name).read_bytes() == (
+                second.output_dir / name
+            ).read_bytes()
     finally:
         surface.close()
-        # Keep the application alive through surface/context destruction.
+        # Keep the GUI application alive through surface destruction.
         assert application is not None
