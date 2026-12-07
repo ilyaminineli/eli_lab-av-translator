@@ -399,7 +399,7 @@ class VisualScorePanel(QWidget):
         if not isinstance(data, tuple) or data[0] != "audio_hypothesis":
             self.status.setText("Select an audio hypothesis to reject.")
             return
-        self.application.music_intelligence.reject_audio_hypothesis(str(data[1]))
+        self.application.reject_audio_hypothesis(str(data[1]))
         self.composition_changed.emit()
         self.refresh()
         self.status.setText("Audio hypothesis rejected and recorded.")
