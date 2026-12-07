@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import json
+from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -18,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.application import Application
+from core.offline_music_analysis import FeatureNoveltyHypothesisProvider
 
 
 class MusicIntelligencePanel(QWidget):
@@ -43,6 +47,14 @@ class MusicIntelligencePanel(QWidget):
         self.clock_label = QLabel("CLOCK · waiting for structured input")
         self.clock_label.setWordWrap(True)
         root.addWidget(self.clock_label)
+
+        self.offline_analysis_button = QPushButton("ANALYZE FEATURE JSON")
+        self.offline_analysis_button.setToolTip(
+            "Prepare low-confidence phrase-boundary hypotheses from normalized "
+            "offline feature frames; candidates remain unaccepted."
+        )
+        self.offline_analysis_button.clicked.connect(self._analyze_feature_file)
+        root.addWidget(self.offline_analysis_button)
 
         self.rejection_label = QLabel("LAST REJECTION · none")
         self.rejection_label.setWordWrap(True)
@@ -179,6 +191,67 @@ class MusicIntelligencePanel(QWidget):
         )
         self._loading = False
         self._editor_dirty = False
+
+    def _analyze_feature_file(self) -> None:
+        file_name, _ = QFileDialog.getOpenFileName(
+            self,
+            "Open normalized offline audio feature frames",
+            "",
+            "Feature frame JSON (*.json);;All files (*.*)",
+        )
+        if not file_name:
+            return
+
+        try:
+            path = Path(file_name)
+            raw_text = path.read_text(encoding="utf-8")
+            raw_bytes = raw_text.encode("utf-8")
+            if len(raw_bytes) > 8 * 1024 * 1024:
+                raise ValueError("Offline feature JSON is limited to 8 MiB.")
+            payload = json.loads(raw_text)
+            if isinstance(payload, dict):
+                frames = payload.get("frames")
+            else:
+                frames = payload
+            if not isinstance(frames, list):
+                raise ValueError(
+                    "Feature JSON must be a frame array or an object with a frames array."
+                )
+            analysis_id = hashlib.sha256(raw_bytes).hexdigest()[:16]
+            identities = self.application.analyze_offline_music(
+                FeatureNoveltyHypothesisProvider(),
+                frames,
+                provenance={
+                    "analysis_id": analysis_id,
+                    "file_name": path.name,
+                    "input_format": "normalized_feature_frames_json",
+                },
+            )
+        except (
+            OSError,
+            UnicodeError,
+            json.JSONDecodeError,
+            KeyError,
+            TypeError,
+            ValueError,
+        ) as exc:
+            QMessageBox.warning(self, "Offline analysis failed", str(exc))
+            return
+
+        self.refresh(force=True)
+        if identities:
+            QMessageBox.information(
+                self,
+                "Offline analysis complete",
+                f"Added {len(identities)} pending phrase-boundary hypothesis(es). "
+                "Inspect the evidence and confidence before accepting any candidate.",
+            )
+        else:
+            QMessageBox.information(
+                self,
+                "Offline analysis complete",
+                "No candidate feature transitions exceeded the configured threshold.",
+            )
 
     def _set_manual_override(self, active: bool) -> None:
         target_id = self.override_input.text().strip()
