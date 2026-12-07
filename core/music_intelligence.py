@@ -422,7 +422,7 @@ class OfflineHypothesis:
     """A proposed musical interpretation that remains distinct from authored fact."""
 
     hypothesis_id: str = field(default_factory=lambda: uuid4().hex)
-    event_kind: str = "section_enter"
+    event_kind: str = ""
     payload: dict[str, Any] = field(default_factory=dict)
     confidence: float = 0.5
     evidence: dict[str, Any] = field(default_factory=dict)
