@@ -8,7 +8,6 @@ from uuid import uuid4
 
 from core.composition import Layer
 from core.layer_manager import LayerManager
-from core.visual_grammar import VisualPattern
 from core.visual_model import VisualEvent, VisualLineage, VisualObject
 from core.visual_variation import (
     VisualMotifVariation,
@@ -188,7 +187,7 @@ class VisualCompositionOperations:
         # deterministic phase/radius variation without depending on global RNG.
         for index in range(count):
             digest = hashlib.sha256(
-                f"{seed_value}:{visual_object.object_id}:{index}".encode("utf-8")
+                f"{seed_value}:{visual_object.object_id}:{index}".encode()
             ).digest()
             sample = int.from_bytes(digest[:8], "big") / _UINT64_MAX
             angle = (
