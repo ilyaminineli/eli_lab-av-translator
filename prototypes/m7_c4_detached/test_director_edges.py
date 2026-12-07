@@ -315,3 +315,31 @@ def test_decisions_explain_each_valid_candidate_with_versioned_score_evidence():
             assert summary.evaluation_evidence == ()
     selected = evaluations[result.decision.selected_candidate_id]
     assert result.decision.evaluation_evidence == selected.evidence
+
+
+def test_planner_does_not_use_stochastic_variation_without_permission():
+    from dataclasses import replace
+
+    snapshot = replace(_edge_snapshot(), stochastic_variation_allowed=False)
+    first = DetachedDirector().generate_candidates(snapshot)
+    second = DetachedDirector().generate_candidates(snapshot)
+    adjustable = [item for item in first if item.kind == "adjust"]
+
+    assert first == second
+    assert adjustable
+    assert all(item.stochastic_variation is False for item in adjustable)
+    result = DetachedDirector().plan(snapshot)
+    assert result.decision.stochastic_variation_used is False
+
+
+def test_validation_rejects_stochastic_candidate_without_snapshot_permission():
+    from dataclasses import replace
+
+    snapshot = replace(_edge_snapshot(), stochastic_variation_allowed=False)
+    director = DetachedDirector()
+    candidate = next(item for item in director.generate_candidates(snapshot) if item.kind == "adjust")
+    unauthorized = replace(candidate, stochastic_variation=True)
+    validation = director.validate(snapshot, unauthorized)
+
+    assert validation.valid is False
+    assert any("stochastic variation is not authorized" in item for item in validation.reasons)
