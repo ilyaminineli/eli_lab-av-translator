@@ -183,6 +183,9 @@ class VisualLineage:
     variation_id: str | None = None
     variation_seed: int | None = None
     variation_values: dict[str, str | int | float | bool] = field(default_factory=dict)
+    operation_parameters: dict[str, str | int | float | bool] = field(
+        default_factory=dict
+    )
 
     def normalize(self) -> None:
         self.parent_object_id = (
@@ -227,6 +230,24 @@ class VisualLineage:
                 raw_value, f"Visual lineage variation {path!r}"
             )
         self.variation_values = clean_variations
+        if (
+            not isinstance(self.operation_parameters, dict)
+            or len(self.operation_parameters) > 64
+        ):
+            raise ValueError(
+                "Visual operation parameters must be an object of at most 64 entries."
+            )
+        clean_parameters: dict[str, str | int | float | bool] = {}
+        for raw_name, raw_value in self.operation_parameters.items():
+            name = str(raw_name).strip()
+            if not name or len(name) > 128:
+                raise ValueError(
+                    "Visual operation parameter names must contain 1–128 characters."
+                )
+            clean_parameters[name] = _visual_motif_scalar(
+                raw_value, f"Visual operation parameter {name!r}"
+            )
+        self.operation_parameters = clean_parameters
         if self.transformation != "motif_return" and (
             self.variation_id is not None
             or self.variation_seed is not None
