@@ -178,6 +178,11 @@ class VisualLineage:
     origin: str = "layer_created"
     source_object_ids: list[str] = field(default_factory=list)
     operation_id: str | None = None
+    # Canonical operation name, independent of the descriptive origin label.
+    transformation: str | None = None
+    operation_parameters: dict[str, str | int | float | bool] = field(
+        default_factory=dict
+    )
 
     def normalize(self) -> None:
         self.parent_object_id = (
@@ -196,6 +201,33 @@ class VisualLineage:
         self.operation_id = (
             _identifier(self.operation_id, "Visual operation ID", optional=True) or None
         )
+        if self.transformation is not None:
+            self.transformation = str(self.transformation).strip()
+            if self.transformation not in {
+                "duplicate",
+                "fracture",
+                "assemble",
+                "motif_return",
+            }:
+                raise ValueError("Unsupported visual lineage transformation.")
+        if (
+            not isinstance(self.operation_parameters, dict)
+            or len(self.operation_parameters) > 64
+        ):
+            raise ValueError(
+                "Visual operation parameters must be an object of at most 64 entries."
+            )
+        clean_parameters: dict[str, str | int | float | bool] = {}
+        for raw_name, raw_value in self.operation_parameters.items():
+            name = str(raw_name).strip()
+            if not name or len(name) > 128:
+                raise ValueError(
+                    "Visual operation parameter names must contain 1–128 characters."
+                )
+            clean_parameters[name] = _visual_motif_scalar(
+                raw_value, f"Visual operation parameter {name!r}"
+            )
+        self.operation_parameters = clean_parameters
 
     @classmethod
     def from_dict(cls, data: object) -> VisualLineage:
