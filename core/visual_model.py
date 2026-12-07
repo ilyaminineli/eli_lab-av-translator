@@ -574,7 +574,9 @@ class VisualObject:
         for raw_key, raw_value in self.realization_parameters.items():
             key = str(raw_key).strip()
             if not key or len(key) > 64 or key in clean_parameters:
-                raise ValueError("Visual realization parameter names must be unique and 1–64 characters.")
+                raise ValueError(
+                    "Visual realization parameter names must be unique and 1–64 characters."
+                )
             clean_parameters[key] = _visual_motif_scalar(
                 raw_value, f"Visual realization parameter {key!r}"
             )
