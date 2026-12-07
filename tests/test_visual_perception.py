@@ -4,7 +4,9 @@ import copy
 
 import pytest
 
+from core.automation import AutomationDirector
 from core.composition import Composition, Layer
+from core.visual_model import VisualObject
 from core.visual_perception import (
     PerceptualCandidate,
     PerceptualContext,
