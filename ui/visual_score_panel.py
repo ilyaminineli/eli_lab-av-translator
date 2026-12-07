@@ -235,7 +235,10 @@ class VisualScorePanel(QWidget):
 
     def _refresh_if_changed(self) -> None:
         score = self.application.composition.visual_score
-        if score.revision != self._last_score_revision:
+        if (
+            score.revision != self._last_score_revision
+            and self._editing_mapping_id is None
+        ):
             self.refresh()
 
     def refresh(self) -> None:
@@ -296,6 +299,8 @@ class VisualScorePanel(QWidget):
         widget = self.sender()
         item = widget.currentItem() if widget is not None else None
         if item is None:
+            if widget is self.mapping_list:
+                self._editing_mapping_id = None
             return
         data = item.data(Qt.ItemDataRole.UserRole)
         if not isinstance(data, tuple) or len(data) != 2:
