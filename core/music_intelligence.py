@@ -76,7 +76,12 @@ def _identifier(value: object, label: str) -> str:
     return result
 
 
-def _finite_number(value: object, label: str, low: float | None = None, high: float | None = None) -> float:
+def _finite_number(
+    value: object,
+    label: str,
+    low: float | None = None,
+    high: float | None = None,
+) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{label} must be numeric.")
     result = float(value)
@@ -303,7 +308,10 @@ class OfflineHypothesis:
         if self.clock_domain not in {"bar_beat", "performance_seconds"}:
             raise ValueError("Offline hypotheses need a musical or performance clock.")
         self.confidence = _finite_number(self.confidence, "Hypothesis confidence", 0.0, 1.0)
-        if not all(isinstance(item, dict) for item in (self.payload, self.evidence, self.provenance)):
+        if not all(
+            isinstance(item, dict)
+            for item in (self.payload, self.evidence, self.provenance)
+        ):
             raise ValueError("Hypothesis payload, evidence and provenance must be objects.")
         self.payload = dict(_json_value(self.payload))
         self.evidence = dict(_json_value(self.evidence))
@@ -439,17 +447,28 @@ class MappingRule:
             raise ValueError("Trigger mappings require semantic events.")
         if self.clock_domain not in MAPPING_CLOCK_DOMAINS:
             raise ValueError("Mapping clock domain is invalid.")
-        for name in ("input_min", "input_max", "output_min", "output_max", "safety_min", "safety_max"):
+        for name in (
+            "input_min", "input_max", "output_min", "output_max",
+            "safety_min", "safety_max",
+        ):
             setattr(self, name, _finite_number(getattr(self, name), name))
         if self.input_max <= self.input_min:
             raise ValueError("Mapping input_max must be greater than input_min.")
         if self.safety_max < self.safety_min:
             raise ValueError("Mapping safety_max must be greater than or equal to safety_min.")
-        if self.mode == "trigger" and self.target_kind != "visual_motif" and self.output_min == self.output_max:
+        if (
+            self.mode == "trigger"
+            and self.target_kind != "visual_motif"
+            and self.output_min == self.output_max
+        ):
             raise ValueError("Numeric trigger output must have a non-zero configured range.")
         self.latency_ms = _finite_number(self.latency_ms, "Mapping latency", 0.0, 5000.0)
         self.smoothing_ms = _finite_number(self.smoothing_ms, "Mapping smoothing", 0.0, 5000.0)
-        if isinstance(self.priority, bool) or not isinstance(self.priority, int) or not -1000 <= self.priority <= 1000:
+        if (
+            isinstance(self.priority, bool)
+            or not isinstance(self.priority, int)
+            or not -1000 <= self.priority <= 1000
+        ):
             raise ValueError("Mapping priority must be an integer from -1000 to 1000.")
         if not isinstance(self.allow_inferred, bool) or not isinstance(self.enabled, bool):
             raise ValueError("Mapping enabled and allow_inferred values must be boolean.")
@@ -580,11 +599,24 @@ class VisualScore:
         ):
             raise ValueError(f"Unsupported VisualScore schema: {self.schema_version}.")
         self.name = str(self.name).strip()[:128] or "Untitled Visual Score"
-        if len(self.events) > MAX_SCORE_EVENTS or len(self.mapping_rules) > MAX_MAPPING_RULES or len(self.hypotheses) > MAX_HYPOTHESES:
+        if (
+            len(self.events) > MAX_SCORE_EVENTS
+            or len(self.mapping_rules) > MAX_MAPPING_RULES
+            or len(self.hypotheses) > MAX_HYPOTHESES
+        ):
             raise ValueError("VisualScore exceeds its bounded collection limits.")
-        self.events = [item if isinstance(item, MusicEvent) else MusicEvent.from_dict(item) for item in self.events]
-        self.mapping_rules = [item if isinstance(item, MappingRule) else MappingRule.from_dict(item) for item in self.mapping_rules]
-        self.hypotheses = [item if isinstance(item, OfflineHypothesis) else OfflineHypothesis.from_dict(item) for item in self.hypotheses]
+        self.events = [
+            item if isinstance(item, MusicEvent) else MusicEvent.from_dict(item)
+            for item in self.events
+        ]
+        self.mapping_rules = [
+            item if isinstance(item, MappingRule) else MappingRule.from_dict(item)
+            for item in self.mapping_rules
+        ]
+        self.hypotheses = [
+            item if isinstance(item, OfflineHypothesis) else OfflineHypothesis.from_dict(item)
+            for item in self.hypotheses
+        ]
         for values, label, key in (
             (self.events, "music event", "event_id"),
             (self.mapping_rules, "mapping rule", "rule_id"),
@@ -700,7 +732,14 @@ class MusicIntelligenceService:
         return item.rule_id
 
     def update_mapping_rule(self, rule_id: str, changes: dict[str, Any]) -> None:
-        index = next((i for i, item in enumerate(self.score.mapping_rules) if item.rule_id == rule_id), None)
+        index = next(
+            (
+                i
+                for i, item in enumerate(self.score.mapping_rules)
+                if item.rule_id == rule_id
+            ),
+            None,
+        )
         if index is None:
             raise KeyError(f"Unknown mapping rule: {rule_id}")
         values = self.score.mapping_rules[index].to_dict()
@@ -712,11 +751,19 @@ class MusicIntelligenceService:
 
     def remove_mapping_rule(self, rule_id: str) -> bool:
         before = len(self.score.mapping_rules)
-        self.score.mapping_rules = [item for item in self.score.mapping_rules if item.rule_id != str(rule_id)]
+        self.score.mapping_rules = [
+            item for item in self.score.mapping_rules if item.rule_id != str(rule_id)
+        ]
         self._smoothing_state.pop(str(rule_id), None)
         return len(self.score.mapping_rules) != before
 
-    def ingest_json(self, raw: str, *, received_at: float | None = None, now: float | None = None) -> MusicEvent | None:
+    def ingest_json(
+        self,
+        raw: str,
+        *,
+        received_at: float | None = None,
+        now: float | None = None,
+    ) -> MusicEvent | None:
         return self.ingest(
             MusicEvent.from_json(raw),
             received_at=received_at,
@@ -732,8 +779,16 @@ class MusicIntelligenceService:
     ) -> MusicEvent | None:
         item = event if isinstance(event, MusicEvent) else MusicEvent.from_dict(event)
         item.normalize()
-        stamp = time.monotonic() if received_at is None else _finite_number(received_at, "Received timestamp", 0.0)
-        current = time.monotonic() if now is None else _finite_number(now, "Current monotonic time", 0.0)
+        stamp = (
+            time.monotonic()
+            if received_at is None
+            else _finite_number(received_at, "Received timestamp", 0.0)
+        )
+        current = (
+            time.monotonic()
+            if now is None
+            else _finite_number(now, "Current monotonic time", 0.0)
+        )
         if stamp > current + 0.25:
             raise ValueError("Music event arrival timestamp is in the future.")
         if item.freshness_seconds is not None and current - stamp > item.freshness_seconds:
@@ -756,7 +811,11 @@ class MusicIntelligenceService:
         return item
 
     def add_hypothesis(self, hypothesis: OfflineHypothesis | dict[str, Any]) -> str:
-        item = hypothesis if isinstance(hypothesis, OfflineHypothesis) else OfflineHypothesis.from_dict(hypothesis)
+        item = (
+            hypothesis
+            if isinstance(hypothesis, OfflineHypothesis)
+            else OfflineHypothesis.from_dict(hypothesis)
+        )
         item.normalize()
         if any(existing.hypothesis_id == item.hypothesis_id for existing in self.score.hypotheses):
             raise ValueError(f"Duplicate hypothesis ID: {item.hypothesis_id}")
@@ -767,13 +826,23 @@ class MusicIntelligenceService:
         return item.hypothesis_id
 
     def edit_hypothesis(self, hypothesis_id: str, changes: dict[str, Any]) -> None:
-        index = next((i for i, item in enumerate(self.score.hypotheses) if item.hypothesis_id == hypothesis_id), None)
+        index = next(
+            (
+                i
+                for i, item in enumerate(self.score.hypotheses)
+                if item.hypothesis_id == hypothesis_id
+            ),
+            None,
+        )
         if index is None:
             raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
         if self.score.hypotheses[index].status != "pending":
             raise ValueError("Only pending offline hypotheses can be edited.")
         values = self.score.hypotheses[index].to_dict()
-        for key in ("event_kind", "payload", "confidence", "evidence", "provenance", "clock_domain", "musical_time"):
+        for key in (
+            "event_kind", "payload", "confidence", "evidence", "provenance",
+            "clock_domain", "musical_time",
+        ):
             if key in changes:
                 values[key] = changes[key]
         values["status"] = self.score.hypotheses[index].status
@@ -784,7 +853,14 @@ class MusicIntelligenceService:
     def set_hypothesis_status(self, hypothesis_id: str, status: str) -> None:
         if status not in HYPOTHESIS_STATUSES:
             raise ValueError("Hypothesis status must be pending, accepted or rejected.")
-        item = next((value for value in self.score.hypotheses if value.hypothesis_id == hypothesis_id), None)
+        item = next(
+            (
+                value
+                for value in self.score.hypotheses
+                if value.hypothesis_id == hypothesis_id
+            ),
+            None,
+        )
         if item is None:
             raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
         if item.status != "pending" and item.status != status:
@@ -792,7 +868,12 @@ class MusicIntelligenceService:
         item.status = status
         item.normalize()
 
-    def promote_hypothesis(self, hypothesis_id: str, *, received_at: float | None = None) -> MusicEvent:
+    def promote_hypothesis(
+        self,
+        hypothesis_id: str,
+        *,
+        received_at: float | None = None,
+    ) -> MusicEvent:
         item = next((value for value in self.score.hypotheses if value.hypothesis_id == hypothesis_id), None)
         if item is None:
             raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
@@ -859,9 +940,22 @@ class MusicIntelligenceService:
         prepared.monotonic_timestamp_seconds = stamp
         return prepared
 
-    def replay_event(self, source_id: str, event_id: str, *, now: float | None = None) -> MusicEvent:
+    def replay_event(
+        self,
+        source_id: str,
+        event_id: str,
+        *,
+        now: float | None = None,
+    ) -> MusicEvent:
         key = (_identifier(source_id, "Music source ID"), _identifier(event_id, "Music event ID"))
-        item = next((value for value in self.score.events if (value.source_id, value.event_id) == key), None)
+        item = next(
+            (
+                value
+                for value in self.score.events
+                if (value.source_id, value.event_id) == key
+            ),
+            None,
+        )
         if item is None:
             raise KeyError(f"Unknown music event: {source_id}/{event_id}")
         replayed = self.prepare_execution(item, now=now)
@@ -919,7 +1013,6 @@ class MusicIntelligenceService:
         if observation is None or not observation.fresh(current):
             return []
         candidates: list[tuple[int, MappingRule, str, float]] = []
-        dt_by_rule: dict[str, float] = {}
         for index, rule in enumerate(self.score.mapping_rules):
             if not rule.enabled or rule.source_kind != "audio_feature":
                 continue
@@ -943,7 +1036,10 @@ class MusicIntelligenceService:
             source_id=observation.source_id,
             source_class="live_audio_observation",
             event_kind="audio_feature",
-            payload={"feature_id": "audio.rms", "value": observation.features.get("audio.rms", 0.0)},
+            payload={
+                "feature_id": "audio.rms",
+                "value": observation.features.get("audio.rms", 0.0),
+            },
             clock_domain="immediate",
             monotonic_timestamp_seconds=observation.monotonic_timestamp_seconds,
             confidence=1.0,
@@ -1008,7 +1104,9 @@ class MusicIntelligenceService:
             "event_count": len(self.score.events),
             "mapping_rule_count": len(self.score.mapping_rules),
             "hypothesis_count": len(self.score.hypotheses),
-            "pending_hypothesis_count": sum(item.status == "pending" for item in self.score.hypotheses),
+            "pending_hypothesis_count": sum(
+                item.status == "pending" for item in self.score.hypotheses
+            ),
             "manual_overrides": sorted(self.manual_overrides),
             "latest_event": events[-1].to_dict() if events else None,
             "recent_events": [item.to_dict() for item in events],
