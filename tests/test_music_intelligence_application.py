@@ -332,7 +332,12 @@ def test_application_accepts_music_hypothesis_without_promoting_its_source_class
     assert accepted.provenance["review_status"] == "accepted"
     event = app.performance_timeline.list_events()[0]
     assert event.event_type == "visual_cue"
-    assert event.payload["cue"]["source_class"] == "offline_analysis_hypothesis"
+    cue_id = event.payload["cue_id"]
+    stored_cue = next(
+        cue for cue in app.composition.visual_score.cues if cue.cue_id == cue_id
+    )
+    assert stored_cue.source_class == "offline_analysis_hypothesis"
+    assert event.payload["score_id"] == app.composition.visual_score.score_id
 
 def test_axis_mapped_move_cue_updates_only_the_authored_axis_with_bounds() -> None:
     app, object_id = _app_with_target()
