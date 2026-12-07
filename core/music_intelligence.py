@@ -83,7 +83,9 @@ _IDENTIFIER = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 
 
 def _identifier(value: object, label: str) -> str:
-    result = str(value or "").strip()
+    if not isinstance(value, str):
+        raise ValueError(f"{label} must be a string identifier.")
+    result = value.strip()
     if not _IDENTIFIER.fullmatch(result):
         raise ValueError(f"{label} must be a short stable identifier.")
     return result
@@ -97,7 +99,10 @@ def _finite_number(
 ) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{label} must be numeric.")
-    result = float(value)
+    try:
+        result = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must be a finite number.") from exc
     if not math.isfinite(result):
         raise ValueError(f"{label} must be finite.")
     if low is not None and result < low:
@@ -134,7 +139,9 @@ def _json_value(value: object, depth: int = 0) -> object:
             raise ValueError("Music event objects are limited to 32 fields.")
         result: dict[str, object] = {}
         for raw_key, item in value.items():
-            key = str(raw_key).strip()
+            if not isinstance(raw_key, str):
+                raise ValueError("Music event object keys must be strings.")
+            key = raw_key.strip()
             if not key or len(key) > 64:
                 raise ValueError("Music event data contains an invalid field name.")
             result[key] = _json_value(item, depth + 1)
@@ -221,12 +228,31 @@ class MusicEvent:
             )
         if self.event_kind == "transport_pause" and self.clock_domain != "immediate":
             raise ValueError("Transport pause must use the immediate clock.")
+        if self.event_kind in {
+            "transport_pause",
+            "transport_resume",
+            "transport_rewind",
+        } and self.source_class != "performer_action":
+            raise ValueError("Transport commands must be performer actions.")
         if self.event_kind == "transport_rewind":
             if self.clock_domain != "bar_beat":
                 raise ValueError(
                     "Transport rewind events must declare a bar_beat destination."
                 )
-            if not float(self.musical_time["beat"]).is_integer():
+            if (
+                not isinstance(self.musical_time, dict)
+                or set(self.musical_time) != {"bar", "beat"}
+            ):
+                raise ValueError(
+                    "Transport rewind destination requires exactly bar and beat."
+                )
+            raw_beat = self.musical_time["beat"]
+            if (
+                isinstance(raw_beat, bool)
+                or not isinstance(raw_beat, (int, float))
+                or not math.isfinite(float(raw_beat))
+                or not float(raw_beat).is_integer()
+            ):
                 raise ValueError("Transport rewind destinations must use whole beats.")
         if self.event_kind == "transport_resume" and self.clock_domain != "immediate":
             raise ValueError("Transport resume must use the immediate clock.")
@@ -285,6 +311,10 @@ class MusicEvent:
             "Music event metadata",
         )
         if self.event_kind == "tempo_change":
+            if self.source_class == "live_audio_observation":
+                raise ValueError(
+                    "Measured audio observations cannot assert an authored tempo change."
+                )
             _finite_number(self.payload.get("bpm"), "Tempo", 20.0, 300.0)
         if self.event_kind == "manual_override":
             if self.source_class != "performer_action":
@@ -300,6 +330,8 @@ class MusicEvent:
             if self.replay_policy != "never":
                 raise ValueError("Manual override events must be non-replayable.")
         if self.event_kind == "audio_feature":
+            if self.source_class != "live_audio_observation":
+                raise ValueError("Audio feature events must be live audio observations.")
             feature_id = self.payload.get("feature_id")
             if feature_id not in AUDIO_FEATURE_IDS:
                 raise ValueError("Audio feature event needs a supported feature_id.")
@@ -325,7 +357,13 @@ class MusicEvent:
         if not isinstance(values, dict):
             raise ValueError("Music event must be an object.")
         allowed = set(cls.__dataclass_fields__)
-        result = cls(**{key: value for key, value in values.items() if key in allowed})
+        unknown = set(values).difference(allowed)
+        if unknown:
+            raise ValueError(
+                "Music event contains unknown fields: "
+                + ", ".join(sorted(str(key) for key in unknown))
+            )
+        result = cls(**values)
         result.normalize()
         return result
 
@@ -430,7 +468,13 @@ class OfflineHypothesis:
         if not isinstance(values, dict):
             raise ValueError("Offline hypothesis must be an object.")
         allowed = set(cls.__dataclass_fields__)
-        result = cls(**{key: value for key, value in values.items() if key in allowed})
+        unknown = set(values).difference(allowed)
+        if unknown:
+            raise ValueError(
+                "Offline hypothesis contains unknown fields: "
+                + ", ".join(sorted(str(key) for key in unknown))
+            )
+        result = cls(**values)
         result.normalize()
         return result
 
@@ -614,7 +658,13 @@ class MappingRule:
         if not isinstance(values, dict):
             raise ValueError("Mapping rule must be an object.")
         allowed = set(cls.__dataclass_fields__)
-        result = cls(**{key: value for key, value in values.items() if key in allowed})
+        unknown = set(values).difference(allowed)
+        if unknown:
+            raise ValueError(
+                "Mapping rule contains unknown fields: "
+                + ", ".join(sorted(str(key) for key in unknown))
+            )
+        result = cls(**values)
         result.normalize()
         return result
 
