@@ -1,0 +1,79 @@
+name: M7-C1 Reconciliation
+
+on:
+  push:
+    branches:
+      - feature/m7-c1-conflict-reconciliation
+  pull_request:
+    branches:
+      - feature/avtranslator-evolution
+
+jobs:
+  c1:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install runtime and quality dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip install -e . --no-deps
+      - name: Compile C1 modules
+        run: >-
+          python -m compileall -q
+          core/application.py
+          core/composition.py
+          core/layer_manager.py
+          core/performance_timeline.py
+          core/visual_model.py
+          core/visual_variation.py
+          core/visual_grammar.py
+          core/visual_operations.py
+          core/visual_audition.py
+          ui/visual_grammar_panel.py
+          ui/main_window.py
+      - name: Ruff check C1 modules and acceptance tests
+        run: >-
+          python -m ruff check
+          core/application.py
+          core/composition.py
+          core/layer_manager.py
+          core/performance_timeline.py
+          core/visual_model.py
+          core/visual_variation.py
+          core/visual_grammar.py
+          core/visual_operations.py
+          core/visual_audition.py
+          ui/visual_grammar_panel.py
+          ui/main_window.py
+          tests/test_visual_model.py
+          tests/test_visual_motifs.py
+          tests/test_visual_variation.py
+          tests/test_visual_grammar.py
+          tests/test_visual_operations.py
+          tests/test_visual_audition.py
+          tests/test_visual_audition_cancellation.py
+          tests/test_m7_c1_anchor_fragment_field.py
+          tests/test_visual_persistence.py
+          tests/test_visual_mutation_adapter.py
+          tests/test_performance_timeline.py
+      - name: Run C1 contract and regression suite
+        run: >-
+          python -m pytest -q
+          tests/test_visual_model.py
+          tests/test_visual_motifs.py
+          tests/test_visual_variation.py
+          tests/test_visual_grammar.py
+          tests/test_visual_operations.py
+          tests/test_visual_audition.py
+          tests/test_visual_audition_cancellation.py
+          tests/test_m7_c1_anchor_fragment_field.py
+          tests/test_visual_persistence.py
+          tests/test_visual_mutation_adapter.py
+          tests/test_performance_timeline.py
