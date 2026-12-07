@@ -123,6 +123,23 @@ def test_checked_in_semantic_event_fixtures_cover_core_delivery_cases() -> None:
         )
 
 
+def test_offline_feature_frame_schema_declares_both_clock_shapes_and_bounds() -> None:
+    schema_path = (
+        Path(__file__).parents[1]
+        / "docs"
+        / "schemas"
+        / "offline-feature-frame-v1.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert schema["oneOf"][0]["type"] == "array"
+    assert schema["oneOf"][1]["properties"]["frames"]["maxItems"] == 20000
+    frame = schema["$defs"]["frame"]
+    assert len(frame["oneOf"]) == 2
+    assert frame["properties"]["features"]["minProperties"] == 2
+    assert "audio.rms" in frame["properties"]["features"]["properties"]
+    assert "audio.onset" in frame["properties"]["features"]["properties"]
+
+
 def test_versioned_json_schemas_track_python_dataclass_fields() -> None:
     schema_dir = Path(__file__).parents[1] / "docs" / "schemas"
     contracts = (
