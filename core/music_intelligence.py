@@ -1043,6 +1043,8 @@ class VisualScore:
         )
         if index is None:
             raise KeyError(f"Unknown music hypothesis: {event_id}")
+        if len(self.accepted_music_hypotheses) >= MAX_SCORE_HYPOTHESES:
+            raise ValueError("Accepted music hypothesis limit reached.")
         item = MusicEvent.from_dict(self.music_hypotheses.pop(index).to_dict())
         item.accepted = True
         item.provenance = {
@@ -1086,6 +1088,8 @@ class VisualScore:
                 "provenance": event.provenance,
             }
         )
+        if len(self.rejected_hypotheses) > MAX_SCORE_HYPOTHESES:
+            del self.rejected_hypotheses[:-MAX_SCORE_HYPOTHESES]
         self.revision += 1
         return True
 
@@ -1105,6 +1109,8 @@ class VisualScore:
         )
         if index is None:
             raise KeyError(f"Unknown audio hypothesis: {observation_id}")
+        if len(self.accepted_audio_hypotheses) >= MAX_SCORE_HYPOTHESES:
+            raise ValueError("Accepted audio hypothesis limit reached.")
         item = AudioObservation.from_dict(self.audio_hypotheses.pop(index).to_dict())
         item.accepted = True
         item.provenance = {
@@ -1143,6 +1149,8 @@ class VisualScore:
                 "provenance": item.provenance,
             }
         )
+        if len(self.rejected_hypotheses) > MAX_SCORE_HYPOTHESES:
+            del self.rejected_hypotheses[:-MAX_SCORE_HYPOTHESES]
         self.revision += 1
         return True
 
