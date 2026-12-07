@@ -7,6 +7,7 @@ from typing import Any
 LY_EFFECT_DEFAULTS: dict[str, Any] = {
     "enabled": False,
     "stages": [],
+    "history_reset_generation": 0,
     "mix": 1.0,
     "monochrome": 0.0,
     "invert": 0.0,
@@ -83,6 +84,12 @@ def normalize_layer_effects(settings: dict[str, Any] | None) -> dict[str, Any]:
     if isinstance(settings, dict):
         result.update({key: value for key, value in settings.items() if key in result})
     result["enabled"] = bool(result["enabled"])
+    try:
+        result["history_reset_generation"] = max(
+            0, min(2**31 - 1, int(result.get("history_reset_generation", 0)))
+        )
+    except (TypeError, ValueError, OverflowError):
+        result["history_reset_generation"] = 0
     raw_stages = result.get("stages", [])
     result["stages"] = normalize_effect_stages(raw_stages)
     for key in (
@@ -125,19 +132,25 @@ EFFECT_STAGE_TYPES = {
     "grain": "Seeded grain",
     "erosion": "Plate erosion",
     "displacement": "Seeded displacement",
+    "echo": "Layer echo",
+    "stutter": "Layer stutter",
 }
 
 
 def normalize_effect_stages(stages: object) -> list[dict[str, Any]]:
-    """Normalize ordered layer FX stages. The list order is the render order."""
+    """Normalize ordered layer FX stages; at most one temporal route is active."""
     if not isinstance(stages, list):
         return []
-    normalized = []
+    normalized: list[dict[str, Any]] = []
+    temporal_added = False
     for item in stages[:8]:
         if not isinstance(item, dict):
             continue
         kind = str(item.get("type", ""))
         if kind not in EFFECT_STAGE_TYPES:
+            continue
+        is_temporal = kind in {"echo", "stutter"}
+        if is_temporal and temporal_added:
             continue
         try:
             amount = float(item.get("amount", 1.0))
@@ -145,24 +158,45 @@ def normalize_effect_stages(stages: object) -> list[dict[str, Any]]:
                 amount = 1.0
         except (TypeError, ValueError, OverflowError):
             amount = 1.0
-        stage_id = str(item.get("stage_id", f"{kind}-{len(normalized) + 1}")).strip()[:64]
-        if not stage_id or any(existing["stage_id"] == stage_id for existing in normalized):
+        stage_id = str(
+            item.get("stage_id", f"{kind}-{len(normalized) + 1}")
+        ).strip()[:64]
+        if not stage_id or any(
+            existing["stage_id"] == stage_id for existing in normalized
+        ):
             stage_id = f"{kind}-{len(normalized) + 1}"
         try:
             seed = int(item.get("seed", 0))
         except (TypeError, ValueError, OverflowError):
             seed = 0
-        normalized.append(
-            {
-                "stage_id": stage_id,
-                "type": kind,
-                "amount": max(0.0, min(1.0, amount)),
-                "seed": max(0, min(2**31 - 1, seed)),
-                "enabled": bool(item.get("enabled", True)),
-            }
-        )
+        stage = {
+            "stage_id": stage_id,
+            "type": kind,
+            "amount": max(0.0, min(1.0, amount)),
+            "seed": max(0, min(2**31 - 1, seed)),
+            "enabled": bool(item.get("enabled", True)),
+        }
+        if is_temporal:
+            try:
+                delay_frames = int(item.get("delay_frames", 1))
+            except (TypeError, ValueError, OverflowError):
+                delay_frames = 1
+            try:
+                decay = float(item.get("decay", 0.82))
+                if not math.isfinite(decay):
+                    decay = 0.82
+            except (TypeError, ValueError, OverflowError):
+                decay = 0.82
+            stage.update(
+                {
+                    "delay_frames": max(1, min(5, delay_frames)),
+                    "decay": max(0.0, min(1.0, decay)),
+                    "freeze": bool(item.get("freeze", False)),
+                }
+            )
+            temporal_added = True
+        normalized.append(stage)
     return normalized
-
 
 def default_effect_chain() -> list[dict[str, Any]]:
     return [

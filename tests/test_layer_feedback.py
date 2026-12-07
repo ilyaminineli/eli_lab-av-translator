@@ -15,9 +15,19 @@ class _FakeTexture:
         self.dtype = dtype
         self.payload = payload
         self.released = False
+        self.glo = id(self)
         self.filter = None
         self.repeat_x = True
         self.repeat_y = True
+
+    def release(self) -> None:
+        self.released = True
+
+
+class _FakeFramebuffer:
+    def __init__(self, source) -> None:
+        self.source = source
+        self.released = False
 
     def release(self) -> None:
         self.released = True
@@ -35,9 +45,12 @@ class _FakeContext:
         self.textures.append(texture)
         return texture
 
-    def copy_texture(self, source, destination) -> None:
+    def framebuffer(self, color_attachments):
+        return _FakeFramebuffer(color_attachments[0])
+
+    def copy_framebuffer(self, destination, source_framebuffer) -> None:
         self.copies += 1
-        destination.payload = bytes(source.payload)
+        destination.payload = bytes(source_framebuffer.source.payload)
 
 
 def _source(context: _FakeContext, value: int, size=(4, 4), components=4):

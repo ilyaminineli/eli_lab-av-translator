@@ -345,3 +345,42 @@ def test_layer_history_bank_detaches_input_and_output_buffers() -> None:
     assert second_read is not None
     assert int(second_read[0, 0, 0]) == 41
     assert second_read.flags.writeable
+
+
+def test_layer_temporal_stages_normalize_delay_decay_and_freeze() -> None:
+    from effects.layer_settings import normalize_layer_effects
+
+    values = normalize_layer_effects(
+        {
+            "history_reset_generation": 9,
+            "enabled": True,
+            "stages": [
+                {
+                    "type": "echo",
+                    "amount": 0.7,
+                    "delay_frames": 99,
+                    "decay": 2.0,
+                    "freeze": True,
+                },
+                {"type": "stutter", "amount": 1.0, "delay_frames": 2},
+            ],
+        }
+    )
+    assert values["history_reset_generation"] == 9
+    assert len(values["stages"]) == 1
+    stage = values["stages"][0]
+    assert stage["type"] == "echo"
+    assert stage["delay_frames"] == 5
+    assert stage["decay"] == 1.0
+    assert stage["freeze"] is True
+
+
+def test_layer_history_reset_generation_is_safe_for_project_data() -> None:
+    from effects.layer_settings import normalize_layer_effects
+
+    assert normalize_layer_effects({"history_reset_generation": -1})[
+        "history_reset_generation"
+    ] == 0
+    assert normalize_layer_effects({"history_reset_generation": "bad"})[
+        "history_reset_generation"
+    ] == 0

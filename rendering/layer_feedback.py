@@ -37,6 +37,8 @@ class LayerTextureFrame:
 class _LayerTextureHistory:
     signature: tuple[tuple[int, int], int, str]
     frames: deque[LayerTextureFrame]
+    source_glo: int | None = None
+    source_framebuffer: Any | None = None
 
 
 class LayerFeedbackBank:
@@ -146,6 +148,18 @@ class LayerFeedbackBank:
         elif history is None and len(self._histories) >= self.max_layers:
             return False
 
+        if history is None:
+            history = _LayerTextureHistory(signature, deque())
+            self._histories[key] = history
+        source_glo = int(source.glo)
+        if history.source_glo != source_glo:
+            if history.source_framebuffer is not None:
+                history.source_framebuffer.release()
+            history.source_framebuffer = self.context.framebuffer(
+                color_attachments=[source]
+            )
+            history.source_glo = source_glo
+
         copied = self.context.texture(
             signature[0],
             signature[1],
@@ -155,14 +169,10 @@ class LayerFeedbackBank:
             copied.filter = (self.context.LINEAR, self.context.LINEAR)
             copied.repeat_x = False
             copied.repeat_y = False
-            self.context.copy_texture(source, copied)
+            self.context.copy_framebuffer(copied, history.source_framebuffer)
         except Exception:
             copied.release()
             raise
-
-        if history is None:
-            history = _LayerTextureHistory(signature, deque())
-            self._histories[key] = history
         while history.frames and (
             len(history.frames) >= self.max_frames
             or self._total_bytes + frame_bytes > self.max_total_bytes
@@ -189,6 +199,9 @@ class LayerFeedbackBank:
         if history is not None:
             while history.frames:
                 self._release_frame(history.frames.popleft())
+            if history.source_framebuffer is not None:
+                history.source_framebuffer.release()
+                history.source_framebuffer = None
 
     def prune(self, active_layer_ids: set[str]) -> None:
         active = {str(value) for value in active_layer_ids}
