@@ -11,6 +11,11 @@ from pathlib import Path
 
 from core.composition import Layer
 from core.generative_director import GenerativeVariationDirector
+from core.visual_perception import (
+    PerceptualCandidate,
+    PerceptualContext,
+    VisualPerceptionEngine,
+)
 from effects.layer_settings import LY_EFFECT_PSETS, apply_layer_effect_preset
 from effects.settings import PSETS, EffectSettings
 from generators.catalog import GEN_TYPES, normalize_settings
@@ -205,6 +210,13 @@ class AutomationDirector:
         self._last_layout_relationship = "independent"
         self._last_visual_activity = self._director.measure_visual_activity(())
         self._last_visual_activity_at = 0.0
+        self._perceptual_context: PerceptualContext | None = None
+        self._perceptual_visual_objects: dict[str, object] = {}
+        self._perceptual_width = 1920
+        self._perceptual_height = 1080
+        self._perceptual_background = "#08090b"
+        self._perception_engine = VisualPerceptionEngine()
+        self._last_perceptual_decision: dict[str, object] = {}
         self.generator_settings_changed = None
         self.palette_changed = None
         self.mutation_adapter = None
@@ -212,6 +224,28 @@ class AutomationDirector:
     def set_mutation_adapter(self, adapter) -> None:
         """Inject the shared composition mutation boundary."""
         self.mutation_adapter = adapter
+
+    def set_perceptual_inputs(
+        self,
+        context: PerceptualContext,
+        *,
+        visual_objects: dict[str, object] | None = None,
+        width: int = 1920,
+        height: int = 1080,
+        background: str = "#08090b",
+    ) -> None:
+        """Refresh authored perceptual intent and stable identity lookup."""
+        selected = (
+            context
+            if isinstance(context, PerceptualContext)
+            else PerceptualContext.from_dict(context)
+        )
+        selected.normalize()
+        self._perceptual_context = selected
+        self._perceptual_visual_objects = dict(visual_objects or {})
+        self._perceptual_width = max(1, int(width))
+        self._perceptual_height = max(1, int(height))
+        self._perceptual_background = str(background)
 
     def _apply_layer_changes(self, layer_id: str, **changes: object) -> Layer | None:
         """Commit one atomic automation mutation while preserving legacy tests."""
@@ -736,9 +770,8 @@ class AutomationDirector:
             breakdown_max=self.settings.breakdown_transition_max_seconds,
             depth=depth,
         )
+        planned_layouts: list[dict[str, object]] = []
         for index, layer in enumerate(active):
-            # A new event supersedes an unfinished morph on that layer.
-            self._layout_morphs.pop(layer.id, None)
             if use_seed:
                 x, y, seed_size = pattern[index % len(pattern)]
                 spread = 0.08 + chaos * 0.52
@@ -802,30 +835,90 @@ class AutomationDirector:
             abrupt = (
                 self.rng.random() < self.settings.abrupt_transition_probability * chaos
             )
-            if not abrupt:
-                self._layout_morphs[layer.id] = {
-                    "started_at": stamp,
-                    "duration": duration,
-                    "start_position": tuple(layer.position),
-                    "end_position": target_position,
-                    "start_scale": float(layer.scale[0]),
-                    "end_scale": target_scale,
-                    "start_rotation": float(layer.rotation),
-                    "end_rotation": target_rotation,
-                    "start_opacity": float(layer.opacity),
-                    "end_opacity": target_opacity,
-                    "end_blend_mode": target_blend,
+            planned_layouts.append(
+                {
+                    "layer_id": layer.id,
+                    "target_position": target_position,
+                    "target_scale": target_scale,
+                    "target_rotation": target_rotation,
+                    "target_opacity": target_opacity,
+                    "target_blend": target_blend,
+                    "abrupt": abrupt,
+                    "morph": {
+                        "started_at": stamp,
+                        "duration": duration,
+                        "start_position": tuple(layer.position),
+                        "end_position": target_position,
+                        "start_scale": float(layer.scale[0]),
+                        "end_scale": target_scale,
+                        "start_rotation": float(layer.rotation),
+                        "end_rotation": target_rotation,
+                        "start_opacity": float(layer.opacity),
+                        "end_opacity": target_opacity,
+                        "end_blend_mode": target_blend,
+                    },
                 }
+            )
+
+        context = self._perceptual_context
+        if context is not None and context.has_authored_constraints:
+            baseline = self._perception_engine.analyze_layers(
+                self._layers,
+                visual_objects=self._perceptual_visual_objects,
+                width=self._perceptual_width,
+                height=self._perceptual_height,
+                background=self._perceptual_background,
+                safe_region=context.safe_region,
+            )
+            proposed_layers = deepcopy(self._layers)
+            proposed_by_id = {layer.id: layer for layer in proposed_layers}
+            for plan in planned_layouts:
+                candidate_layer = proposed_by_id.get(str(plan["layer_id"]))
+                if candidate_layer is None:
+                    continue
+                candidate_layer.position = tuple(plan["target_position"])
+                scale = float(plan["target_scale"])
+                candidate_layer.scale = (scale, scale)
+                candidate_layer.rotation = float(plan["target_rotation"])
+                candidate_layer.opacity = float(plan["target_opacity"])
+                candidate_layer.blend_mode = str(plan["target_blend"])
+            proposed = self._perception_engine.analyze_layers(
+                proposed_layers,
+                visual_objects=self._perceptual_visual_objects,
+                width=self._perceptual_width,
+                height=self._perceptual_height,
+                background=self._perceptual_background,
+                safe_region=context.safe_region,
+            )
+            ranked = self._director.rank_perceptual_candidates(
+                [
+                    PerceptualCandidate("hold", "hold", baseline),
+                    PerceptualCandidate("layout", "layout_variation", proposed),
+                ],
+                context,
+            )
+            self._last_perceptual_decision = ranked[0].to_dict()
+            if ranked[0].action != "layout_variation":
+                self.last_action = (
+                    "Visual hold · authored perceptual targets favour the current scene"
+                )
+                return 0
+
+        for plan in planned_layouts:
+            layer_id = str(plan["layer_id"])
+            self._layout_morphs.pop(layer_id, None)
+            if not bool(plan["abrupt"]):
+                self._layout_morphs[layer_id] = plan["morph"]
             else:
                 self._apply_layer_changes(
-                    layer.id,
-                    position=target_position,
-                    scale=(target_scale, target_scale),
-                    rotation=target_rotation,
-                    opacity=target_opacity,
-                    blend_mode=target_blend,
+                    layer_id,
+                    position=tuple(plan["target_position"]),
+                    scale=(float(plan["target_scale"]), float(plan["target_scale"])),
+                    rotation=float(plan["target_rotation"]),
+                    opacity=float(plan["target_opacity"]),
+                    blend_mode=str(plan["target_blend"]),
                 )
-            self._mark_layer_varied(layer.id, stamp)
+            self._mark_layer_varied(layer_id, stamp)
         return len(active)
 
     def _tick_layout_transitions(self, now: float) -> bool:
