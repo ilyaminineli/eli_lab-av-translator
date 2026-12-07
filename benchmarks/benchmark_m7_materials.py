@@ -13,7 +13,12 @@ from pathlib import Path
 import numpy as np
 
 from generators.materials import build_bezier_paths
-from rendering.signal_visuals import SignalMaterialRenderer
+from rendering.signal_visuals import (
+    SpectrogramHistory,
+    phase_geometry,
+    spectral_magnitudes,
+    waveform_points,
+)
 
 
 def _measure(
@@ -48,21 +53,7 @@ def run_benchmarks(warmups: int = 3, repeats: int = 25) -> dict[str, object]:
         + 0.2 * np.sin(2.0 * np.pi * 1200.0 * time_axis)
     ).astype(np.float32)
 
-    waveform = SignalMaterialRenderer(bins=96, history_columns=160)
-    phase = SignalMaterialRenderer(bins=96, history_columns=160)
-    spectrum = SignalMaterialRenderer(bins=96, history_columns=160)
-    spectrogram = SignalMaterialRenderer(bins=96, history_columns=160)
-    timestamp = 0
-
-    def render_signal(renderer: SignalMaterialRenderer, mode: str) -> None:
-        nonlocal timestamp
-        timestamp += 1
-        renderer.render(
-            samples,
-            sample_rate,
-            float(timestamp),
-            {"mode": mode},
-        )
+    history = SpectrogramHistory(bins=96, max_columns=160)
 
     results = {
         "bezier_12x256": _measure(
@@ -70,23 +61,25 @@ def run_benchmarks(warmups: int = 3, repeats: int = 25) -> dict[str, object]:
             warmups=warmups,
             repeats=repeats,
         ),
-        "signal_waveform_640x360": _measure(
-            lambda: render_signal(waveform, "waveform"),
+        "signal_waveform_points_2048": _measure(
+            lambda: waveform_points(samples, max_points=2048),
             warmups=warmups,
             repeats=repeats,
         ),
-        "signal_phase_640x360": _measure(
-            lambda: render_signal(phase, "phase"),
+        "signal_phase_points_2048": _measure(
+            lambda: phase_geometry(samples, lag_samples=17, max_points=2048),
             warmups=warmups,
             repeats=repeats,
         ),
-        "signal_spectrum_640x360": _measure(
-            lambda: render_signal(spectrum, "spectrum"),
+        "signal_spectrum_96_bins": _measure(
+            lambda: spectral_magnitudes(samples, sample_rate, bins=96),
             warmups=warmups,
             repeats=repeats,
         ),
-        "signal_spectrogram_640x360": _measure(
-            lambda: render_signal(spectrogram, "spectrogram"),
+        "signal_spectrogram_append_96x160": _measure(
+            lambda: history.append(
+                spectral_magnitudes(samples, sample_rate, bins=96).magnitudes
+            ),
             warmups=warmups,
             repeats=repeats,
         ),
