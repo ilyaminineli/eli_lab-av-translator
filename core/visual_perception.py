@@ -160,7 +160,11 @@ class PerceptualContext:
         ):
             raise ValueError("Maximum foreground figures must be an integer in [0, 256].")
         self.allow_intentional_overload = bool(self.allow_intentional_overload)
-        if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
+        if (
+            isinstance(self.revision, bool)
+            or not isinstance(self.revision, int)
+            or self.revision < 0
+        ):
             raise ValueError("Perceptual context revision must be a non-negative integer.")
 
     @property
@@ -436,9 +440,20 @@ class VisualPerceptionEngine:
             scale = getattr(layer, "scale", (1.0, 1.0))
             center_x = _finite(position[0], "Layer x position", minimum=-1e6, maximum=1e6)
             center_y = _finite(position[1], "Layer y position", minimum=-1e6, maximum=1e6)
-            scale_x = max(0.001, min(8.0, abs(_finite(scale[0], "Layer x scale", minimum=-1e6, maximum=1e6))))
-            scale_y = max(0.001, min(8.0, abs(_finite(scale[1], "Layer y scale", minimum=-1e6, maximum=1e6))))
-            rotation = _finite(getattr(layer, "rotation", 0.0), "Layer rotation", minimum=-1e8, maximum=1e8)
+            scale_x = max(
+                0.001,
+                min(8.0, abs(_finite(scale[0], "Layer x scale", minimum=-1e6, maximum=1e6))),
+            )
+            scale_y = max(
+                0.001,
+                min(8.0, abs(_finite(scale[1], "Layer y scale", minimum=-1e6, maximum=1e6))),
+            )
+            rotation = _finite(
+                getattr(layer, "rotation", 0.0),
+                "Layer rotation",
+                minimum=-1e8,
+                maximum=1e8,
+            )
             angle = math.radians(rotation)
             half_width = 0.5 * (scale_x * abs(math.cos(angle)) + scale_y * abs(math.sin(angle)))
             half_height = 0.5 * (scale_y * abs(math.cos(angle)) + scale_x * abs(math.sin(angle)))
@@ -549,7 +564,11 @@ class VisualPerceptionEngine:
         dominance = dominant_salience / total_salience if total_salience > 0.0 else 0.0
         competition = 1.0 - dominance if total_salience > 0.0 else 0.0
 
-        transform_activity = sum(transform_values) / len(transform_values) if transform_values else 0.0
+        transform_activity = (
+            sum(transform_values) / len(transform_values)
+            if transform_values
+            else 0.0
+        )
         motion_activity = sum(motion_values) / len(motion_values) if motion_values else None
         texture_activity = sum(texture_values) / len(texture_values) if texture_values else None
         available_density_terms = [
@@ -559,7 +578,11 @@ class VisualPerceptionEngine:
             (0.10, motion_activity),
             (0.10, min(1.0, len(boxes) / 12.0)),
         ]
-        active_weight = sum(weight for weight, value in available_density_terms if value is not None)
+        active_weight = sum(
+            weight
+            for weight, value in available_density_terms
+            if value is not None
+        )
         density_score = (
             sum(weight * value for weight, value in available_density_terms if value is not None)
             / active_weight
