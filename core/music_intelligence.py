@@ -1891,7 +1891,6 @@ class MusicIntelligenceEngine:
         self._remember(item.observation_id)
         return cues
 
-    @staticmethod
     def accept_music_hypothesis(
         self,
         event_id: str,
