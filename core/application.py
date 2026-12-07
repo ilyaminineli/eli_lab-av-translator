@@ -1694,17 +1694,26 @@ class Application:
                 int(event.musical_time["bar"]),
                 int(musical_beat),
             )
+            current: tuple[int, int] | None = None
             if self.performance_control.transport_running:
                 if (
                     self.performance_control.source_id == "sonic_pi"
                     and self._external_clock_bar_at is not None
                 ):
-                    current = self._external_timeline_position(event.monotonic_timestamp_seconds)
+                    current = self._external_timeline_position(
+                        event.monotonic_timestamp_seconds
+                    )
                 else:
                     current = (
                         self.transport.bar_index,
                         self.transport.beat_index + 1,
                     )
+            elif self.performance_timeline.armed:
+                current = (
+                    self.performance_timeline.current_bar,
+                    self.performance_timeline.current_beat,
+                )
+            if current is not None:
                 if target < current:
                     raise ValueError(
                         f"Late music event at {target[0]}:{target[1]} arrived after "
