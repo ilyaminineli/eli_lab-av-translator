@@ -209,8 +209,7 @@ class OffscreenSurfaceLease:
             actual_format = probe_context.format()
 
         if (actual_format.majorVersion(), actual_format.minorVersion()) < (3, 3):
-            if probe_context is not None:
-                probe_context.destroy()
+            probe_context = None
             raise RuntimeError(
                 "Offline rendering requires an OpenGL 3.3 context; the selected "
                 "screen/context exposes "
@@ -221,8 +220,9 @@ class OffscreenSurfaceLease:
         surface.setFormat(actual_format)
         surface.setScreen(screen)
         surface.create()
-        if probe_context is not None:
-            probe_context.destroy()
+        # QOpenGLContext is a QObject; dropping the final Python reference
+        # releases its native context. It has no destroy() method.
+        probe_context = None
         if not surface.isValid():
             surface.destroy()
             raise RuntimeError("Qt could not create a valid offscreen surface.")
@@ -440,9 +440,10 @@ class OfflineOpenGLFrameRenderer:
         finally:
             try:
                 if self._qt_context is not None:
-                    self._qt_context.doneCurrent()
-                    self._qt_context.destroy()
+                    context = self._qt_context
                     self._qt_context = None
+                    context.doneCurrent()
+                    del context
             finally:
                 if self._lease_acquired:
                     self.surface_lease.release_context()
