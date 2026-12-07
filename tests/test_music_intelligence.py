@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -675,6 +676,69 @@ def test_audio_feature_mapping_is_fresh_unit_aware_and_non_semantic() -> None:
             feature_id="audio.rms",
             clock_domain="immediate",
         ).normalize()
+
+
+def test_gate_mapping_uses_declared_threshold_and_smoothing_applies_to_events() -> None:
+    service = MusicIntelligenceService()
+    service.add_mapping_rule(
+        MappingRule(
+            rule_id="section-gate",
+            source_kind="event",
+            target_kind="visual_parameter",
+            target_id="master.contrast",
+            source_unit="normalized_novelty",
+            target_unit="normalized_parameter",
+            event_kind="section_enter",
+            source_field="value",
+            input_min=0.0,
+            input_max=0.7,
+            output_min=0.1,
+            output_max=0.9,
+            mode="gate",
+        )
+    )
+    below = music_event(
+        event_id="gate-below",
+        event_kind="section_enter",
+        payload={"section_id": "intro", "value": 0.69},
+    )
+    above = music_event(
+        event_id="gate-above",
+        event_kind="section_enter",
+        payload={"section_id": "drop", "value": 0.7},
+    )
+    assert service.apply_event_mappings(below, now=100.0)[0].value == pytest.approx(0.1)
+    assert service.apply_event_mappings(above, now=100.1)[0].value == pytest.approx(0.9)
+
+    smoothing = MusicIntelligenceService()
+    smoothing.add_mapping_rule(
+        MappingRule(
+            rule_id="smooth-event",
+            source_kind="event",
+            target_kind="visual_parameter",
+            target_id="master.brightness",
+            source_unit="normalized",
+            target_unit="normalized",
+            event_kind="section_enter",
+            source_field="value",
+            mode="linear",
+            smoothing_ms=1000.0,
+        )
+    )
+    first = music_event(
+        event_id="smooth-first",
+        event_kind="section_enter",
+        payload={"section_id": "first", "value": 0.0},
+    )
+    second = music_event(
+        event_id="smooth-second",
+        event_kind="section_enter",
+        payload={"section_id": "second", "value": 1.0},
+    )
+    first_value = smoothing.apply_event_mappings(first, now=200.0)[0].value
+    second_value = smoothing.apply_event_mappings(second, now=201.0)[0].value
+    assert first_value == pytest.approx(0.0)
+    assert second_value == pytest.approx(1.0 - math.exp(-1.0))
 
 
 def test_mapping_priority_conflict_and_safety_policies_are_deterministic() -> None:
