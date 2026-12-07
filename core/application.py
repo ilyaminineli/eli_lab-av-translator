@@ -1183,7 +1183,10 @@ class Application:
                         beat=timeline_beat,
                         event_type="visual_cue",
                         label=f"{cue.action.upper()} · {cue.intent or cue.target_id}"[:80],
-                        payload={"cue": cue.to_dict()},
+                        payload={
+                            "cue_id": cue.cue_id,
+                            "score_id": self.composition.visual_score.score_id,
+                        },
                     )
                 )
             else:
@@ -1248,7 +1251,10 @@ class Application:
                         beat=timeline_beat,
                         event_type="visual_cue",
                         label=f"ACCEPTED · {cue.intent or cue.target_id}"[:80],
-                        payload={"cue": cue.to_dict()},
+                        payload={
+                            "cue_id": cue.cue_id,
+                            "score_id": self.composition.visual_score.score_id,
+                        },
                     )
                 )
             else:
@@ -1840,11 +1846,18 @@ class Application:
         if event.event_type == "visual_event":
             return self._execute_visual_timeline_event(event)
         if event.event_type == "visual_cue":
-            try:
-                cue = VisualCue.from_dict(payload.get("cue"))
-                return self._execute_visual_cue(cue)
-            except (KeyError, TypeError, ValueError) as exc:
-                return False, str(exc)
+            cue_id = str(payload.get("cue_id", "")).strip()
+            score_id = str(payload.get("score_id", "")).strip()
+            score = self.composition.visual_score
+            if score_id and score.score_id != score_id:
+                return False, "visual cue belongs to a different visual score"
+            cue = next(
+                (item for item in score.cues if item.cue_id == cue_id),
+                None,
+            )
+            if cue is None:
+                return False, f"visual cue no longer exists: {cue_id}"
+            return self._execute_visual_cue(cue)
         if event.event_type == "scene_marker":
             self.events.publish(
                 "performance.timeline.scene_marker",
