@@ -31,6 +31,11 @@ _COMPOSITE_FRAG = """#version 330
 uniform sampler2D u_base;
 uniform sampler2D u_layer;
 uniform sampler2D u_mask;
+uniform sampler2D u_layer_history;
+uniform int u_layer_history_valid;
+uniform int u_layer_history_mode;
+uniform float u_layer_history_amount;
+uniform float u_layer_history_decay;
 uniform int u_mask_enabled;
 uniform int u_mask_mode;
 uniform vec2 u_position;
@@ -72,6 +77,7 @@ uniform int u_fx_stage_count;
 uniform int u_fx_stage_type[8];
 uniform float u_fx_stage_amount[8];
 uniform int u_fx_stage_seed[8];
+uniform float u_fx_stage_decay[8];
 
 in vec2 v_uv;
 out vec4 frag_color;
@@ -211,6 +217,22 @@ vec3 layer_color_effects(vec3 color, vec2 uv) {
                 );
                 vec3 shifted = texture(u_layer, shifted_uv).rgb;
                 color = mix(color, shifted, amount);
+            } else if (stage_type == 14 || stage_type == 15) {
+                if (u_layer_history_valid == 1) {
+                    vec4 historical = texture(
+                        u_layer_history, clamp(uv, vec2(0.001), vec2(0.999))
+                    );
+                    float weight = clamp(amount * u_fx_stage_decay[i], 0.0, 1.0);
+                    if (stage_type == 14) {
+                        color = clamp(
+                            color + historical.rgb * weight * historical.a,
+                            0.0,
+                            1.0
+                        );
+                    } else {
+                        color = mix(color, historical.rgb, amount * historical.a);
+                    }
+                }
             }
         }
     }
@@ -423,6 +445,19 @@ void main() {
         }
     }
     source.rgb = layer_color_effects(source.rgb, local);
+    if (u_layer_history_valid == 1) {
+        vec4 historical = texture(
+            u_layer_history, clamp(local, vec2(0.001), vec2(0.999))
+        );
+        if (u_layer_history_mode == 14) {
+            float echo_alpha = historical.a * u_layer_history_amount
+                * u_layer_history_decay * u_layer_fx_mix;
+            source.a = max(source.a, echo_alpha);
+        } else if (u_layer_history_mode == 15) {
+            float stutter_mix = u_layer_history_amount * u_layer_fx_mix;
+            source.a = mix(source.a, historical.a, stutter_mix);
+        }
+    }
     float alpha = clamp(source.a * animated_opacity, 0.0, 1.0);
     vec3 blended = source.rgb;
 
@@ -735,6 +770,7 @@ class Compositor:
         self.composite_program["u_base"].value = 0
         self.composite_program["u_layer"].value = 1
         self.composite_program["u_mask"].value = 2
+        self.composite_program["u_layer_history"].value = 3
         self.composite_program["u_animation"].value = 0
         self.composite_program["u_animation_speed"].value = 0.0
         self.composite_program["u_animation_amount"].value = 0.0
@@ -767,6 +803,7 @@ class Compositor:
         self.layer_history = LayerHistoryBank()
         self.layer_feedback = LayerFeedbackBank(context)
         self._layer_history_reset_generations: dict[str, int] = {}
+        self._layer_feedback_failures: set[str] = set()
         self.particle_systems: dict[str, ParticleSystem2] = {}
         self.particle_system_last_active: dict[str, float] = {}
         self.size = (0, 0)
@@ -797,6 +834,7 @@ class Compositor:
             or texture.components != components
         ):
             if texture is not None:
+                self.layer_feedback.invalidate_source(texture)
                 texture.release()
             texture = self.ctx.texture(
                 (width, height),
@@ -929,6 +967,41 @@ class Compositor:
         self.framebuffers[0].clear(0.025, 0.028, 0.035, 1.0)
 
         ordered_layers = sorted(layers, key=lambda item: item.z_index)
+        layer_fx_by_id = {
+            layer.id: normalize_layer_effects(layer.layer_effects)
+            for layer in ordered_layers
+        }
+        temporal_stage_by_id: dict[str, dict[str, object]] = {}
+        active_temporal_ids: set[str] = set()
+        for layer in ordered_layers:
+            layer_fx = layer_fx_by_id[layer.id]
+            temporal_stage = next(
+                (
+                    stage
+                    for stage in layer_fx["stages"]
+                    if stage["type"] in {"echo", "stutter"}
+                ),
+                None,
+            )
+            if temporal_stage is None:
+                continue
+            active_temporal_ids.add(layer.id)
+            generation = int(layer_fx["history_reset_generation"])
+            previous_generation = self._layer_history_reset_generations.get(
+                layer.id, generation
+            )
+            if generation != previous_generation:
+                self.layer_feedback.reset(layer.id)
+                self._layer_feedback_failures.discard(layer.id)
+            self._layer_history_reset_generations[layer.id] = generation
+            if layer_fx["enabled"] and temporal_stage["enabled"]:
+                temporal_stage_by_id[layer.id] = temporal_stage
+        self.layer_feedback.prune(active_temporal_ids)
+        for stale_layer_id in tuple(self._layer_history_reset_generations):
+            if stale_layer_id not in active_temporal_ids:
+                self._layer_history_reset_generations.pop(stale_layer_id, None)
+                self._layer_feedback_failures.discard(stale_layer_id)
+
         active_particle_ids: set[str] = set()
         particle_outputs: dict[str, moderngl.Texture] = {}
         particle_budget = self.MAX_TOTAL_PRTLS
@@ -1206,7 +1279,34 @@ class Compositor:
                     str(settings["secondary_color"])
                 )
 
-            layer_fx = normalize_layer_effects(layer.layer_effects)
+            layer_fx = layer_fx_by_id[layer.id]
+            temporal_stage = temporal_stage_by_id.get(layer.id)
+            temporal_mode = (
+                14 if temporal_stage and temporal_stage["type"] == "echo"
+                else 15 if temporal_stage else 0
+            )
+            history_texture = None
+            if temporal_stage is not None:
+                history_texture = self.layer_feedback.texture(
+                    layer.id, int(temporal_stage["delay_frames"])
+                )
+            history_valid = int(
+                temporal_stage is not None
+                and history_texture is not None
+                and layer_texture is not None
+                and layer.id not in self._layer_feedback_failures
+            )
+            (history_texture if history_valid else self.particle_stub).use(location=3)
+            self.composite_program["u_layer_history_valid"].value = history_valid
+            self.composite_program["u_layer_history_mode"].value = (
+                temporal_mode if history_valid else 0
+            )
+            self.composite_program["u_layer_history_amount"].value = (
+                float(temporal_stage["amount"]) if history_valid else 0.0
+            )
+            self.composite_program["u_layer_history_decay"].value = (
+                float(temporal_stage["decay"]) if history_valid else 0.0
+            )
             stage_codes = {
                 "monochrome": 1,
                 "invert": 2,
@@ -1221,11 +1321,14 @@ class Compositor:
                 "grain": 11,
                 "erosion": 12,
                 "displacement": 13,
+                "echo": 14,
+                "stutter": 15,
             }
             active_stages = [stage for stage in layer_fx["stages"] if stage["enabled"]]
             stage_types = [stage_codes[stage["type"]] for stage in active_stages]
             stage_amounts = [float(stage["amount"]) for stage in active_stages]
             stage_seeds = [int(stage.get("seed", 0)) for stage in active_stages]
+            stage_decays = [float(stage.get("decay", 0.82)) for stage in active_stages]
             self.composite_program["u_fx_stage_count"].value = len(stage_types)
             self.composite_program["u_fx_stage_type"].value = tuple(
                 stage_types + [0] * (8 - len(stage_types))
@@ -1235,6 +1338,9 @@ class Compositor:
             )
             self.composite_program["u_fx_stage_seed"].value = tuple(
                 stage_seeds + [0] * (8 - len(stage_seeds))
+            )
+            self.composite_program["u_fx_stage_decay"].value = tuple(
+                stage_decays + [0.0] * (8 - len(stage_decays))
             )
             self.composite_program["u_layer_fx_enabled"].value = int(
                 layer_fx["enabled"]
@@ -1255,6 +1361,21 @@ class Compositor:
                 self.composite_program[uniform].value = float(layer_fx[key])
             self.composite_vao.render(mode=moderngl.TRIANGLE_STRIP)
             current = next_target
+            if (
+                temporal_stage is not None
+                and not bool(temporal_stage["freeze"])
+                and layer_texture is not None
+                and layer.id not in self._layer_feedback_failures
+            ):
+                try:
+                    self.layer_feedback.record(layer.id, layer_texture, time_seconds)
+                except Exception:
+                    self._layer_feedback_failures.add(layer.id)
+                    self.layer_feedback.reset(layer.id)
+                    _LOG.exception(
+                        "Layer feedback disabled for %s after a GPU copy failure",
+                        layer.name,
+                    )
 
         active_effects = effects or EffectSettings()
         active_effects.clamp()
@@ -1287,6 +1408,7 @@ class Compositor:
     def remove_texture(self, source_id: str) -> None:
         texture = self.source_textures.pop(source_id, None)
         if texture is not None:
+            self.layer_feedback.invalidate_source(texture)
             texture.release()
 
     def _release_targets(self) -> None:
@@ -1326,6 +1448,9 @@ class Compositor:
 
     def release(self) -> None:
         self.layer_history.release()
+        self.layer_feedback.release()
+        self._layer_history_reset_generations.clear()
+        self._layer_feedback_failures.clear()
         self._release_targets()
         self.feedback_engine.release()
         self.spatial_renderers.release()
