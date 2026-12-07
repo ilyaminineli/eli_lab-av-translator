@@ -92,13 +92,29 @@ def test_automation_director_latch_blocks_layer_variation_until_release() -> Non
 
 
 def test_application_manual_hold_and_release_updates_all_override_authority() -> None:
+    composition = Composition()
+    modifier = LayerPerformanceModifier(
+        modifier_id="opacity-auto",
+        source_id="audio.rms",
+        target_id="layer.opacity",
+    )
+    layer = Layer(
+        id="layer-override-latch",
+        performance_modifiers=[modifier.to_dict()],
+    )
+    composition.add_layer(layer)
+
     app = Application.__new__(Application)
+    app.composition = composition
     app.music_intelligence = MusicIntelligenceService()
     app.events = EventBus()
-    calls: list[tuple[str, float | None]] = []
-    app.notify_manual_override = lambda target_id, duration_seconds=3.0: calls.append(
-        (target_id, duration_seconds)
-    )
+    app._selected_layer_id = layer.id
+    app._modulation_base_values = {}
+    app._get_modulation_target = lambda target_id: None
+    app.automation = AutomationDirector(seed=2)
+    app.automation.update_layers(composition.layers)
+    app.modulation = ModulationMatrix()
+    app.performance_modifier_engine = LayerPerformanceModifierEngine()
 
     published: list[dict[str, object]] = []
     app.events.subscribe(
@@ -106,12 +122,22 @@ def test_application_manual_hold_and_release_updates_all_override_authority() ->
         lambda **payload: published.append(payload),
     )
 
-    app.set_music_manual_override("master.brightness", True)
-    assert "master.brightness" in app.music_intelligence.manual_overrides
-    assert calls[-1] == ("master.brightness", None)
-    assert published[-1] == {"target_id": "master.brightness", "active": True}
+    app.set_music_manual_override("selected_layer.opacity", True)
+    assert "selected_layer.opacity" in app.music_intelligence.manual_overrides
+    assert layer.id in app.automation._manual_layer_latched
+    assert (layer.id, "layer.opacity") in app.performance_modifier_engine._manual_latched
+    assert published[-1]["active"] is True
+    assert published[-1]["event"]["event_kind"] == "manual_override"
+    assert published[-1]["event"]["source_class"] == "performer_action"
+    assert published[-1]["event"]["replay_policy"] == "never"
 
-    app.set_music_manual_override("master.brightness", False)
-    assert "master.brightness" not in app.music_intelligence.manual_overrides
-    assert calls[-1] == ("master.brightness", 0.0)
-    assert published[-1] == {"target_id": "master.brightness", "active": False}
+    app.set_music_manual_override("selected_layer.opacity", False)
+    assert "selected_layer.opacity" not in app.music_intelligence.manual_overrides
+    assert layer.id not in app.automation._manual_layer_latched
+    assert (layer.id, "layer.opacity") not in app.performance_modifier_engine._manual_latched
+    assert published[-1]["active"] is False
+    assert published[-1]["event"]["event_kind"] == "manual_override"
+    assert app.music_intelligence.score.events[-1].payload == {
+        "target_id": "selected_layer.opacity",
+        "active": False,
+    }
