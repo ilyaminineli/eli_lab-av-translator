@@ -3,6 +3,7 @@ import pytest
 from director import (
     CandidateCommitError,
     CandidateSession,
+    CandidateStatus,
     DetachedDirector,
     ObjectSnapshot,
     PlanningSnapshot,
@@ -142,3 +143,19 @@ def test_snapshot_rejects_excessive_object_count():
     ]
     with pytest.raises(ValueError, match="limited to 128"):
         _edge_snapshot(objects=objects)
+
+
+def test_stale_hold_expires_instead_of_recording_a_decision_for_old_state():
+    snapshot = _edge_snapshot(confidence=0.1)
+    result = DetachedDirector().plan(snapshot)
+    candidate = result.candidates[0]
+    validation = result.validations[0]
+    session = CandidateSession(candidate, validation)
+    state = _sandbox(snapshot)
+    state.revision += 1
+    session.accept()
+
+    with pytest.raises(CandidateCommitError, match="revision changed"):
+        session.commit(state)
+    assert session.status == CandidateStatus.EXPIRED
+    assert state.revision == snapshot.composition_revision + 1
