@@ -270,7 +270,7 @@ class PerceptualRasterEvidence:
     resolution: tuple[int, int]
     luminance_samples: tuple[float, ...]
     motion_samples: tuple[float, ...] = ()
-    confidence: float = 0.8
+    confidence: float
     captured_at_monotonic_seconds: float = 0.0
 
     def __post_init__(self) -> None:
@@ -1268,6 +1268,12 @@ def compare_perceptual_candidate(
 ) -> PerceptualCandidateComparison:
     """Compare a candidate's per-metric target fit without collapsing trade-offs."""
     identity = _identifier(candidate_id, "Perceptual candidate ID")
+    if before.scene_id != after.scene_id:
+        raise ValueError("Candidate perceptual comparison must use the same scene ID.")
+    if before.output_profile_id != after.output_profile_id:
+        raise ValueError(
+            "Candidate perceptual comparison must use the same output profile."
+        )
     before_assessment = assess_perceptual_targets(
         before, profile, now_monotonic_seconds=now_monotonic_seconds
     )
