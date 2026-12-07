@@ -136,10 +136,10 @@ def render_image_sequence(
     The caller constructs and closes the renderer in its dedicated context owner
     thread. This function never creates, borrows or makes a GL context current.
     """
-    if contract.output_profile not in {"png-rgba8", "png-rgba8-srgb"}:
+    if contract.output_profile != "png-rgba8":
         raise ValueError(
-            "PNG image sequences require output profile 'png-rgba8' or "
-            "'png-rgba8-srgb'."
+            "PNG image sequences currently support only the 'png-rgba8' "
+            "output profile."
         )
     for asset in contract.assets:
         _verify_asset_entry(asset)
