@@ -431,6 +431,11 @@ class Composition:
         visual_object = self.get_visual_object(object_id)
         if visual_object is None:
             raise KeyError(f"Unknown visual object: {object_id}")
+        layer = self.get_layer(visual_object.layer_id)
+        if layer is None or layer.visual_object_id != visual_object.object_id:
+            raise RuntimeError("Visual object has no valid layer association.")
+        if layer.locked:
+            raise PermissionError(f"Layer {layer.id!r} is locked.")
         selected_role = str(role).strip()
         if selected_role not in VISUAL_ROLES:
             raise ValueError(f"Unsupported visual object role: {selected_role!r}")
