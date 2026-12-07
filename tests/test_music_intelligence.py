@@ -498,7 +498,7 @@ def test_live_music_and_audio_clock_domains_require_reliable_freshness_anchors()
     with pytest.raises(ValueError, match="Performance-monotonic music events require"):
         MusicEvent(
             event_id="missing-music-clock-anchor",
-            source_class="live_audio_observation",
+            source_class="performer",
             event_type="performer_cue",
             clock_domain="performance_monotonic",
         ).normalize()
