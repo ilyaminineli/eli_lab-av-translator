@@ -843,6 +843,74 @@ def test_paused_timeline_cursor_rejects_late_events_and_executes_current_beat() 
     assert app.music_intelligence.active_motif_id == "motif-alpha"
 
 
+def test_internal_transport_pause_resume_and_rewind_preserve_one_clock() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.composition = Composition()
+    app.performance_control = PerformanceControlState(
+        bpm=120.0,
+        beats_per_bar=4,
+        transport_running=True,
+        source_id="internal",
+    )
+    app.transport = InternalTransport(
+        bpm=120.0,
+        beats_per_bar=4,
+        running=True,
+        paused=False,
+        total_beats=9,
+        started_at=90.0,
+        next_beat_at=100.5,
+        last_tick_at=100.0,
+    )
+    app.performance_timeline = PerformanceTimeline()
+    app._timeline_external_anchor_bar = 1
+    app._external_clock_bar_at = None
+    app._external_clock_paused_position = None
+
+    app._apply_music_transport_semantics(
+        music_event(
+            event_id="internal-pause",
+            event_kind="transport_pause",
+            clock_domain="immediate",
+            payload={},
+            replay_policy="never",
+        ),
+        now=100.25,
+    )
+    assert app.transport.paused is True
+    assert app.performance_control.transport_paused is True
+
+    app._apply_music_transport_semantics(
+        music_event(
+            event_id="internal-resume",
+            event_kind="transport_resume",
+            clock_domain="immediate",
+            payload={},
+            replay_policy="never",
+        ),
+        now=120.0,
+    )
+    assert app.transport.running is True
+    assert app.transport.paused is False
+    assert app.transport.next_beat_at == pytest.approx(120.5)
+
+    app._apply_music_transport_semantics(
+        music_event(
+            event_id="internal-rewind",
+            event_kind="transport_rewind",
+            musical_time={"bar": 3, "beat": 2},
+            payload={},
+            replay_policy="never",
+        ),
+        now=121.0,
+    )
+    assert app.transport.total_beats == 9
+    assert (app.transport.bar_index, app.transport.beat_index + 1) == (3, 2)
+    assert app.performance_control.transport_running is True
+
+
 def test_pause_and_resume_preserve_external_bar_beat_position() -> None:
     app = Application.__new__(Application)
     app.events = EventBus()
