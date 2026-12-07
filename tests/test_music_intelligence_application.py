@@ -368,7 +368,7 @@ def test_axis_mapped_move_cue_updates_only_the_authored_axis_with_bounds() -> No
     success, _message = app._execute_visual_cue(cue)
 
     assert success is True
-    assert layer.position == (0.82, 0.7)
+    assert app.composition.get_layer("mapped-object-layer").position == (0.82, 0.7)
 
 def test_audio_timed_pattern_audition_is_rejected_without_authored_musical_clock() -> None:
     app, object_id = _app_with_target()
@@ -416,7 +416,7 @@ def test_explicit_performer_cue_can_override_automatic_window_and_reestablish_it
     success, _message = app._execute_visual_cue(cue)
 
     assert success is True
-    assert layer.opacity == 0.9
+    assert app.composition.get_layer("mapped-object-layer").opacity == 0.9
     assert overridden == [layer.id]
 
 def test_timeline_visual_cue_event_requires_only_a_bounded_score_reference() -> None:
@@ -474,7 +474,7 @@ def test_performer_music_event_flows_through_mapping_and_overrides_automatic_win
 
     assert len(cues) == 1
     assert app.performance_timeline.list_events() == []
-    assert layer.opacity == 0.91
+    assert app.composition.get_layer("mapped-object-layer").opacity == 0.91
     assert override_calls == [layer.id]
 
 def test_sonata_adapter_preserves_authored_bar_beat_and_provenance() -> None:
@@ -702,7 +702,7 @@ def test_worker_thread_audio_input_is_queued_and_applied_only_on_application_thr
     assert layer.opacity == initial_opacity
     assert app.composition.visual_score.cues == []
     assert app.drain_pending_visual_score_inputs(max_items=8) == 1
-    assert layer.opacity == 0.81
+    assert app.composition.get_layer("mapped-object-layer").opacity == 0.81
 
 
 def test_visual_score_ingress_queue_is_bounded_and_reports_dropped_inputs() -> None:
