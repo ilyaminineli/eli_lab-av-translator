@@ -409,9 +409,9 @@ def test_tempo_changes_do_not_rewrite_authored_bar_beat_cues_and_rewind_replays(
         PerformanceTimelineEvent(
             bar=12,
             beat=4,
-            event_type="visual_event",
+            event_type="visual_cue",
             label="Tempo-stable mapped cue",
-            payload={"event": {"event_type": "hold", "payload": {"cue_id": cue.cue_id}}},
+            payload={"score_id": score.score_id, "cue_id": cue.cue_id},
         )
     )
     timeline.arm(current_bar=12, current_beat=3, transport_running=True)
@@ -659,6 +659,7 @@ def test_music_event_continuous_categorical_and_seeded_stochastic_modes_execute(
     categorical_score.add_mapping_rule(
         _music_rule(
             mapping_id="mapping-section-category",
+            source_key="section_enter",
             mode="categorical",
             source_value_key="section_kind",
             target_payload={
