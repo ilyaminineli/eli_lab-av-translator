@@ -1610,7 +1610,6 @@ class Application:
             self.performance_control.transport_paused = False
             self.performance_control.revision += 1
         elif kind == "transport_rewind":
-            self.music_intelligence.begin_pass()
             position = (1, 1)
             if event.clock_domain == "bar_beat":
                 position = (
@@ -1642,6 +1641,10 @@ class Application:
 
     def _apply_music_event(self, event: MusicEvent) -> tuple[bool, str]:
         now = time.monotonic()
+        if event.event_kind == "transport_rewind":
+            if not self.music_intelligence.can_execute_event(event):
+                return False, "Suppressed by event replay policy."
+            self.music_intelligence.begin_pass()
         prepared = self.music_intelligence.prepare_execution(event, now=now)
         if prepared is None:
             return False, "Suppressed by event replay policy."
@@ -1676,9 +1679,15 @@ class Application:
             )
             return
         if event.clock_domain == "bar_beat":
+            musical_beat = float(event.musical_time["beat"])
+            if not musical_beat.is_integer():
+                raise ValueError(
+                    "The existing PerformanceTimeline schedules whole beats only; "
+                    "fractional-beat events are retained in the score but not scheduled live."
+                )
             target = (
                 int(event.musical_time["bar"]),
-                int(math.floor(float(event.musical_time["beat"]))),
+                int(musical_beat),
             )
             if self.performance_control.transport_running:
                 if (
