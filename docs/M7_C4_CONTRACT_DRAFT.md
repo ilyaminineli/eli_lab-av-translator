@@ -342,3 +342,20 @@ C4 implementation may start only after all of these are recorded:
 - [ ] The branch integration point and exact dependency revisions are recorded.
 
 **Current decision: do not implement production C4.** The contract proposals here are review material only. Keep the detached prototype disconnected until every checkbox above has accepted evidence.
+
+
+## 13. Live upstream contract review — 7 December 2026
+
+A later same-session inspection found the C3 branch `m7-c3-music-intelligence-visual-score-inputs` at 17 commits ahead of main, with provisional implementations of MusicEvent, OfflineHypothesis, MappingRule, AudioObservation and VisualScore. The branch also contains 17 focused test functions and Application/OSC/timeline integration. Its current `docs/M7.md` does not yet carry the 7 December C3 acceptance checklist, and no CI status was returned for the inspected head. Treat these APIs as work in progress, not accepted C4 dependencies.
+
+C4-specific unresolved points visible in the inspected C3 code:
+
+- `AudioObservation` has no analysis-window, confidence, calibration or feature-provenance fields. The synthetic event created for audio mapping currently uses confidence 1.0 and labels the synthetic event payload as `audio.rms` even when a different feature drove the rule.
+- `MappingRule` does not yet expose the strategy-requested seed policy or explicit missing/stale-data policy.
+- There is no separate `VisualCue` entity in the inspected C3 module; score-cue targets remain opaque identifiers.
+- The `once` replay policy currently permits two calls to `prepare_execution` before rejecting the next. Its name/semantics need an explicit C3 decision.
+- Live `performance_seconds` events are retained for offline review because the current live timeline is bar/beat based.
+
+The C1 branch has also advanced to 37 commits ahead of main. Its C1.6/C1.7 implementation checklist is mostly checked, but execution of focused tests/Ruff/Windows Quality remains unchecked, as does target GPU/projector, long-session and venue-safety acceptance. The latest inspected C1 Quality run failed its formatting/lint step and skipped regression tests. C2 remains unaccepted and no dedicated C2 branch was found in the refreshed search.
+
+These observations sharpen the dependency review but do not change the gate: C4 consumes the accepted C1/C2/C3 versions only after their owners record acceptance and supporting CI/acceptance evidence.
