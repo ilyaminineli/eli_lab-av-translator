@@ -10,7 +10,7 @@ from director import (
     SandboxState,
     VisualIntent,
 )
-from memory import VisualMemory
+from memory import VisualMemory, commit_with_memory
 
 
 def _snapshot(revision=1, trigger="phrase-a", phrase="phrase-a"):
@@ -302,3 +302,114 @@ def test_memory_rejects_scalar_values_for_sequence_fields():
     payload["work"][0]["object_ids"] = "Anchor"
     with pytest.raises(ValueError, match="object_ids must be a sequence"):
         VisualMemory.from_dict(payload)
+
+
+
+def _pending_commit(snapshot):
+    director = DetachedDirector()
+    plan = director.plan(snapshot)
+    candidate = next(
+        item for item in plan.candidates
+        if item.candidate_id == plan.decision.selected_candidate_id
+    )
+    validation = next(
+        item for item in plan.validations
+        if item.candidate_id == candidate.candidate_id
+    )
+    session = CandidateSession(candidate, validation)
+    session.accept()
+    state = SandboxState(
+        revision=snapshot.composition_revision,
+        objects={
+            item.object_id: SandboxObject(
+                item.activity,
+                item.locked,
+                set(item.manual_override_fields),
+            )
+            for item in snapshot.objects
+        },
+    )
+    return plan.decision, session, state
+
+
+def test_commit_and_memory_are_recorded_together_on_success():
+    snapshot = _snapshot()
+    decision, session, state = _pending_commit(snapshot)
+    memory = VisualMemory()
+    before_revision = state.revision
+
+    result = commit_with_memory(snapshot, decision, session, state, memory)
+
+    assert result.committed is True
+    assert result.failure is None
+    assert result.before_revision == before_revision
+    assert result.after_revision == state.revision
+    assert len(result.memory_entry_ids) == 3
+    assert memory.counts() == {"immediate": 1, "track": 1, "work": 1}
+    assert session.status is CandidateStatus.COMMITTED
+
+
+def test_memory_failure_rolls_back_the_sandbox_commit_and_all_horizons():
+    snapshot = _snapshot()
+    decision, session, state = _pending_commit(snapshot)
+    memory = VisualMemory()
+    before_revision = state.revision
+    before_objects = {
+        key: (
+            value.activity,
+            value.locked,
+            set(value.manual_override_fields),
+        )
+        for key, value in state.objects.items()
+    }
+    original_append = memory._append
+    calls = 0
+
+    def fail_after_one_horizon(entries, entry, capacity):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("synthetic memory persistence failure")
+        original_append(entries, entry, capacity)
+
+    memory._append = fail_after_one_horizon
+    result = commit_with_memory(snapshot, decision, session, state, memory)
+
+    assert result.committed is False
+    assert result.failure is not None
+    assert result.failure.stage == "memory"
+    assert result.failure.fallback_action == "retain_last_valid_composition"
+    assert result.failure.retained_revision == before_revision
+    assert state.revision == before_revision
+    assert {
+        key: (
+            value.activity,
+            value.locked,
+            set(value.manual_override_fields),
+        )
+        for key, value in state.objects.items()
+    } == before_objects
+    assert memory.counts() == {"immediate": 0, "track": 0, "work": 0}
+    assert session.status is CandidateStatus.EXPIRED
+
+
+def test_commit_failure_returns_structured_fallback_without_mutation():
+    snapshot = _snapshot()
+    decision, session, state = _pending_commit(snapshot)
+    for change in session.candidate.changes:
+        state.objects[change.object_id].locked = True
+    before_revision = state.revision
+    before_values = {key: value.activity for key, value in state.objects.items()}
+    memory = VisualMemory()
+
+    result = commit_with_memory(snapshot, decision, session, state, memory)
+
+    assert result.committed is False
+    assert result.failure is not None
+    assert result.failure.stage == "commit"
+    assert result.failure.error_type == "CandidateCommitError"
+    assert result.failure.fallback_action == "retain_last_valid_composition"
+    assert state.revision == before_revision
+    assert {key: value.activity for key, value in state.objects.items()} == before_values
+    assert memory.counts() == {"immediate": 0, "track": 0, "work": 0}
+    assert session.status is CandidateStatus.EXPIRED
