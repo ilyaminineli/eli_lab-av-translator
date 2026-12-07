@@ -1300,6 +1300,27 @@ class Compositor:
             self.post_target.release()
             self.post_target = None
 
+    def record_layer_history(
+        self, layer_id: str, pixels: np.ndarray, timestamp: float
+    ) -> bool:
+        """Append one bounded RGBA sample to this output's Layer history bank."""
+        return self.layer_history.append(layer_id, pixels, timestamp)
+
+    def layer_history_frame(
+        self, layer_id: str, delay_frames: int = 1
+    ) -> np.ndarray | None:
+        """Return a detached delayed frame from this output's Layer history."""
+        return self.layer_history.frame(layer_id, delay_frames)
+
+    def freeze_layer_history(self, layer_id: str, frozen: bool = True) -> None:
+        self.layer_history.freeze(layer_id, frozen)
+
+    def reset_layer_history(self, layer_id: str) -> None:
+        self.layer_history.reset(layer_id)
+
+    def prune_layer_histories(self, active_layer_ids: set[str]) -> None:
+        self.layer_history.prune(active_layer_ids)
+
     def release(self) -> None:
         self.layer_history.release()
         self._release_targets()
