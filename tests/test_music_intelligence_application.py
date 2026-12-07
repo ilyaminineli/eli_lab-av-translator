@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from threading import Lock, Thread, get_ident
 
 import pytest
+import time
 
 from core.application import Application
 from core.composition import Composition, Layer
@@ -675,13 +676,14 @@ def test_worker_thread_audio_input_is_queued_and_applied_only_on_application_thr
     app._visual_input_lock = Lock()
     app._pending_visual_score_inputs = deque()
     app._dropped_visual_score_inputs = 0
+    observation_stamp = time.monotonic()
     observation = AudioObservation(
         observation_id="threaded-rms",
         source_id="loopback",
         source_class="live_audio_observation",
         feature="rms",
         clock_domain="performance_monotonic",
-        timestamp_monotonic=151.0,
+        timestamp_monotonic=observation_stamp,
         value=0.81,
         normalized_value=0.81,
     )
@@ -690,7 +692,7 @@ def test_worker_thread_audio_input_is_queued_and_applied_only_on_application_thr
     worker = Thread(
         target=lambda: app.submit_audio_observation(
             observation,
-            now_monotonic=151.01,
+            now_monotonic=observation_stamp + 0.01,
         )
     )
     worker.start()
