@@ -191,6 +191,21 @@ def test_music_event_requires_explicit_clock_and_bounded_confidence() -> None:
             musical_time={"bar": 1, "beat": 1},
         ).normalize()
 
+    with pytest.raises(ValueError, match="musical or performance clock"):
+        OfflineHypothesis(
+            hypothesis_id="missing-hypothesis-clock",
+            event_kind="phrase_enter",
+            payload={"phrase_id": "phrase-a"},
+        ).normalize()
+
+    with pytest.raises(ValueError, match="Bar/beat hypothesis requires bar and beat"):
+        OfflineHypothesis(
+            hypothesis_id="missing-hypothesis-position",
+            event_kind="phrase_enter",
+            payload={"phrase_id": "phrase-a"},
+            clock_domain="bar_beat",
+        ).normalize()
+
     with pytest.raises(ValueError, match="clock domain"):
         MusicEvent(
             event_id="no-time",
