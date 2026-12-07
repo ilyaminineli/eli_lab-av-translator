@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -1295,8 +1296,12 @@ class Application:
         cues: list[VisualCue] = []
         for feature, raw_value in sorted(features.items()):
             selected_feature = str(feature).strip()
+            record_material = f"{source}|{selected_sequence}|{selected_feature}"
+            observation_id = (
+                f"{source[:32]}:{hashlib.sha256(record_material.encode('utf-8')).hexdigest()[:48]}"
+            )
             observation = AudioObservation(
-                observation_id=f"{source}:{selected_sequence}:{selected_feature}"[:128],
+                observation_id=observation_id,
                 source_id=source,
                 source_class="live_audio_observation",
                 feature=selected_feature,
