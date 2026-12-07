@@ -751,3 +751,56 @@ def test_visual_score_ingress_queue_is_bounded_and_reports_dropped_inputs() -> N
     ]
     assert overflow_events
     assert overflow_events[-1]["dropped_count"] == 3
+
+def test_queue_overflow_protects_music_and_performer_events_from_audio_pressure() -> None:
+    from core.application import MAX_PENDING_VISUAL_SCORE_INPUTS
+
+    app, _object_id = _app_with_target()
+    app._visual_input_thread_id = get_ident()
+    app._visual_input_lock = Lock()
+    app._pending_visual_score_inputs = deque()
+    app._dropped_visual_score_inputs = 0
+    app._total_dropped_visual_score_inputs = 0
+
+    for index in range(MAX_PENDING_VISUAL_SCORE_INPUTS):
+        app._enqueue_visual_score_input(
+            "music_event",
+            MusicEvent(
+                event_id=f"music-priority-{index}",
+                source_id="sonata",
+                source_class="authored",
+                event_type="motif_entry",
+                clock_domain="authored_music_bar_beat",
+                musical_position={"bar": index + 1, "beat": 1, "beats_per_bar": 4},
+            ),
+        )
+    audio = AudioObservation(
+        observation_id="low-priority-audio",
+        source_id="loopback",
+        source_class="live_audio_observation",
+        feature="rms",
+        clock_domain="performance_monotonic",
+        timestamp_monotonic=time.monotonic(),
+        value=0.8,
+    )
+    app._enqueue_visual_score_input("audio_observation", audio)
+
+    assert len(app._pending_visual_score_inputs) == MAX_PENDING_VISUAL_SCORE_INPUTS
+    assert all(kind == "music_event" for kind, _record in app._pending_visual_score_inputs)
+    assert app.visual_score_input_status()["dropped_total"] == 1
+
+    app._pending_visual_score_inputs.pop()
+    app._enqueue_visual_score_input("audio_observation", audio)
+    app._enqueue_visual_score_input(
+        "music_event",
+        MusicEvent(
+            event_id="performer-priority",
+            source_id="performer-midi",
+            source_class="performer",
+            event_type="performer_cue",
+            clock_domain="performance_monotonic",
+            timestamp_monotonic=time.monotonic(),
+        ),
+    )
+    assert len(app._pending_visual_score_inputs) == MAX_PENDING_VISUAL_SCORE_INPUTS
+    assert all(kind == "music_event" for kind, _record in app._pending_visual_score_inputs)
