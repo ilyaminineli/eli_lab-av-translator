@@ -141,6 +141,15 @@ def test_event_source_authority_is_preserved_in_visual_cue_priority() -> None:
             priority=50,
         )
     )
+    score.add_mapping_rule(
+        _music_rule(
+            mapping_id="mapping-performer-source",
+            source_type="performer_event",
+            source_key="performer_cue",
+            source_classes=["performer"],
+            priority=50,
+        )
+    )
     engine = MusicIntelligenceEngine(score)
 
     authored = engine.process_music_event(
