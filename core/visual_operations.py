@@ -79,12 +79,15 @@ class VisualCompositionOperations:
             operation_id=operation_id,
             sources=[visual_object.object_id],
         )
+        expectations = {
+            layer.id: (visual_object.object_id, visual_object.revision)
+        }
         return self._commit(
             "duplicate",
             operation_id,
             [candidate_layer],
             [candidate_object],
-            [layer],
+            expectations,
         )
 
     def fracture(
@@ -149,12 +152,15 @@ class VisualCompositionOperations:
                 )
             )
 
+        expectations = {
+            layer.id: (visual_object.object_id, visual_object.revision)
+        }
         return self._commit(
             "fracture",
             operation_id,
             candidates,
             objects,
-            [layer],
+            expectations,
         )
 
     def assemble(
@@ -198,12 +204,16 @@ class VisualCompositionOperations:
             )
         result_object.revision = 1
         result_object.normalize()
+        expectations = {
+            layer.id: (visual_object.object_id, visual_object.revision)
+            for layer, visual_object in sources
+        }
         return self._commit(
             "assemble",
             operation_id,
             [candidate_layer],
             [result_object],
-            [item[0] for item in sources],
+            expectations,
         )
 
     def motif_return(
@@ -285,12 +295,15 @@ class VisualCompositionOperations:
         result_object.mutation_contract = deepcopy(source_object.mutation_contract)
         result_object.revision = source_object.revision + 1
         result_object.normalize()
+        expectations = {
+            source_layer.id: (source_object.object_id, source_object.revision)
+        }
         return self._commit(
             "motif_return",
             operation_id,
             [candidate_layer],
             [result_object],
-            [source_layer],
+            expectations,
             variation=variation,
         )
 
@@ -390,20 +403,15 @@ class VisualCompositionOperations:
         operation_id: str,
         layers: list[Layer],
         objects: list[VisualObject],
-        sources: list[Layer],
+        source_expectations: dict[str, tuple[str, int]],
         *,
         variation: VisualMotifVariation | None = None,
     ) -> VisualOperationResult:
-        expectations = {}
-        source_ids: list[str] = []
-        for layer in sources:
-            visual_object = self.composition.visual_object_for_layer(layer.id)
-            if visual_object is None:
-                raise RuntimeError(
-                    f"Source layer {layer.id!r} lost its VisualObject before commit."
-                )
-            expectations[layer.id] = (visual_object.object_id, visual_object.revision)
-            source_ids.append(visual_object.object_id)
+        expectations = dict(source_expectations)
+        source_ids = tuple(
+            object_id
+            for object_id, _revision in expectations.values()
+        )
         committed = self.layer_manager.create_layers_atomic(
             layers,
             objects,
@@ -414,7 +422,7 @@ class VisualCompositionOperations:
             operation_id=operation_id,
             operation=operation,
             created_layers=tuple(committed),
-            source_object_ids=tuple(source_ids),
+            source_object_ids=source_ids,
             variation=variation,
         )
 
