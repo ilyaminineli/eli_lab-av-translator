@@ -1334,6 +1334,8 @@ class Application:
         if cue.action == "pattern_audition":
             if cue.target_type != "visual_pattern":
                 return False, "pattern_audition requires a visual_pattern target"
+            if cue.time_basis != "authored_music" or cue.musical_position is None:
+                return False, "pattern_audition requires authored musical bar/beat time"
             object_ids = list(cue.target_object_ids)
             if not object_ids:
                 return False, "pattern_audition requires explicit target visual objects"
