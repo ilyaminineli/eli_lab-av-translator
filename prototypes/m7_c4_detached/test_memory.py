@@ -1,0 +1,238 @@
+import pytest
+
+from director import (
+    CandidateSession,
+    CandidateStatus,
+    DetachedDirector,
+    ObjectSnapshot,
+    PlanningSnapshot,
+    SandboxObject,
+    SandboxState,
+    VisualIntent,
+)
+from memory import VisualMemory
+
+
+def _snapshot(revision=1, trigger="phrase-a", phrase="phrase-a"):
+    return PlanningSnapshot(
+        composition_revision=revision,
+        trigger_id=trigger,
+        source_class="authored_music",
+        source_confidence=0.98,
+        intent=VisualIntent(
+            trigger_id=trigger,
+            proposition="Preserve the anchor and shape phrase-level visual return.",
+            target_activity=0.75,
+            target_density=0.6,
+            variation_target=0.1,
+        ),
+        current_density=0.65,
+        resource_budget=0.8,
+        seed=909,
+        mode="assisted",
+        work_id="work-alpha",
+        track_id="track-alpha",
+        scene_id="scene-alpha",
+        phrase_id=phrase,
+        objects=(
+            ObjectSnapshot("Anchor", 0.5, role="anchor"),
+            ObjectSnapshot("FragmentField", 0.25, role="support"),
+        ),
+    )
+
+
+def _commit(snapshot):
+    director = DetachedDirector()
+    plan = director.plan(snapshot)
+    candidate = next(
+        (item for item in plan.candidates if item.kind != "hold"),
+        plan.candidates[0],
+    )
+    validation = next(
+        item for item in plan.validations
+        if item.candidate_id == candidate.candidate_id
+    )
+    session = CandidateSession(candidate, validation)
+    session.accept()
+    state = SandboxState(
+        revision=snapshot.composition_revision,
+        objects={
+            item.object_id: SandboxObject(
+                activity=item.activity,
+                locked=item.locked,
+                manual_override_fields=set(item.manual_override_fields),
+            )
+            for item in snapshot.objects
+        },
+    )
+    session.commit(state)
+    decision = next(
+        DetachedDirector().plan(snapshot).decision
+        for _ in range(1)
+    )
+    # The helper selects the planner's decision candidate; the session must match it.
+    assert session.candidate.candidate_id == decision.selected_candidate_id
+    return session, decision
+
+
+def test_memory_rejects_preview_or_rejected_candidates():
+    snapshot = _snapshot()
+    plan = DetachedDirector().plan(snapshot)
+    candidate = next(item for item in plan.candidates if item.kind != "hold")
+    validation = next(item for item in plan.validations if item.candidate_id == candidate.candidate_id)
+    session = CandidateSession(candidate, validation)
+    session.preview()
+    memory = VisualMemory()
+
+    with pytest.raises(ValueError, match="Only a committed"):
+        memory.record_committed(snapshot, plan.decision, session)
+    session.reject("Performer chose to hold.")
+    with pytest.raises(ValueError, match="Only a committed"):
+        memory.record_committed(snapshot, plan.decision, session)
+    assert memory.counts() == {"immediate": 0, "track": 0, "work": 0}
+
+
+def test_memory_records_a_committed_decision_at_all_three_horizons():
+    snapshot = _snapshot()
+    plan = DetachedDirector().plan(snapshot)
+    candidate = next(item for item in plan.candidates if item.candidate_id == plan.decision.selected_candidate_id)
+    validation = next(item for item in plan.validations if item.candidate_id == candidate.candidate_id)
+    session = CandidateSession(candidate, validation)
+    session.accept()
+    state = SandboxState(
+        revision=snapshot.composition_revision,
+        objects={
+            item.object_id: SandboxObject(
+                activity=item.activity,
+                locked=item.locked,
+                manual_override_fields=set(item.manual_override_fields),
+            )
+            for item in snapshot.objects
+        },
+    )
+    session.commit(state)
+    memory = VisualMemory()
+
+    entries = memory.record_committed(snapshot, plan.decision, session)
+
+    assert tuple(item.horizon for item in entries) == ("immediate", "track", "work")
+    assert entries[0].horizon_key == "work-alpha/track-alpha/phrase-a"
+    assert entries[1].horizon_key == "work-alpha/track-alpha"
+    assert entries[2].horizon_key == "work-alpha"
+    assert memory.counts() == {"immediate": 1, "track": 1, "work": 1}
+    assert entries[2].decision_id == plan.decision.decision_id
+
+
+def test_memory_entry_is_idempotent_for_the_same_committed_decision():
+    snapshot = _snapshot()
+    plan = DetachedDirector().plan(snapshot)
+    candidate = next(item for item in plan.candidates if item.candidate_id == plan.decision.selected_candidate_id)
+    validation = next(item for item in plan.validations if item.candidate_id == candidate.candidate_id)
+    session = CandidateSession(candidate, validation)
+    session.accept()
+    session.commit(
+        SandboxState(
+            revision=snapshot.composition_revision,
+            objects={
+                item.object_id: SandboxObject(
+                    item.activity, item.locked, set(item.manual_override_fields)
+                )
+                for item in snapshot.objects
+            },
+        )
+    )
+    memory = VisualMemory()
+    first = memory.record_committed(snapshot, plan.decision, session)
+    second = memory.record_committed(snapshot, plan.decision, session)
+    assert first == second
+    assert memory.counts() == {"immediate": 1, "track": 1, "work": 1}
+
+
+def test_memory_has_deterministic_bounded_eviction_per_horizon():
+    memory = VisualMemory(immediate_limit=2, track_limit=2, work_limit=2)
+    for index in range(3):
+        snapshot = _snapshot(
+            revision=index + 1,
+            trigger=f"phrase-event-{index}",
+            phrase=f"phrase-{index}",
+        )
+        plan = DetachedDirector().plan(snapshot)
+        candidate = next(item for item in plan.candidates if item.candidate_id == plan.decision.selected_candidate_id)
+        validation = next(item for item in plan.validations if item.candidate_id == candidate.candidate_id)
+        session = CandidateSession(candidate, validation)
+        session.accept()
+        session.commit(
+            SandboxState(
+                revision=snapshot.composition_revision,
+                objects={
+                    item.object_id: SandboxObject(
+                        item.activity, item.locked, set(item.manual_override_fields)
+                    )
+                    for item in snapshot.objects
+                },
+            )
+        )
+        memory.record_committed(snapshot, plan.decision, session)
+
+    assert memory.counts() == {"immediate": 2, "track": 2, "work": 2}
+    assert [item.trigger_id for item in memory.immediate] == ["phrase-event-1", "phrase-event-2"]
+    assert [item.trigger_id for item in memory.track] == ["phrase-event-1", "phrase-event-2"]
+    assert [item.trigger_id for item in memory.work] == ["phrase-event-1", "phrase-event-2"]
+
+
+def test_memory_round_trip_preserves_horizons_and_replay_provenance():
+    snapshot = _snapshot()
+    plan = DetachedDirector().plan(snapshot)
+    candidate = next(item for item in plan.candidates if item.candidate_id == plan.decision.selected_candidate_id)
+    validation = next(item for item in plan.validations if item.candidate_id == candidate.candidate_id)
+    session = CandidateSession(candidate, validation)
+    session.accept()
+    session.commit(
+        SandboxState(
+            revision=snapshot.composition_revision,
+            objects={
+                item.object_id: SandboxObject(
+                    item.activity, item.locked, set(item.manual_override_fields)
+                )
+                for item in snapshot.objects
+            },
+        )
+    )
+    memory = VisualMemory()
+    memory.record_committed(snapshot, plan.decision, session)
+
+    restored = VisualMemory.from_dict(memory.to_dict())
+
+    assert restored.to_dict() == memory.to_dict()
+    assert restored.immediate[0].replay_fingerprint == plan.decision.replay_fingerprint
+
+
+def test_memory_rejects_oversized_histories_and_unknown_schema():
+    snapshot = _snapshot()
+    plan = DetachedDirector().plan(snapshot)
+    candidate = next(item for item in plan.candidates if item.candidate_id == plan.decision.selected_candidate_id)
+    validation = next(item for item in plan.validations if item.candidate_id == candidate.candidate_id)
+    session = CandidateSession(candidate, validation)
+    session.accept()
+    session.commit(
+        SandboxState(
+            revision=snapshot.composition_revision,
+            objects={
+                item.object_id: SandboxObject(
+                    item.activity, item.locked, set(item.manual_override_fields)
+                )
+                for item in snapshot.objects
+            },
+        )
+    )
+    memory = VisualMemory(immediate_limit=1)
+    memory.record_committed(snapshot, plan.decision, session)
+    payload = memory.to_dict()
+    payload["immediate"].append(payload["immediate"][0])
+    with pytest.raises(ValueError, match="exceeds its limit"):
+        VisualMemory.from_dict(payload)
+
+    payload = memory.to_dict()
+    payload["schema_version"] = 2
+    with pytest.raises(ValueError, match="schema version"):
+        VisualMemory.from_dict(payload)
