@@ -195,7 +195,11 @@ def test_object_salience_proxy_keeps_correct_object_identity_after_clipping():
                 role="background_environment",
                 bounds=NormalizedRect(0.1, 0.1, 0.1, 0.1),
             ),
-            _object("large-anchor", role="foreground_anchor", bounds=NormalizedRect(0.2, 0.2, 0.6, 0.6)),
+            _object(
+                "large-anchor",
+                role="foreground_anchor",
+                bounds=NormalizedRect(0.2, 0.2, 0.6, 0.6),
+            ),
         ]
     )
     context = estimate_perceptual_context(snapshot, now_monotonic_seconds=100.1)
