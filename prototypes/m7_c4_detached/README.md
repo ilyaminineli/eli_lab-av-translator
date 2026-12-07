@@ -1,0 +1,37 @@
+# M7-C4 detached planning prototype
+
+**Prototype only. Not production code. Not connected to AVTranslator.**
+
+This package is an isolated experiment to exercise candidate planning and state transitions before C1, C2 and C3 are accepted.
+
+## Run
+
+From this directory:
+
+```bash
+python -m pytest -q
+```
+
+Requires Python 3.10+ and pytest. The implementation itself uses only the Python standard library.
+
+## What it demonstrates
+
+- immutable CPU-only planning snapshots and authored VisualIntent;
+- stable SHA-256 seed derivation and bounded deterministic candidate generation;
+- explicit `hold` candidate, including manual mode and weak-confidence cases;
+- validation before candidate evaluation;
+- multi-dimensional score vector, deliberately not a universal scalar quality score;
+- proposal, preview, accept, reject, commit, expire and undo transitions;
+- commit-time revision, lock and manual-override rechecks;
+- validation of every target before any sandbox write;
+- undo conflict protection.
+
+## Deliberate limitations
+
+- This does **not** import `core.application`, `Composition`, `Layer`, `VisualMutationAdapter`, rendering code or runtime services.
+- It uses a synthetic scalar `activity` field and illustrative heuristics. These are not accepted C2 PerceptualEstimate metrics or C3 music semantics.
+- It does not implement production snapshot adapters, persistent memory, UI, runtime scheduling, safety profile integration or actual rendering.
+- Its sandbox transaction demonstrates the desired atomic semantics; it does not prove that the current production mutation boundary can commit arbitrary multi-object edits atomically.
+- Candidate scores currently use an authored fixed lexicographic priority. This is a design probe, not an accepted ranking policy.
+
+Do not import this prototype into production. Keep the C4 implementation gate closed until C1.6/C1.7, C2 and C3 contracts and acceptance evidence are recorded.
