@@ -337,6 +337,13 @@ class MusicEvent:
             {"payload": self.payload, "provenance": self.provenance},
             "Music event metadata",
         )
+        if (
+            self.source_class == "live_audio_observation"
+            and self.event_kind != "audio_feature"
+        ):
+            raise ValueError(
+                "Live audio observations cannot assert semantic music events."
+            )
         if self.event_kind == "tempo_change":
             if self.source_class == "live_audio_observation":
                 raise ValueError(
