@@ -61,6 +61,7 @@ from ui.settings_dialog import SettingsDialog
 from ui.theme import apply_application_language
 from ui.transport_bar import TransportBar
 from ui.visual_grammar_panel import VisualGrammarPanel
+from ui.perceptual_context_panel import PerceptualContextPanel
 
 _LOG = logging.getLogger(__name__)
 
@@ -73,6 +74,7 @@ _DOCK_TAB_TITLES = {
     "MOD BANK": "MOD",
     "LIVE TIMELINE": "TIME",
     "VISUAL GRAMMAR": "GRAMMAR",
+    "PERCEPTUAL INTENT": "PERCEPTION",
 }
 
 
@@ -190,6 +192,18 @@ class MainWindow(QMainWindow):
             self.visual_grammar_dock,
         )
         self.tabifyDockWidget(self.layer_dock, self.visual_grammar_dock)
+
+        self.perceptual_context_panel = PerceptualContextPanel(application, self)
+        self.perceptual_context_dock = self._make_dock(
+            "PERCEPTUAL INTENT",
+            self.perceptual_context_panel,
+        )
+        self.perceptual_context_dock.setMinimumWidth(280)
+        self.addDockWidget(
+            Qt.DockWidgetArea.RightDockWidgetArea,
+            self.perceptual_context_dock,
+        )
+        self.tabifyDockWidget(self.visual_grammar_dock, self.perceptual_context_dock)
 
         self.effects_panel = EffectsPanel(
             application.effects,
@@ -379,6 +393,9 @@ class MainWindow(QMainWindow):
         self.visual_grammar_panel.composition_changed.connect(
             self.generators_panel.refresh
         )
+        self.perceptual_context_panel.composition_changed.connect(
+            self.perceptual_context_panel.refresh
+        )
         for signal in (
             self.generators_panel.composition_changed,
             self.layer_panel.layers_changed,
@@ -388,6 +405,7 @@ class MainWindow(QMainWindow):
             self.modulator_bank_panel.assignment_created,
             self.asset_library_panel.composition_changed,
             self.visual_grammar_panel.composition_changed,
+            self.perceptual_context_panel.composition_changed,
             self.deck_panel.action_requested,
             self.deck_panel.loop_changed,
             self.deck_panel.lock_changed,
@@ -1329,6 +1347,7 @@ class MainWindow(QMainWindow):
             self._last_timeline_state_revision = timeline_revision
             self.performance_timeline_panel.refresh(force=True)
             self.visual_grammar_panel.refresh()
+            self.perceptual_context_panel.refresh()
             event_type = str(timeline_snapshot["last_event_type"])
             if event_type in {"scene_recall", "transition_cue"}:
                 self.deck_panel.refresh()
@@ -1450,6 +1469,7 @@ class MainWindow(QMainWindow):
         self.performance_control_panel.sync_from_application()
         self.performance_timeline_panel.refresh(force=True)
         self.visual_grammar_panel.refresh()
+        self.perceptual_context_panel.refresh()
         self.effects_panel.sync_from_settings()
         self.generators_panel.refresh()
         self.automation_panel.set_running(False, ui_text("READY"))
