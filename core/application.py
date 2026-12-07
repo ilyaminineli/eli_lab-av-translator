@@ -194,7 +194,6 @@ class Application:
         self._pending_visual_score_inputs: deque[
             tuple[str, MusicEvent | AudioObservation]
         ] = deque()
-        self._visual_score_input_times: dict[tuple[str, str], float | None] = {}
         self._dropped_visual_score_inputs = 0
         self._total_dropped_visual_score_inputs = 0
         self.control_events = ControlEventQueue()
@@ -1192,8 +1191,6 @@ class Application:
         self,
         kind: str,
         record: MusicEvent | AudioObservation,
-        *,
-        now_monotonic: float | None = None,
     ) -> bool:
         """Queue worker-thread score input without touching Composition or VisualScore.
 
@@ -1215,15 +1212,9 @@ class Application:
         else:
             raise ValueError("Visual score input kind must be music_event or audio_observation.")
 
-        if now_monotonic is not None:
-            timestamp = float(now_monotonic)
-            if not math.isfinite(timestamp) or timestamp < 0.0:
-                raise ValueError("Visual score ingress timestamp must be finite and non-negative.")
-            now_monotonic = timestamp
-
-        key = (selected_kind, record_id)
         incoming_priority = self._visual_score_input_priority(selected_kind, staged)
         dropped = False
+        accepted = True
         queue_limit = MAX_PENDING_VISUAL_SCORE_INPUTS
 
         with self._visual_input_lock:
@@ -1236,24 +1227,17 @@ class Application:
                 lowest_priority = min(priorities)
                 if incoming_priority < lowest_priority:
                     dropped = True
+                    accepted = False
                 else:
-                    # Remove the oldest record at the lowest priority. This
-                    # preserves FIFO order among every item that remains.
+                    # Replace the oldest record at the lowest priority. Equal-
+                    # priority input remains FIFO while authored/performer
+                    # events displace lower-priority live observations.
                     remove_index = priorities.index(lowest_priority)
-                    existing_kind, existing_record = queue[remove_index]
                     del queue[remove_index]
-                    existing_id = (
-                        existing_record.event_id
-                        if existing_kind == "music_event"
-                        else existing_record.observation_id
-                    )
-                    self._visual_score_input_times.pop((existing_kind, existing_id), None)
                     dropped = True
                     queue.append((selected_kind, staged))
-                    self._visual_score_input_times[key] = now_monotonic
             else:
                 queue.append((selected_kind, staged))
-                self._visual_score_input_times[key] = now_monotonic
 
             if dropped:
                 self._dropped_visual_score_inputs = (
@@ -1279,8 +1263,9 @@ class Application:
                 queue_limit=queue_limit,
                 incoming_kind=selected_kind,
                 incoming_source_class=staged.source_class,
+                incoming_accepted=accepted,
             )
-        return not (dropped and incoming_priority < lowest_priority if 'lowest_priority' in locals() else False)
+        return accepted
 
     def visual_score_input_status(self) -> dict[str, int]:
         with self._visual_input_lock:
@@ -1299,20 +1284,18 @@ class Application:
         if isinstance(max_items, bool) or not isinstance(max_items, int) or max_items < 1:
             raise ValueError("Visual score drain limit must be a positive integer.")
 
-        staged: list[tuple[str, MusicEvent | AudioObservation, float | None]] = []
+        staged: list[tuple[str, MusicEvent | AudioObservation]] = []
         with self._visual_input_lock:
             while self._pending_visual_score_inputs and len(staged) < min(max_items, 256):
                 kind, record = self._pending_visual_score_inputs.popleft()
-                record_id = record.event_id if kind == "music_event" else record.observation_id
-                timestamp = self._visual_score_input_times.pop((kind, record_id), None)
-                staged.append((kind, record, timestamp))
+                staged.append((kind, record))
 
-        for kind, record, timestamp in staged:
+        for kind, record in staged:
             try:
                 if kind == "music_event":
-                    self.submit_music_event(record, now_monotonic=timestamp)
+                    self.submit_music_event(record)
                 else:
-                    self.submit_audio_observation(record, now_monotonic=timestamp)
+                    self.submit_audio_observation(record)
             except (KeyError, RuntimeError, TypeError, ValueError) as exc:
                 _LOG.warning("Queued visual score input %s was rejected: %s", kind, exc)
                 self.events.publish(
@@ -1330,7 +1313,6 @@ class Application:
         with self._visual_input_lock:
             count = len(self._pending_visual_score_inputs)
             self._pending_visual_score_inputs.clear()
-            self._visual_score_input_times.clear()
         if count:
             self.events.publish("visual.score.input_queue_cleared", dropped_count=count)
         return count
@@ -1416,7 +1398,6 @@ class Application:
             self._enqueue_visual_score_input(
                 "music_event",
                 item,
-                now_monotonic=now_monotonic,
             )
             return []
         cues = self.music_intelligence.process_music_event(
@@ -1473,7 +1454,6 @@ class Application:
             self._enqueue_visual_score_input(
                 "audio_observation",
                 item,
-                now_monotonic=now_monotonic,
             )
             return []
         cues = self.music_intelligence.process_audio_observation(
@@ -4691,6 +4671,7 @@ class Application:
         return saved_path
 
     def load_project(self, path: str | Path) -> None:
+        self._clear_pending_visual_score_inputs()
         if self.performance_mode.enabled:
             self.stop_performance_mode()
         self._pending_scene_morph_seconds.clear()
