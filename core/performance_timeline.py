@@ -321,14 +321,18 @@ class PerformanceTimelineEvent:
             self.payload = {"palette": palette}
 
         elif self.event_type == "visual_cue":
-            cue_id = _identifier(
-                self.payload.get("cue_id", ""),
-                "Visual cue ID",
-            )
-            score_id = _identifier(
-                self.payload.get("score_id", ""),
-                "Visual score ID",
-            )
+            raw_cue_id = self.payload.get("cue_id", "")
+            if not str(raw_cue_id).strip():
+                raise ValueError(
+                    "Performance Timeline visual cue requires a cue ID."
+                )
+            raw_score_id = self.payload.get("score_id", "")
+            if not str(raw_score_id).strip():
+                raise ValueError(
+                    "Performance Timeline visual cue requires a score ID."
+                )
+            cue_id = _identifier(raw_cue_id, "Visual cue ID")
+            score_id = _identifier(raw_score_id, "Visual score ID")
             self.payload = {"score_id": score_id, "cue_id": cue_id}
 
         elif self.event_type == "visual_event":
