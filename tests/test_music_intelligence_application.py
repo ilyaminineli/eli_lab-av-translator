@@ -473,3 +473,47 @@ def test_performer_music_event_flows_through_mapping_and_overrides_automatic_win
     assert app.performance_timeline.list_events() == []
     assert layer.opacity == 0.91
     assert override_calls == [layer.id]
+
+def test_sonata_adapter_preserves_authored_bar_beat_and_provenance() -> None:
+    app, object_id = _app_with_target()
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-sonata-motif",
+            source_type="music_event",
+            source_key="motif_entry",
+            source_classes=["authored"],
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="reveal",
+            mode="structural",
+        )
+    )
+
+    cues = app.submit_sonata_music_event(
+        "motif_entry",
+        bar=32,
+        beat=2.5,
+        beats_per_bar=4,
+        source_id="sonata-expanded",
+        source_entity_id="motif-A",
+        sequence=128,
+        payload={"motif_id": "motif-A", "phrase_id": "phrase-8"},
+        provenance={"sonata_track": "SONATA_expanded.rb"},
+        now_monotonic=1200.0,
+    )
+
+    assert len(cues) == 1
+    cue = cues[0]
+    assert cue.source_class == "authored"
+    assert cue.source_id == "sonata-expanded"
+    assert cue.musical_position == {
+        "bar": 32,
+        "beat": 2.5,
+        "beats_per_bar": 4,
+    }
+    assert cue.provenance["adapter"] == "application.submit_sonata_music_event"
+    assert cue.provenance["sonata_track"] == "SONATA_expanded.rb"
+    timeline_event = app.performance_timeline.list_events()[0]
+    assert timeline_event.bar == 32
+    assert timeline_event.beat == 3
