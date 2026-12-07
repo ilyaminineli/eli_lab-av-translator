@@ -239,12 +239,21 @@ class MusicEvent:
             )
         if self.event_kind == "transport_pause" and self.clock_domain != "immediate":
             raise ValueError("Transport pause must use the immediate clock.")
-        if self.event_kind in {
+        transport_commands = {
             "transport_pause",
             "transport_resume",
             "transport_rewind",
-        } and self.source_class != "performer_action":
+        }
+        if (
+            self.event_kind in transport_commands
+            and self.source_class != "performer_action"
+        ):
             raise ValueError("Transport commands must be performer actions.")
+        if (
+            self.event_kind in transport_commands
+            and self.replay_policy != "never"
+        ):
+            raise ValueError("Transport commands must be non-replayable.")
         if self.event_kind == "transport_rewind":
             if self.clock_domain != "bar_beat":
                 raise ValueError(
@@ -415,7 +424,7 @@ class OfflineHypothesis:
         self.hypothesis_id = _identifier(self.hypothesis_id, "Hypothesis ID")
         if not isinstance(self.musical_time, dict):
             raise ValueError("Hypothesis musical_time must be an object.")
-        if self.event_kind not in {
+        if not isinstance(self.event_kind, str) or self.event_kind not in {
             "section_enter",
             "section_exit",
             "phrase_enter",
@@ -426,9 +435,15 @@ class OfflineHypothesis:
             "pattern_exit",
         }:
             raise ValueError("Offline hypotheses must describe musical structure.")
-        if self.status not in HYPOTHESIS_STATUSES:
+        if (
+            not isinstance(self.status, str)
+            or self.status not in HYPOTHESIS_STATUSES
+        ):
             raise ValueError("Hypothesis status must be pending, accepted or rejected.")
-        if self.clock_domain not in {"bar_beat", "performance_seconds"}:
+        if (
+            not isinstance(self.clock_domain, str)
+            or self.clock_domain not in {"bar_beat", "performance_seconds"}
+        ):
             raise ValueError("Offline hypotheses need a musical or performance clock.")
         self.confidence = _finite_number(self.confidence, "Hypothesis confidence", 0.0, 1.0)
         self.payload = _bounded_object(
@@ -555,35 +570,60 @@ class MappingRule:
 
     def normalize(self) -> None:
         self.rule_id = _identifier(self.rule_id, "Mapping rule ID")
-        if self.source_kind not in MAPPING_SOURCE_KINDS:
+        if (
+            not isinstance(self.source_kind, str)
+            or self.source_kind not in MAPPING_SOURCE_KINDS
+        ):
             raise ValueError("Mapping source kind must be event or audio_feature.")
-        if self.target_kind not in MAPPING_TARGET_KINDS:
+        if (
+            not isinstance(self.target_kind, str)
+            or self.target_kind not in MAPPING_TARGET_KINDS
+        ):
             raise ValueError("Unsupported mapping target kind.")
-        self.target_id = str(self.target_id).strip()
+        if not isinstance(self.target_id, str):
+            raise ValueError("Mapping target ID must be a string.")
+        self.target_id = self.target_id.strip()
         if (
             not self.target_id
             or len(self.target_id) > 128
             or any(not part for part in self.target_id.split("."))
         ):
             raise ValueError("Mapping target ID must contain 1–128 valid characters.")
-        self.source_unit = str(self.source_unit).strip()
-        self.target_unit = str(self.target_unit).strip()
+        if not isinstance(self.source_unit, str) or not isinstance(
+            self.target_unit, str
+        ):
+            raise ValueError("Mapping units must be strings.")
+        self.source_unit = self.source_unit.strip()
+        self.target_unit = self.target_unit.strip()
         if not self.source_unit or not self.target_unit:
             raise ValueError("Mapping rules must declare source and target units.")
         if len(self.source_unit) > 32 or len(self.target_unit) > 32:
             raise ValueError("Mapping units must be at most 32 characters.")
         if self.source_kind == "event":
-            if self.event_kind not in MUSIC_EVENT_KINDS:
+            if (
+                not isinstance(self.event_kind, str)
+                or self.event_kind not in MUSIC_EVENT_KINDS
+            ):
                 raise ValueError("Event mapping needs a supported event_kind.")
-            if self.source_class and self.source_class not in MUSIC_SOURCE_CLASSES:
+            if self.source_class and (
+                not isinstance(self.source_class, str)
+                or self.source_class not in MUSIC_SOURCE_CLASSES
+            ):
                 raise ValueError("Mapping has an unsupported source_class.")
             self.source_id = str(self.source_id).strip()
             if self.source_id:
                 self.source_id = _identifier(self.source_id, "Mapping source ID")
-            if not self.source_field or len(self.source_field) > 96:
+            if (
+                not isinstance(self.source_field, str)
+                or not self.source_field
+                or len(self.source_field) > 96
+            ):
                 raise ValueError("Mapping source_field is invalid.")
         else:
-            if self.feature_id not in AUDIO_FEATURE_IDS:
+            if (
+                not isinstance(self.feature_id, str)
+                or self.feature_id not in AUDIO_FEATURE_IDS
+            ):
                 raise ValueError("Audio-feature mapping needs a supported feature_id.")
             if self.clock_domain != "immediate":
                 raise ValueError("Live audio-feature mappings must use the immediate clock.")
@@ -594,11 +634,14 @@ class MappingRule:
         self.minimum_confidence = _finite_number(
             self.minimum_confidence, "Mapping minimum confidence", 0.0, 1.0
         )
-        if self.mode not in MAPPING_MODES:
+        if not isinstance(self.mode, str) or self.mode not in MAPPING_MODES:
             raise ValueError("Unsupported mapping mode.")
         if self.mode == "trigger" and self.source_kind != "event":
             raise ValueError("Trigger mappings require semantic events.")
-        if self.clock_domain not in MAPPING_CLOCK_DOMAINS:
+        if (
+            not isinstance(self.clock_domain, str)
+            or self.clock_domain not in MAPPING_CLOCK_DOMAINS
+        ):
             raise ValueError("Mapping clock domain is invalid.")
         for name in (
             "input_min", "input_max", "output_min", "output_max",
@@ -625,8 +668,19 @@ class MappingRule:
             raise ValueError("Mapping priority must be an integer from -1000 to 1000.")
         if not isinstance(self.allow_inferred, bool) or not isinstance(self.enabled, bool):
             raise ValueError("Mapping enabled and allow_inferred values must be boolean.")
-        if self.conflict_policy not in MAPPING_CONFLICT_POLICIES:
+        if (
+            not isinstance(self.conflict_policy, str)
+            or self.conflict_policy not in MAPPING_CONFLICT_POLICIES
+        ):
             raise ValueError("Unsupported mapping conflict policy.")
+        if self.target_kind == "visual_motif" and (
+            self.source_kind != "event" or self.mode != "trigger"
+        ):
+            raise ValueError("Visual motif mappings require semantic event triggers.")
+        if self.target_kind == "score_cue" and self.mode != "trigger":
+            raise ValueError("Score cues require semantic trigger mappings.")
+        if self.target_kind in {"visual_motif", "score_cue"} and self.smoothing_ms > 0:
+            raise ValueError("Discrete motif and score-cue targets cannot be smoothed.")
 
     def matches_event(self, event: MusicEvent) -> bool:
         self.normalize()
