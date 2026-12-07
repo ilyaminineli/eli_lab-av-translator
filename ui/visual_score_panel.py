@@ -101,6 +101,8 @@ class VisualScorePanel(QWidget):
         self.source_key = QLineEdit("motif_entry", self)
         self.source_value_key = QLineEdit(self)
         self.source_value_key.setPlaceholderText("Optional numeric/category payload key")
+        self.source_entity_id = QLineEdit(self)
+        self.source_entity_id.setPlaceholderText("Optional exact source entity ID")
         self.source_class = QComboBox(self)
         self.source_class.addItems(
             [
@@ -145,6 +147,8 @@ class VisualScorePanel(QWidget):
         self.seed.setPlaceholderText("Optional unsigned 64-bit seed")
         self.missing_behavior = QComboBox(self)
         self.missing_behavior.addItems(sorted(MISSING_DATA_BEHAVIORS))
+        self.safety_clamp = QLineEdit(self)
+        self.safety_clamp.setPlaceholderText("Optional JSON numeric range [min, max]")
         self.payload_json = QPlainTextEdit(self)
         self.payload_json.setPlaceholderText('Optional target payload JSON, e.g. {"opacity": 0.8}')
         self.payload_json.setMaximumHeight(70)
@@ -157,6 +161,7 @@ class VisualScorePanel(QWidget):
         form.addRow("Source type", self.source_type)
         form.addRow("Source key", self.source_key)
         form.addRow("Source value key", self.source_value_key)
+        form.addRow("Source entity filter", self.source_entity_id)
         form.addRow("Source class", self.source_class)
         form.addRow("Target type", self.target_type)
         form.addRow("Target ID", self.target_id)
@@ -179,6 +184,7 @@ class VisualScorePanel(QWidget):
         form.addRow("Seed policy", self.seed_policy)
         form.addRow("Fixed seed", self.seed)
         form.addRow("Missing / stale behaviour", self.missing_behavior)
+        form.addRow("Safety clamp", self.safety_clamp)
         form.addRow("Target payload JSON", self.payload_json)
         form.addRow("Priority", self.priority)
         form.addRow("Intent", self.intent)
@@ -312,8 +318,24 @@ class VisualScorePanel(QWidget):
                 raise ValueError("Target payload must be a JSON object.")
             raw_threshold = self.threshold.text().strip()
             raw_seed = self.seed.text().strip()
+            raw_safety_clamp = self.safety_clamp.text().strip()
             threshold = float(raw_threshold) if raw_threshold else None
             seed = int(raw_seed) if raw_seed else None
+            safety_clamp_value = (
+                json.loads(raw_safety_clamp)
+                if raw_safety_clamp
+                else None
+            )
+            if safety_clamp_value is not None and (
+                not isinstance(safety_clamp_value, list)
+                or len(safety_clamp_value) != 2
+            ):
+                raise ValueError("Safety clamp must be a JSON pair [min, max].")
+            safety_clamp = (
+                tuple(safety_clamp_value)
+                if safety_clamp_value is not None
+                else None
+            )
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
             self.status.setText(f"Mapping input is invalid · {exc}")
             return
@@ -321,6 +343,7 @@ class VisualScorePanel(QWidget):
             source_type=self.source_type.currentText(),
             source_key=self.source_key.text(),
             source_classes=[self.source_class.currentText()],
+            source_entity_id=self.source_entity_id.text().strip(),
             source_value_key=self.source_value_key.text().strip(),
             target_type=self.target_type.currentText(),
             target_id=self.target_id.text(),
@@ -345,6 +368,7 @@ class VisualScorePanel(QWidget):
             seed_policy=self.seed_policy.currentText(),
             seed=seed,
             missing_data_behavior=self.missing_behavior.currentText(),
+            safety_clamp=safety_clamp,
             target_payload=target_payload,
         )
         try:
