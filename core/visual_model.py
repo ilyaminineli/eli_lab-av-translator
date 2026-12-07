@@ -570,15 +570,15 @@ class VisualObject:
             raise ValueError("Visual realization parameters must be an object.")
         if len(self.realization_parameters) > 64:
             raise ValueError("Visual realization cannot contain more than 64 parameters.")
-        self.realization_parameters = {
-            str(key).strip(): _visual_motif_scalar(
-                value, f"Visual realization parameter {key!r}"
+        clean_parameters: dict[str, str | int | float | bool] = {}
+        for raw_key, raw_value in self.realization_parameters.items():
+            key = str(raw_key).strip()
+            if not key or len(key) > 64 or key in clean_parameters:
+                raise ValueError("Visual realization parameter names must be unique and 1–64 characters.")
+            clean_parameters[key] = _visual_motif_scalar(
+                raw_value, f"Visual realization parameter {key!r}"
             )
-            for key, value in self.realization_parameters.items()
-            if str(key).strip() and len(str(key).strip()) <= 64
-        }
-        if len(self.realization_parameters) > 64:
-            raise ValueError("Visual realization cannot contain more than 64 parameters.")
+        self.realization_parameters = clean_parameters
 
     @classmethod
     def from_layer(cls, layer: object, *, origin: str = "layer_created") -> VisualObject:
