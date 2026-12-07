@@ -203,3 +203,13 @@ The evidence should make each decision reconstructable without a remote model se
 | C4 architecture, determinism and explainability | C4 technical reviewer |
 
 **Release gate:** all hard invariants pass, every owner signs off, the evidence bundle is reproducible, and the artistic review confirms that the system makes useful compositional decisions. Passing the synthetic prototype suite alone cannot satisfy this gate.
+
+
+## 9. Additional stochastic and failure-boundary checks
+
+- Repeat the fixture with stochastic variation disabled in the VisualBrief. No candidate may use seeded random jitter; any candidate marked stochastic must fail validation and agency authorization.
+- Repeat with stochastic variation explicitly authorized. Record the exact per-candidate PRNG seed, generator version, authorization source and `stochastic_variation_used` bit in the decision and memory record. Replaying the same frozen inputs must reproduce the same result.
+- Inject a planner exception after snapshot capture. The structured report must identify the planning stage and retain the same composition revision and object values.
+- Inject a planner that attempts to mutate composition during candidate generation. The purity guard must detect the write, restore the retained state and report `retain_last_valid_composition`.
+- Inject a stale composition revision before planning. The planner must not be called.
+- Inject failure between composition commit and memory recording. The production atomic transaction/journal must leave neither side partially committed; the detached in-memory compensation test is not a substitute for crash-consistency evidence.
