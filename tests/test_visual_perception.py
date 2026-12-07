@@ -1,0 +1,307 @@
+from __future__ import annotations
+
+import copy
+
+import pytest
+
+from core.composition import Composition, Layer
+from core.visual_perception import (
+    PerceptualCandidate,
+    PerceptualContext,
+    VisualPerceptionEngine,
+)
+
+
+def _layer(
+    layer_id: str,
+    *,
+    position=(0.5, 0.5),
+    scale=(0.5, 0.5),
+    role: str = "unassigned",
+    source: str = "generator",
+    generator: str | None = "geometry",
+    settings: dict | None = None,
+    opacity: float = 1.0,
+) -> Layer:
+    return Layer(
+        id=layer_id,
+        name=layer_id,
+        source_type=source,
+        generator_type=generator,
+        generator_settings=dict(settings or {}),
+        position=position,
+        scale=scale,
+        opacity=opacity,
+    )
+
+
+def test_perceptual_context_round_trips_and_rejects_invalid_targets() -> None:
+    context = PerceptualContext(
+        density_min=0.2,
+        density_max=0.65,
+        attention_mode="hierarchical",
+        minimum_negative_space=0.35,
+        maximum_motion_activity=0.8,
+        minimum_contrast_ratio=2.0,
+        maximum_contrast_ratio=12.0,
+        safe_region=(0.08, 0.06, 0.84, 0.88),
+        minimum_safe_region_clearance=0.9,
+        require_safe_region_clearance=True,
+        maximum_foreground_figures=2,
+        allow_intentional_overload=False,
+        revision=4,
+    )
+    restored = PerceptualContext.from_dict(context.to_dict())
+
+    assert restored == context
+    assert restored.has_authored_constraints is True
+
+    with pytest.raises(ValueError, match="cannot exceed"):
+        PerceptualContext(density_min=0.8, density_max=0.2).normalize()
+    with pytest.raises(ValueError, match="inside the canvas"):
+        PerceptualContext(safe_region=(0.8, 0.8, 0.4, 0.4)).normalize()
+    with pytest.raises(ValueError, match="attention mode"):
+        PerceptualContext(attention_mode="always_sparse").normalize()
+
+
+def test_legacy_compositions_load_unconstrained_perceptual_defaults() -> None:
+    composition = Composition.from_dict({"name": "Legacy", "layers": []})
+
+    assert composition.perceptual_context == PerceptualContext()
+    assert composition.perceptual_context.has_authored_constraints is False
+    assert composition.to_dict()["perceptual_context"]["schema_version"] == 1
+
+
+def test_estimator_measures_coverage_overlap_roles_and_negative_space() -> None:
+    composition = Composition(width=1280, height=720)
+    first = _layer("foreground", scale=(0.6, 0.6))
+    second = _layer("background", scale=(0.6, 0.6))
+    composition.add_layer(first)
+    composition.add_layer(second)
+    composition.visual_object_for_layer(first.id).role = "foreground_anchor"
+    composition.visual_object_for_layer(second.id).role = "background_environment"
+
+    estimate = VisualPerceptionEngine().analyze(composition)
+
+    assert estimate.resolution == (1280, 720)
+    assert estimate.visible_object_count == 2
+    assert 0.2 < estimate.screen_coverage < 0.5
+    assert estimate.overlap > 0.9
+    assert estimate.negative_space == pytest.approx(1.0 - estimate.screen_coverage)
+    assert estimate.role_distribution["foreground"] == 1
+    assert estimate.role_distribution["background"] == 1
+    assert estimate.foreground_figure_count == 1
+    assert estimate.dominant_object_id == first.visual_object_id
+    assert estimate.source == "composition_metadata_heuristic"
+    assert 0.0 < estimate.confidence < 1.0
+
+
+def test_estimator_uses_authored_colours_and_explicit_generator_proxies() -> None:
+    composition = Composition(background="#000000")
+    layer = _layer(
+        "colourful-generator",
+        settings={
+            "primary_color": "#ffffff",
+            "secondary_color": "#777777",
+            "density": 30,
+            "line_count": 200,
+            "animation_speed": 2.0,
+            "animation_amount": 0.6,
+        },
+    )
+    composition.add_layer(layer)
+
+    estimate = VisualPerceptionEngine().analyze(composition)
+
+    assert estimate.luminance_range == pytest.approx((0.184, 1.0), abs=0.01)
+    assert estimate.contrast_range is not None
+    assert estimate.contrast_range[0] > 1.0
+    assert estimate.edge_texture_activity is not None
+    assert estimate.motion_activity == pytest.approx(0.55)
+    assert estimate.metric_confidence["edge_texture_activity"] > 0.0
+    assert estimate.metric_confidence["motion_activity"] > 0.0
+
+
+def test_video_without_pixel_analysis_does_not_claim_texture_or_motion_measurement() -> None:
+    composition = Composition()
+    composition.add_layer(
+        _layer(
+            "footage",
+            source="video",
+            generator=None,
+            settings={},
+        )
+    )
+
+    estimate = VisualPerceptionEngine().analyze(composition)
+
+    assert estimate.edge_texture_activity is None
+    assert estimate.motion_activity is None
+    assert estimate.metric_confidence["edge_texture_activity"] == 0.0
+    assert estimate.metric_confidence["motion_activity"] == 0.0
+
+
+def test_safe_region_and_typography_are_reported_as_metadata_proxies() -> None:
+    composition = Composition()
+    text = _layer(
+        "title",
+        position=(0.02, 0.5),
+        scale=(0.4, 0.08),
+        generator="text",
+        settings={"text": "IDM / VISUAL SCORE", "primary_color": "#ffffff"},
+    )
+    composition.add_layer(text)
+    composition.visual_object_for_layer(text.id).material = "typographic"
+
+    estimate = VisualPerceptionEngine().analyze(composition)
+
+    assert estimate.safe_region_violations == 1
+    assert estimate.safe_region_clearance == 0.0
+    assert estimate.text_legibility_estimate is not None
+    assert estimate.metric_confidence["text_legibility"] < 0.5
+
+
+def test_analysis_is_bounded_and_reports_truncation() -> None:
+    composition = Composition(layers=[])
+    for index in range(300):
+        layer = _layer(f"layer-{index}", position=(0.5, 0.5), scale=(0.02, 0.02))
+        composition.add_layer(layer)
+
+    estimate = VisualPerceptionEngine().analyze(composition)
+
+    assert estimate.visible_object_count == 256
+    assert estimate.truncated is True
+
+
+def test_unconstrained_context_does_not_impose_universal_sparsity() -> None:
+    engine = VisualPerceptionEngine()
+    composition = Composition()
+    for index in range(12):
+        composition.add_layer(
+            _layer(f"layer-{index}", position=(0.5, 0.5), scale=(0.5, 0.5))
+        )
+    estimate = engine.analyze(composition)
+    context = PerceptualContext()
+
+    ranked = engine.rank_candidates(
+        [
+            PerceptualCandidate("hold", "hold", estimate),
+            PerceptualCandidate("add", "add_activity", estimate),
+        ],
+        context,
+    )
+
+    assert [item.candidate_id for item in ranked] == ["hold", "add"]
+    assert ranked[0].score == pytest.approx(ranked[1].score)
+    assert ranked[0].score == pytest.approx(1.0)
+
+
+def test_hold_beats_unnecessary_additional_activity_for_focused_scene() -> None:
+    engine = VisualPerceptionEngine()
+    base = Composition()
+    anchor = _layer("anchor", scale=(0.7, 0.7))
+    base.add_layer(anchor)
+    base.visual_object_for_layer(anchor.id).role = "foreground_anchor"
+    for index in range(4):
+        accent = _layer(
+            f"accent-{index}",
+            position=(0.5, 0.5),
+            scale=(0.45, 0.45),
+            opacity=0.55,
+        )
+        base.add_layer(accent)
+        base.visual_object_for_layer(accent.id).role = "foreground_accent"
+
+    active = copy.deepcopy(base)
+    extra = _layer("unnecessary-accent", scale=(0.55, 0.55), opacity=0.8)
+    active.add_layer(extra)
+    active.visual_object_for_layer(extra.id).role = "foreground_accent"
+
+    context = PerceptualContext(
+        attention_mode="focused",
+        density_max=0.45,
+        minimum_negative_space=0.45,
+        maximum_foreground_figures=1,
+    )
+    ranked = engine.rank_candidates(
+        [
+            PerceptualCandidate("hold", "hold", engine.analyze(base)),
+            PerceptualCandidate("add", "add_activity", engine.analyze(active)),
+        ],
+        context,
+    )
+
+    assert ranked[0].candidate_id == "hold"
+    assert ranked[0].score > ranked[1].score
+    assert ranked[1].component_scores["foreground_count"] < 1.0
+
+
+def test_subtraction_can_outscore_added_activity_when_it_restores_hierarchy() -> None:
+    engine = VisualPerceptionEngine()
+    base = Composition()
+    anchor = _layer("anchor", scale=(0.58, 0.58), opacity=1.0)
+    base.add_layer(anchor)
+    base.visual_object_for_layer(anchor.id).role = "foreground_anchor"
+    for index in range(5):
+        accent = _layer(
+            f"accent-{index}",
+            position=(0.5, 0.5),
+            scale=(0.42, 0.42),
+            opacity=0.6,
+        )
+        base.add_layer(accent)
+        base.visual_object_for_layer(accent.id).role = "foreground_accent"
+
+    subtract = copy.deepcopy(base)
+    for index in range(1, 6):
+        subtract.get_layer(f"accent-{index - 1}").visible = False
+
+    add = copy.deepcopy(base)
+    for index in range(3):
+        layer = _layer(
+            f"extra-{index}",
+            position=(0.5, 0.5),
+            scale=(0.55, 0.55),
+            opacity=0.8,
+        )
+        add.add_layer(layer)
+        add.visual_object_for_layer(layer.id).role = "foreground_accent"
+
+    context = PerceptualContext(
+        attention_mode="focused",
+        density_max=0.45,
+        minimum_negative_space=0.45,
+        maximum_foreground_figures=1,
+    )
+    ranked = engine.rank_candidates(
+        [
+            PerceptualCandidate("add", "add_activity", engine.analyze(add)),
+            PerceptualCandidate("subtract", "subtraction", engine.analyze(subtract)),
+            PerceptualCandidate("hold", "hold", engine.analyze(base)),
+        ],
+        context,
+    )
+
+    assert ranked[0].candidate_id == "subtract"
+    assert ranked[0].score > ranked[1].score
+    assert ranked[0].score > ranked[2].score
+
+
+def test_required_safe_region_is_a_hard_candidate_constraint() -> None:
+    engine = VisualPerceptionEngine()
+    composition = Composition()
+    layer = _layer("off-safe-title", position=(0.01, 0.5), scale=(0.5, 0.1))
+    composition.add_layer(layer)
+    composition.visual_object_for_layer(layer.id).material = "typographic"
+    context = PerceptualContext(
+        require_safe_region_clearance=True,
+        minimum_safe_region_clearance=1.0,
+    )
+    evaluation = engine.evaluate_candidate(
+        PerceptualCandidate("unsafe", "add_title", engine.analyze(composition)),
+        context,
+    )
+
+    assert evaluation.accepted is False
+    assert evaluation.score == 0.0
+    assert evaluation.hard_violations
