@@ -294,3 +294,24 @@ def test_snapshot_fingerprint_includes_authored_intent_and_operating_mode():
 
     assert DetachedDirector().plan(changed_intent).decision.snapshot_id != base.snapshot_id
     assert DetachedDirector().plan(changed_mode).decision.snapshot_id != base.snapshot_id
+
+
+def test_decisions_explain_each_valid_candidate_with_versioned_score_evidence():
+    snapshot = _edge_snapshot()
+    result = DetachedDirector().plan(snapshot)
+    evaluations = {item.candidate_id: item for item in result.evaluations}
+    summaries = {item.candidate_id: item for item in result.decision.candidate_summaries}
+
+    assert result.decision.evaluator_version
+    assert result.decision.evaluation_evidence
+    for candidate_id, summary in summaries.items():
+        if summary.valid:
+            assert candidate_id in evaluations
+            assert summary.scores == evaluations[candidate_id].scores
+            assert summary.evaluation_evidence == evaluations[candidate_id].evidence
+            assert summary.evaluation_evidence
+        else:
+            assert summary.scores is None
+            assert summary.evaluation_evidence == ()
+    selected = evaluations[result.decision.selected_candidate_id]
+    assert result.decision.evaluation_evidence == selected.evidence
