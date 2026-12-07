@@ -847,6 +847,187 @@ class VisualCue:
         return result
 
 
+SECTION_SCHEMA_VERSION = 1
+MOTIF_RELATIONSHIP_SCHEMA_VERSION = 1
+SECTION_FUNCTIONS = frozenset(
+    {
+        "introduction",
+        "exposition",
+        "development",
+        "breakdown",
+        "build",
+        "drop",
+        "interlude",
+        "transition",
+        "climax",
+        "outro",
+        "coda",
+        "custom",
+    }
+)
+MOTIF_RELATIONSHIPS = frozenset(
+    {
+        "reinforce",
+        "contrast",
+        "answer",
+        "call_and_response",
+        "counterpoint",
+        "fragment",
+        "transform",
+        "return",
+        "independent",
+        "custom",
+    }
+)
+
+
+@dataclass
+class ScoreSection:
+    """A source-aware section interval in the authored or imported musical form."""
+
+    section_id: str = field(default_factory=lambda: uuid4().hex)
+    label: str = "Untitled Section"
+    function: str = "custom"
+    start: dict[str, int | float] = field(
+        default_factory=lambda: {"bar": 1, "beat": 1, "beats_per_bar": 4}
+    )
+    end: dict[str, int | float] | None = None
+    source_class: str = "authored"
+    confidence: float = 1.0
+    accepted: bool | None = None
+    provenance: dict[str, object] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.accepted is None:
+            self.accepted = self.source_class != "offline_analysis_hypothesis"
+
+    def normalize(self) -> None:
+        self.section_id = _identifier(self.section_id, "Score section ID")
+        self.label = str(self.label).strip()
+        if not self.label or len(self.label) > 128:
+            raise ValueError("Score section label must contain 1–128 characters.")
+        self.function = str(self.function).strip()
+        if self.function not in SECTION_FUNCTIONS:
+            raise ValueError(f"Unsupported score section function: {self.function!r}.")
+        self.start = _musical_position(self.start)
+        if self.end is not None:
+            self.end = _musical_position(self.end)
+            if (
+                int(self.end["bar"]), float(self.end["beat"])
+            ) <= (
+                int(self.start["bar"]), float(self.start["beat"])
+            ):
+                raise ValueError("Score section end must follow its start position.")
+        self.source_class = _source_class(self.source_class)
+        self.confidence = _confidence(self.confidence, "Score section confidence")
+        if self.accepted is None:
+            self.accepted = self.source_class != "offline_analysis_hypothesis"
+        elif not isinstance(self.accepted, bool):
+            raise ValueError("Score section accepted must be a boolean.")
+        if not isinstance(self.provenance, dict):
+            raise ValueError("Score section provenance must be an object.")
+        self.provenance = _safe_json(self.provenance, "Score section provenance")
+
+    def to_dict(self) -> dict[str, Any]:
+        self.normalize()
+        return {"schema_version": SECTION_SCHEMA_VERSION, **asdict(self)}
+
+    @classmethod
+    def from_dict(cls, data: object) -> ScoreSection:
+        if not isinstance(data, dict):
+            raise ValueError("Score section must be an object.")
+        version = int(data.get("schema_version", SECTION_SCHEMA_VERSION))
+        if version > SECTION_SCHEMA_VERSION:
+            raise ValueError("Score section schema is newer than supported.")
+        values = {
+            key: value
+            for key, value in data.items()
+            if key in cls.__dataclass_fields__
+        }
+        result = cls(**values)
+        result.normalize()
+        return result
+
+
+@dataclass
+class MotifRelationship:
+    """An explicit musical-motif to visual-motif relationship."""
+
+    relationship_id: str = field(default_factory=lambda: uuid4().hex)
+    music_motif_id: str = ""
+    visual_motif_id: str = ""
+    relationship: str = "reinforce"
+    musical_position: dict[str, int | float] | None = None
+    section_id: str = ""
+    source_class: str = "authored"
+    confidence: float = 1.0
+    intent: str = ""
+    provenance: dict[str, object] = field(default_factory=dict)
+
+    def normalize(self) -> None:
+        self.relationship_id = _identifier(
+            self.relationship_id,
+            "Motif relationship ID",
+        )
+        self.music_motif_id = _identifier(
+            self.music_motif_id,
+            "Music motif ID",
+        )
+        self.visual_motif_id = _identifier(
+            self.visual_motif_id,
+            "Visual motif ID",
+        )
+        self.relationship = str(self.relationship).strip()
+        if self.relationship not in MOTIF_RELATIONSHIPS:
+            raise ValueError(
+                f"Unsupported motif relationship: {self.relationship!r}."
+            )
+        if self.musical_position is not None:
+            self.musical_position = _musical_position(self.musical_position)
+        self.section_id = _identifier(
+            self.section_id,
+            "Motif relationship section ID",
+            optional=True,
+        )
+        self.source_class = _source_class(self.source_class)
+        self.confidence = _confidence(
+            self.confidence,
+            "Motif relationship confidence",
+        )
+        self.intent = str(self.intent).strip()
+        if len(self.intent) > 512:
+            raise ValueError("Motif relationship intent must be at most 512 characters.")
+        if not isinstance(self.provenance, dict):
+            raise ValueError("Motif relationship provenance must be an object.")
+        self.provenance = _safe_json(
+            self.provenance,
+            "Motif relationship provenance",
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        self.normalize()
+        return {
+            "schema_version": MOTIF_RELATIONSHIP_SCHEMA_VERSION,
+            **asdict(self),
+        }
+
+    @classmethod
+    def from_dict(cls, data: object) -> MotifRelationship:
+        if not isinstance(data, dict):
+            raise ValueError("Motif relationship must be an object.")
+        version = int(data.get("schema_version", MOTIF_RELATIONSHIP_SCHEMA_VERSION))
+        if version > MOTIF_RELATIONSHIP_SCHEMA_VERSION:
+            raise ValueError("Motif relationship schema is newer than supported.")
+        values = {
+            key: value
+            for key, value in data.items()
+            if key in cls.__dataclass_fields__
+        }
+        result = cls(**values)
+        result.normalize()
+        return result
+
+
 @dataclass
 class VisualScore:
     """Persisted authored visual score, mappings, cues and reviewable hypotheses."""
@@ -862,8 +1043,8 @@ class VisualScore:
     accepted_music_hypotheses: list[MusicEvent] = field(default_factory=list)
     accepted_audio_hypotheses: list[AudioObservation] = field(default_factory=list)
     rejected_hypotheses: list[dict[str, object]] = field(default_factory=list)
-    sections: list[dict[str, object]] = field(default_factory=list)
-    motif_relationships: list[dict[str, object]] = field(default_factory=list)
+    sections: list[ScoreSection] = field(default_factory=list)
+    motif_relationships: list[MotifRelationship] = field(default_factory=list)
 
     def normalize(self) -> None:
         self.score_id = _identifier(self.score_id, "Visual score ID")
@@ -896,15 +1077,25 @@ class VisualScore:
             AudioObservation,
             MAX_SCORE_HYPOTHESES,
         )
-        for name in ("sections", "motif_relationships", "rejected_hypotheses"):
-            values = getattr(self, name)
-            if not isinstance(values, list) or len(values) > MAX_SCORE_HYPOTHESES:
-                raise ValueError(f"Visual score {name} must be a bounded list.")
-            setattr(
-                self,
-                name,
-                [_safe_json(value, f"Visual score {name}") for value in values],
-            )
+        self._normalize_collection(
+            self.sections,
+            ScoreSection,
+            MAX_SCORE_HYPOTHESES,
+        )
+        self._normalize_collection(
+            self.motif_relationships,
+            MotifRelationship,
+            MAX_SCORE_HYPOTHESES,
+        )
+        if (
+            not isinstance(self.rejected_hypotheses, list)
+            or len(self.rejected_hypotheses) > MAX_SCORE_HYPOTHESES
+        ):
+            raise ValueError("Visual score rejected_hypotheses must be a bounded list.")
+        self.rejected_hypotheses = [
+            _safe_json(value, "Visual score rejected_hypotheses")
+            for value in self.rejected_hypotheses
+        ]
 
     @staticmethod
     def _normalize_collection(
@@ -921,6 +1112,8 @@ class VisualScore:
             VisualCue: "cue_id",
             MusicEvent: "event_id",
             AudioObservation: "observation_id",
+            ScoreSection: "section_id",
+            MotifRelationship: "relationship_id",
         }[model]
         for value in values:
             item = value if isinstance(value, model) else model.from_dict(value)
@@ -931,6 +1124,52 @@ class VisualScore:
             seen.add(item_id)
             normalized.append(item)
         values[:] = normalized
+
+    def add_section(self, section: ScoreSection) -> None:
+        item = section if isinstance(section, ScoreSection) else ScoreSection.from_dict(section)
+        item.normalize()
+        if any(existing.section_id == item.section_id for existing in self.sections):
+            raise ValueError(f"Duplicate score section ID: {item.section_id}")
+        if len(self.sections) >= MAX_SCORE_HYPOTHESES:
+            raise ValueError("Visual score section limit reached.")
+        self.sections.append(item)
+        self.sections.sort(
+            key=lambda value: (
+                int(value.start["bar"]),
+                float(value.start["beat"]),
+                value.section_id,
+            )
+        )
+        self.revision += 1
+
+    def add_motif_relationship(
+        self,
+        relationship: MotifRelationship,
+    ) -> None:
+        item = (
+            relationship
+            if isinstance(relationship, MotifRelationship)
+            else MotifRelationship.from_dict(relationship)
+        )
+        item.normalize()
+        if any(
+            existing.relationship_id == item.relationship_id
+            for existing in self.motif_relationships
+        ):
+            raise ValueError(
+                f"Duplicate motif relationship ID: {item.relationship_id}"
+            )
+        if item.section_id and not any(
+            section.section_id == item.section_id
+            for section in self.sections
+        ):
+            raise ValueError(
+                f"Motif relationship references unknown section: {item.section_id}"
+            )
+        if len(self.motif_relationships) >= MAX_SCORE_HYPOTHESES:
+            raise ValueError("Visual score motif relationship limit reached.")
+        self.motif_relationships.append(item)
+        self.revision += 1
 
     def add_mapping_rule(self, rule: MappingRule) -> None:
         if len(self.mapping_rules) >= MAX_SCORE_MAPPINGS:
@@ -1175,8 +1414,10 @@ class VisualScore:
                 for item in self.accepted_audio_hypotheses
             ],
             "rejected_hypotheses": self.rejected_hypotheses,
-            "sections": self.sections,
-            "motif_relationships": self.motif_relationships,
+            "sections": [item.to_dict() for item in self.sections],
+            "motif_relationships": [
+                item.to_dict() for item in self.motif_relationships
+            ],
         }
 
     @classmethod
@@ -1198,6 +1439,8 @@ class VisualScore:
             ("audio_hypotheses", AudioObservation),
             ("accepted_music_hypotheses", MusicEvent),
             ("accepted_audio_hypotheses", AudioObservation),
+            ("sections", ScoreSection),
+            ("motif_relationships", MotifRelationship),
         ):
             raw_items = values.get(name, [])
             if not isinstance(raw_items, list):
