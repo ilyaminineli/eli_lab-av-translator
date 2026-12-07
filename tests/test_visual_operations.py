@@ -1,14 +1,11 @@
 from __future__ import annotations
 
-from copy import deepcopy
-
 import pytest
 
 from core.composition import Composition, Layer
 from core.project_manager import ProjectManager
 from core.visual_model import (
     VisualIdentity,
-    VisualLineage,
     VisualMotif,
     VisualMutationContract,
 )
