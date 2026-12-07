@@ -192,7 +192,7 @@ class MusicEvent:
     source_class: str
     event_kind: str
     payload: dict[str, Any] = field(default_factory=dict)
-    clock_domain: str = "bar_beat"
+    clock_domain: str = ""
     musical_time: dict[str, int | float] = field(default_factory=dict)
     performance_time_seconds: float | None = None
     monotonic_timestamp_seconds: float | None = None
