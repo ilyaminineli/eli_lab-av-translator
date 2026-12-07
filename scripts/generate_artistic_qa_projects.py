@@ -322,7 +322,10 @@ def ensure_synthetic_video_assets(video_dir: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate native AVTranslator .eliav rehearsal projects from the Artistic QA manifest."
+        description=(
+            "Generate native AVTranslator .eliav rehearsal projects "
+            "from the Artistic QA manifest."
+        )
     )
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
