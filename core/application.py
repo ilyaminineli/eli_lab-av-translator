@@ -63,6 +63,7 @@ from core.project_manager import ProjectManager
 from core.scene_profiles import SceneProfile, SceneProfileRegistry
 from core.visual_model import VisualEvent
 from core.visual_mutation_adapter import VisualMutationAdapter
+from core.visual_perception import VisualPerceptionEngine
 from effects.layer_settings import normalize_layer_effects
 from effects.settings import EffectSettings
 from generators.catalog import GEN_TYPES, default_generator_settings, normalize_settings
@@ -228,6 +229,7 @@ class Application:
         self._overlay_images: dict[str, ImageOverlayPlayer] = {}
         self._overlay_videos: dict[str, VideoDeck] = {}
         self._automation_collection_id: str | None = None
+        self.visual_perception_engine = VisualPerceptionEngine()
         self.composition = Composition()
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter = VisualMutationAdapter(
@@ -3038,7 +3040,26 @@ class Application:
         self._monitor_performance_mode()
         return processed_events + processed_audio + len(clock_events) + midi_events
 
+    def visual_perceptual_snapshot(self) -> dict[str, object]:
+        """Return current bounded metadata-derived perceptual estimates and intent."""
+        estimate = self.visual_perception_engine.analyze(self.composition)
+        snapshot = {
+            "estimate": estimate.to_dict(),
+            "context": self.composition.perceptual_context.to_dict(),
+        }
+        self.events.publish("visual.perception.updated", **snapshot)
+        return snapshot
+
     def tick_automation(self) -> bool:
+        # Refresh only lightweight authored inputs here; the bounded estimate is
+        # evaluated only when AUTO PERF proposes a layout candidate.
+        self.automation.set_perceptual_inputs(
+            self.composition.perceptual_context,
+            visual_objects=self.composition.visual_objects,
+            width=self.composition.width,
+            height=self.composition.height,
+            background=self.composition.background,
+        )
         changed = self.automation.tick()
         if self.performance_mode.enabled:
             self.performance_mode.set_automation_armed(
