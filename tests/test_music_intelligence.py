@@ -928,6 +928,43 @@ def test_gate_mapping_uses_declared_threshold_and_smoothing_applies_to_events() 
     assert second_value == pytest.approx(1.0 - math.exp(-1.0))
 
 
+def test_replay_pass_resets_mapping_smoothing_state() -> None:
+    service = MusicIntelligenceService()
+    service.add_mapping_rule(
+        MappingRule(
+            rule_id="replay-smoothing",
+            source_kind="event",
+            target_kind="visual_parameter",
+            target_id="master.brightness",
+            source_unit="normalized",
+            target_unit="normalized",
+            event_kind="section_enter",
+            source_field="value",
+            smoothing_ms=1000.0,
+        )
+    )
+    low = music_event(
+        event_id="smoothing-low",
+        event_kind="section_enter",
+        payload={"section_id": "low", "value": 0.0},
+    )
+    high = music_event(
+        event_id="smoothing-high",
+        event_kind="section_enter",
+        payload={"section_id": "high", "value": 1.0},
+    )
+    assert service.apply_event_mappings(low, now=50.0)[0].value == 0.0
+    second_pass_value = service.apply_event_mappings(
+        high,
+        now=51.0,
+    )[0].value
+    assert second_pass_value == pytest.approx(1.0 - math.exp(-1.0))
+
+    service.begin_pass()
+    replayed_low = service.apply_event_mappings(low, now=60.0)[0].value
+    assert replayed_low == pytest.approx(0.0)
+
+
 def test_mapping_priority_conflict_and_safety_policies_are_deterministic() -> None:
     service = MusicIntelligenceService()
     for rule_id, priority, output_max in (
