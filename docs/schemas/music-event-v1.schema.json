@@ -239,7 +239,10 @@
           "accepted": {
             "const": true
           }
-        }
+        },
+        "required": [
+          "accepted"
+        ]
       }
     },
     {
