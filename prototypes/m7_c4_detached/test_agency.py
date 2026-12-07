@@ -304,3 +304,22 @@ def test_agency_module_has_no_application_clock_renderer_or_network_imports():
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported.add(node.module.split(".", 1)[0])
     assert imported.isdisjoint(forbidden_roots)
+
+
+def test_agency_blocks_stochastic_candidate_without_authoring_permission():
+    full, _, plan = _pair(mode=OperatingMode.AUTOMATIC)
+    candidate, validation = _candidate(plan)
+    full = replace(
+        full,
+        artist=replace(full.artist, stochastic_variation_allowed=False),
+    )
+    unauthorized_candidate = replace(candidate, stochastic_variation=True)
+    result = authorize_candidate(
+        full,
+        unauthorized_candidate,
+        validation,
+        strategy_id="phrase-return",
+        safety_validation_passed=True,
+    )
+    assert result.authorized_for_proposal is False
+    assert any("stochastic variation is not authorized" in item for item in result.blockers)
