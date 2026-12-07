@@ -236,3 +236,22 @@ def test_memory_rejects_oversized_histories_and_unknown_schema():
     payload["schema_version"] = 2
     with pytest.raises(ValueError, match="schema version"):
         VisualMemory.from_dict(payload)
+
+
+def test_memory_module_has_no_application_clock_or_rendering_dependencies():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).with_name("memory.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    forbidden_roots = {
+        "core", "ui", "PySide6", "PyQt6", "OpenGL", "moderngl",
+        "time", "threading", "asyncio", "sched", "socket", "urllib", "requests",
+    }
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".", 1)[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".", 1)[0])
+    assert imported.isdisjoint(forbidden_roots)
