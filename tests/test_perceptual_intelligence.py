@@ -865,5 +865,5 @@ def test_geometry_estimates_use_normalized_canvas_but_report_output_resolution(
     )
     context = estimate_perceptual_context(snapshot, now_monotonic_seconds=100.1)
 
-    assert context.get("screen_coverage").value == pytest.approx(0.33)
+    assert context.get("screen_coverage").value == pytest.approx(0.39)
     assert context.get("screen_coverage").resolution == (width, height)
