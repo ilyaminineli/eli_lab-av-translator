@@ -401,3 +401,10 @@ A Windows Quality run on an earlier C4 branch revision compiled and Ruff-checked
 The C3 current-head workflow failed Ruff on an import-order error in `tests/test_music_intelligence.py`; tests were skipped. C1's current-head Quality run succeeded, but its target-hardware/venue safety review remains open. C2 still has no accepted contract.
 
 The full Anchor/FragmentField acceptance rehearsal and evidence bundle are specified in `docs/M7_C4_ACCEPTANCE_REHEARSAL.md`. It is a plan for use only after prerequisite acceptance, not permission to integrate or execute the production director now.
+
+
+## 19. Detached performer authority policy
+
+`prototypes/m7_c4_detached/agency.py` proposes an explicit authority resolver for the four operating modes. Manual mode remains hold-only; assisted mode requires performer acceptance; hybrid mode auto-commits only explicitly pre-authorized strategies; automatic mode may commit an allowed validated strategy. Every mode still respects safety validation, stale revisions, target existence, locks, scoped freeze and active overrides. Holds are no-mutation decisions and never become autonomous parameter writes.
+
+Safe override release is a separate performer-confirmed decision. It requires a new snapshot and a new restoration proposal; it does not reclaim or restore the parameter immediately. This policy object never owns or stores live override state and contains no clock, scheduler, application or renderer dependency.
