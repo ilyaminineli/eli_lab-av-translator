@@ -1,0 +1,266 @@
+from __future__ import annotations
+
+import hashlib
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from director import (
+    CandidateSession,
+    CandidateStatus,
+    DirectorDecision,
+    PlanningSnapshot,
+)
+
+
+MEMORY_SCHEMA_VERSION = 1
+MAX_MEMORY_LIMIT = 4096
+
+
+def _stable_entry_id(horizon: str, key: str, decision_id: str) -> str:
+    raw = f"{MEMORY_SCHEMA_VERSION}|{horizon}|{key}|{decision_id}".encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:24]
+
+
+def _limit(value: object, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{label} must be an integer.")
+    if not 1 <= value <= MAX_MEMORY_LIMIT:
+        raise ValueError(f"{label} must be between 1 and {MAX_MEMORY_LIMIT}.")
+    return value
+
+
+@dataclass(frozen=True)
+class MemoryEntry:
+    """Semantic, renderer-independent record of a committed director decision."""
+
+    entry_id: str
+    horizon: str
+    horizon_key: str
+    work_id: str
+    track_id: str
+    scene_id: str
+    phrase_id: str
+    decision_id: str
+    snapshot_id: str
+    trigger_id: str
+    intent_id: str
+    selected_candidate_id: str
+    selected_action: str
+    reason: str
+    object_ids: tuple[str, ...]
+    target_object_ids: tuple[str, ...]
+    seed: int
+    generator_version: str
+    replay_fingerprint: str
+
+    def __post_init__(self) -> None:
+        if self.horizon not in {"immediate", "track", "work"}:
+            raise ValueError("Memory horizon must be immediate, track or work.")
+        for label, value in (
+            ("entry_id", self.entry_id),
+            ("horizon_key", self.horizon_key),
+            ("work_id", self.work_id),
+            ("decision_id", self.decision_id),
+            ("trigger_id", self.trigger_id),
+            ("selected_candidate_id", self.selected_candidate_id),
+            ("reason", self.reason),
+            ("generator_version", self.generator_version),
+            ("replay_fingerprint", self.replay_fingerprint),
+        ):
+            if not isinstance(value, str) or not value.strip() or len(value) > 512:
+                raise ValueError(f"Memory {label} must be a non-empty bounded string.")
+        if isinstance(self.seed, bool) or not isinstance(self.seed, int):
+            raise ValueError("Memory seed must be an unsigned 64-bit integer.")
+        if not 0 <= self.seed <= 18_446_744_073_709_551_615:
+            raise ValueError("Memory seed must be an unsigned 64-bit integer.")
+        object.__setattr__(self, "object_ids", tuple(self.object_ids))
+        object.__setattr__(self, "target_object_ids", tuple(self.target_object_ids))
+        if len(self.object_ids) > 128 or len(self.target_object_ids) > 128:
+            raise ValueError("Memory object references exceed the bounded limit.")
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, raw: object) -> MemoryEntry:
+        if not isinstance(raw, dict):
+            raise ValueError("Memory entry must be an object.")
+        allowed = set(cls.__dataclass_fields__)
+        values = {key: value for key, value in raw.items() if key in allowed}
+        values["object_ids"] = tuple(values.get("object_ids", ()))
+        values["target_object_ids"] = tuple(values.get("target_object_ids", ()))
+        return cls(**values)
+
+
+class VisualMemory:
+    """Bounded three-horizon memory; it stores decision references, never runtime handles."""
+
+    def __init__(
+        self,
+        *,
+        immediate_limit: int = 8,
+        track_limit: int = 32,
+        work_limit: int = 64,
+    ) -> None:
+        self.immediate_limit = _limit(immediate_limit, "immediate_limit")
+        self.track_limit = _limit(track_limit, "track_limit")
+        self.work_limit = _limit(work_limit, "work_limit")
+        self.immediate: list[MemoryEntry] = []
+        self.track: list[MemoryEntry] = []
+        self.work: list[MemoryEntry] = []
+
+    def record_committed(
+        self,
+        snapshot: PlanningSnapshot,
+        decision: DirectorDecision,
+        session: CandidateSession,
+    ) -> tuple[MemoryEntry, MemoryEntry, MemoryEntry]:
+        """Record only after a matching candidate session has committed successfully."""
+        if session.status is not CandidateStatus.COMMITTED:
+            raise ValueError("Only a committed candidate may enter VisualMemory.")
+        if session.candidate.candidate_id != decision.selected_candidate_id:
+            raise ValueError("Decision does not describe the committed candidate.")
+        if decision.trigger_id != snapshot.trigger_id:
+            raise ValueError("Decision and snapshot trigger IDs do not match.")
+        if decision.snapshot_id == "" or decision.decision_id == "":
+            raise ValueError("Decision must carry stable snapshot and decision identities.")
+        if decision.snapshot_id != self._snapshot_fingerprint(snapshot):
+            raise ValueError("Decision snapshot fingerprint does not match the supplied snapshot.")
+
+        specifications = (
+            (
+                "immediate",
+                f"{snapshot.work_id}/{snapshot.track_id}/{snapshot.phrase_id}",
+            ),
+            ("track", f"{snapshot.work_id}/{snapshot.track_id}"),
+            ("work", snapshot.work_id),
+        )
+        entries = tuple(
+            self._entry(snapshot, decision, horizon, key)
+            for horizon, key in specifications
+        )
+        self._append(self.immediate, entries[0], self.immediate_limit)
+        self._append(self.track, entries[1], self.track_limit)
+        self._append(self.work, entries[2], self.work_limit)
+        return entries  # type: ignore[return-value]
+
+    @staticmethod
+    def _snapshot_fingerprint(snapshot: PlanningSnapshot) -> str:
+        from director import _stable_id
+
+        return _stable_id(
+            "snapshot",
+            snapshot.composition_revision,
+            snapshot.trigger_id,
+            snapshot.source_class,
+            snapshot.source_confidence,
+            snapshot.intent.intent_id,
+            snapshot.work_id,
+            snapshot.track_id,
+            snapshot.scene_id,
+            snapshot.phrase_id,
+            snapshot.seed,
+            snapshot.current_density,
+            snapshot.resource_budget,
+            tuple(
+                (
+                    item.object_id,
+                    item.activity,
+                    item.role,
+                    item.locked,
+                    item.mutable,
+                    tuple(sorted(item.manual_override_fields)),
+                )
+                for item in snapshot.objects
+            ),
+        )
+
+    @staticmethod
+    def _entry(
+        snapshot: PlanningSnapshot,
+        decision: DirectorDecision,
+        horizon: str,
+        horizon_key: str,
+    ) -> MemoryEntry:
+        return MemoryEntry(
+            entry_id=_stable_entry_id(horizon, horizon_key, decision.decision_id),
+            horizon=horizon,
+            horizon_key=horizon_key,
+            work_id=snapshot.work_id,
+            track_id=snapshot.track_id,
+            scene_id=snapshot.scene_id,
+            phrase_id=snapshot.phrase_id,
+            decision_id=decision.decision_id,
+            snapshot_id=decision.snapshot_id,
+            trigger_id=decision.trigger_id,
+            intent_id=decision.intent_id,
+            selected_candidate_id=decision.selected_candidate_id,
+            selected_action=decision.selected_action,
+            reason=decision.reason,
+            object_ids=decision.object_ids,
+            target_object_ids=decision.target_object_ids,
+            seed=decision.seed,
+            generator_version=decision.generator_version,
+            replay_fingerprint=decision.replay_fingerprint,
+        )
+
+    @staticmethod
+    def _append(
+        entries: list[MemoryEntry],
+        entry: MemoryEntry,
+        capacity: int,
+    ) -> None:
+        if any(existing.entry_id == entry.entry_id for existing in entries):
+            return
+        entries.append(entry)
+        if len(entries) > capacity:
+            del entries[: len(entries) - capacity]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema_version": MEMORY_SCHEMA_VERSION,
+            "limits": {
+                "immediate": self.immediate_limit,
+                "track": self.track_limit,
+                "work": self.work_limit,
+            },
+            "immediate": [item.to_dict() for item in self.immediate],
+            "track": [item.to_dict() for item in self.track],
+            "work": [item.to_dict() for item in self.work],
+        }
+
+    @classmethod
+    def from_dict(cls, raw: object) -> VisualMemory:
+        if not isinstance(raw, dict):
+            raise ValueError("VisualMemory payload must be an object.")
+        if raw.get("schema_version") != MEMORY_SCHEMA_VERSION:
+            raise ValueError("Unsupported VisualMemory schema version.")
+        limits = raw.get("limits")
+        if not isinstance(limits, dict):
+            raise ValueError("VisualMemory limits must be an object.")
+        result = cls(
+            immediate_limit=limits.get("immediate"),
+            track_limit=limits.get("track"),
+            work_limit=limits.get("work"),
+        )
+        for horizon in ("immediate", "track", "work"):
+            values = raw.get(horizon)
+            if not isinstance(values, list):
+                raise ValueError(f"VisualMemory {horizon} history must be a list.")
+            capacity = getattr(result, f"{horizon}_limit")
+            if len(values) > capacity:
+                raise ValueError(f"VisualMemory {horizon} history exceeds its limit.")
+            entries = [MemoryEntry.from_dict(item) for item in values]
+            if any(item.horizon != horizon for item in entries):
+                raise ValueError(f"VisualMemory {horizon} history contains another horizon.")
+            if len({item.entry_id for item in entries}) != len(entries):
+                raise ValueError(f"VisualMemory {horizon} history has duplicate entry IDs.")
+            setattr(result, horizon, entries)
+        return result
+
+    def counts(self) -> dict[str, int]:
+        return {
+            "immediate": len(self.immediate),
+            "track": len(self.track),
+            "work": len(self.work),
+        }
