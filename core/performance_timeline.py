@@ -168,6 +168,11 @@ class PerformanceTimelineEvent:
     payload: dict[str, object] = field(default_factory=dict)
     enabled: bool = True
 
+    def __post_init__(self) -> None:
+        # Validate event-specific payload requirements at the construction
+        # boundary instead of deferring malformed events until timeline insert.
+        self.normalize()
+
     def normalize(self) -> None:
         self.event_id = _identifier(self.event_id, "Timeline event ID", 40)
         if isinstance(self.bar, bool) or not isinstance(self.bar, int):

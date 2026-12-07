@@ -38,6 +38,11 @@ def _app_with_target() -> tuple[Application, str]:
     assert visual_object is not None
 
     app = object.__new__(Application)
+    app._visual_input_thread_id = get_ident()
+    app._visual_input_lock = Lock()
+    app._pending_visual_score_inputs = deque()
+    app._dropped_visual_score_inputs = 0
+    app._total_dropped_visual_score_inputs = 0
     app.composition = composition
     app.events = EventBus()
     app.performance_timeline = PerformanceTimeline()
