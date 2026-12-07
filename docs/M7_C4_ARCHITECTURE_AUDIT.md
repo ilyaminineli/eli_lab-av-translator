@@ -440,3 +440,10 @@ The detached package now contains `agency.py`, which evaluates an already-genera
 The policy checks global/work/track/scene/phrase/object/parameter freeze scopes and object/parameter/scene/work/track/phrase locks. Parameter overrides are scoped by object and parameter, including wildcard parameter ownership. A static import-boundary test keeps this module free of Application, renderer, clock/scheduler and network dependencies.
 
 The complete local detached suite now reports **64 passing tests** with `compileall` successful. This verifies only the sandbox model, not the application's current AutomationDirector override semantics or C1/C2/C3 acceptance. Production authority remains with the existing owners until an explicit accepted integration contract moves a responsibility.
+
+
+## 16. Stochastic variation authorization
+
+The detached planning model now distinguishes a reproducible random seed from permission to use stochastic variation. `PlanningSnapshot.stochastic_variation_allowed` controls whether target-specific seeded jitter may be generated; without permission the generator uses no stochastic jitter. A `DirectorCandidate` records whether it used stochastic variation; candidate validation rejects that flag if the snapshot does not permit it. The separate agency policy rechecks the full ArtistIntentContext permission before any commit authorization.
+
+The selected decision records `stochastic_variation_used`, and the memory schema has been advanced to version 2 so committed decision history retains that fact. Regression tests cover generation without permission, validation rejection, agency rejection even when a candidate is tampered to claim stochastic use, and memory round-trip. The updated detached local suite reports **67 passing tests** with `compileall` successful. This remains a synthetic prototype policy; the accepted VisualBrief/performer policy and production UI must be supplied by the upstream C1/C2/C3 integration contracts.
