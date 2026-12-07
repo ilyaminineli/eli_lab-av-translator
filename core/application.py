@@ -1305,6 +1305,8 @@ class Application:
         """Adapt one existing audio-analyser callback into bounded feature observations."""
         if not isinstance(features, dict):
             raise TypeError("Audio feature snapshot must be an object.")
+        if len(features) > 12:
+            raise ValueError("Audio feature snapshots are limited to 12 feature values.")
         stamp = time.monotonic() if timestamp_monotonic is None else float(timestamp_monotonic)
         source = str(source_id).strip()
         if not source:
