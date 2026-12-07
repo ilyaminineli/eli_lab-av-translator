@@ -225,7 +225,11 @@ class FeatureNoveltyHypothesisProvider:
                 continue
 
             identity_material = (
-                f"{analysis_id}|{clock_domain}|{position:.6f}"
+                f"{self.provider_id}|{analysis_id}|{clock_domain}|"
+                f"{position:.6f}|{self.window_size}|"
+                f"{self.novelty_threshold:.6f}|"
+                f"{minimum_interval:.6f}|{self.beats_per_bar}|"
+                f"{self.maximum_confidence:.6f}"
             ).encode("utf-8")
             identity = hashlib.sha256(identity_material).hexdigest()[:16]
             confidence = min(
