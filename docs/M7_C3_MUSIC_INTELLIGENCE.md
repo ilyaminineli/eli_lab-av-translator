@@ -1,0 +1,186 @@
+# M7-C3 — Music Intelligence and Visual Score Inputs
+
+**Status:** implementation foundation on `m7-c3-music-intelligence-visual-score-inputs`; acceptance remains open pending Windows Quality and representative rehearsal evaluation.
+
+## Governing reading and audit result
+
+Read in this implementation branch:
+
+- [Volume 11 — IDM Visual Instrument](guides/IDM_Visual_Instrument_Visual_Composition_Generative_Art_and_Live_Concert_Architecture.md), especially §§11, 16–25, 61, 65, 75, 88, 92 and 97.
+- [M7 programme and acceptance requirements](M7.md).
+- [Project format](PROJECT_FORMAT.md).
+- Existing implementation: `core/osc_protocol.py`, `core/performance_control.py`, `core/performance_transport.py`, `core/performance_timeline.py`, `core/audio_analysis.py`, `core/application.py`, `core/composition.py` and `core/visual_model.py`.
+
+The separate path `docs/AVTRANSLATOR_EVOLUTION_STRATEGY.md` and a standalone SONATA protocol document were not present in this repository tree at the audit commit. The versioned Volume 11 guide and the current code-level `/eli_lab/v1` SONATA parser were used as the available sources of truth. Do not silently treat a missing strategy file as read.
+
+### Existing authority map
+
+| Concern | Existing authority | C3 decision |
+| --- | --- | --- |
+| SONATA and OSC ingress | `OSCProtocolAdapter` and the bounded `ControlEventQueue` | Add one versioned semantic-event route; retain session/sequence guards and every legacy address |
+| Transport and bar/beat clock | `InternalTransport` plus the external Sonic Pi bar clock in `Application` | Rebase the existing clock for tempo changes; pause/resume/rewind its existing state |
+| Scheduled performance events | `PerformanceTimeline` | Schedule future bar/beat semantic events on this cursor; do not create a second queue or scheduler |
+| Live audio observations | `AudioAnalysisFrame.sources()` / `process_audio_frames()` | Publish measured values as observations, never as section, phrase, pattern or motif identity |
+| Visual motif identity | Composition-owned `VisualMotif` registry | Resolve motif targets only against registered motif IDs |
+| Layer parameter mutation | `Application._set_modulation_target` and `VisualMutationAdapter` | Dispatch numeric targets through the existing allowlist and lock/contract path |
+| Project persistence | `app_state.performance_settings` and shared project serializer | Add `visual_score` without changing project schema v2 |
+
+### Epistemic categories
+
+C3 keeps these categories separate:
+
+1. `authored_fact`: explicit score/composition facts, including section, phrase, motif, pattern and tempo events.
+2. `imported_structured_fact`: structured data imported from another score or sequencer, preserving its origin.
+3. `offline_inferred_hypothesis`: proposed structure from offline preparation, never promoted silently.
+4. `live_audio_observation`: bounded measured features with a host-monotonic receipt time and freshness.
+5. `performer_action`: explicit human control or transport action.
+
+A transient, RMS peak, spectral flux, centroid or band-energy value may inform a numeric material parameter. It does not identify a musical section, phrase, motif or pattern. The system must not synthesize semantic music facts from those measurements alone.
+
+## Data contracts
+
+Implementation lives in `core/music_intelligence.py` and uses schema version 1 for `MusicEvent` and `VisualScore`.
+
+### MusicEvent
+
+Every semantic event carries:
+
+- Stable `event_id` and `source_id`.
+- `source_class` and `event_kind`.
+- Bounded JSON `payload` and structured `provenance`.
+- Explicit `clock_domain`: `immediate`, `bar_beat` or `performance_seconds`.
+- A clock-specific position: no position for immediate events, `{bar, beat}` for bar/beat events, or `performance_time_seconds` for performance-clock events.
+- Host-local `monotonic_timestamp_seconds`, set on receipt/execution. It is never interpreted as a remote machine's monotonic clock.
+- Optional `duration_seconds` and `freshness_seconds`, bounded `confidence`, `duplicate_policy` and `replay_policy`.
+- `accepted` and `schema_version`.
+
+Payloads are size-, depth-, type- and finite-number-bounded. Tempo is 20–300 BPM. Audio features must use a supported feature ID and normalized value. Unknown event kinds, unknown source classes, malformed clock combinations, duplicate identities and stale host-received events are rejected or ignored according to their explicit policy.
+
+Duplicate identity is `(source_id, event_id)`. `reject` is the default; `ignore` is available for explicitly idempotent ingestion. Replay policy is separate from transport sequence deduplication:
+
+- `per_pass`: at most once in the current replay pass.
+- `once`: initial execution plus one replay.
+- `never`: execute at most once.
+- `idempotent`: replay is allowed, with target-side idempotence still required.
+
+A `transport_rewind` event must use `never`; allowing a rewind command to replay itself from a later score position could create a rewind loop.
+
+### OfflineHypothesis
+
+Offline analysis writes `OfflineHypothesis` records into a separate hypothesis collection. A hypothesis includes its event kind, editable payload, evidence, provider provenance, confidence, clock position and status (`pending`, `accepted`, `rejected`).
+
+Only pending hypotheses are editable. Accepted and rejected decisions are terminal. Only an explicitly accepted hypothesis can be promoted into the event stream; the promoted event remains classified as `offline_inferred_hypothesis`. A mapping rule must explicitly set `allow_inferred=true` before such an event can drive a target.
+
+The review panel exposes hypothesis provenance, confidence and timing, and supports inspect/edit/accept/reject. It does not disguise an inference as a supplied fact.
+
+### AudioObservation
+
+The live adapter stores only a bounded set of measured normalized values and a host-monotonic timestamp. The current feature allowlist covers RMS, peak, low/mid/high band activity, onset, beat confidence and normalized BPM. A stale observation is not mapped. Audio-feature rules can target numeric `visual_parameter` values only; they cannot directly activate motifs or assert musical structure.
+
+## SONATA protocol extension
+
+The new additive route is:
+
+`/eli_lab/v1/music/event`
+
+The route receives the existing SONATA session ID and sequence number plus one UTF-8 JSON string containing a versioned `MusicEvent`. The adapter validates and canonicalizes the payload, then passes it through the existing bounded control queue as `music.event`. The existing session/sequence validation remains authoritative. The older `transport/start`, `transport/stop`, `transport/tempo`, `clock/bar`, `scene/intensity`, macro, cue and heartbeat paths are unchanged.
+
+A representative payload:
+
+```json
+{
+  "schema_version": 1,
+  "event_id": "sonata-motif-entry-01",
+  "source_id": "sonic_pi",
+  "source_class": "authored_fact",
+  "event_kind": "motif_enter",
+  "payload": {"motif_id": "motif-alpha"},
+  "clock_domain": "bar_beat",
+  "musical_time": {"bar": 33, "beat": 1},
+  "confidence": 1.0,
+  "provenance": {"patch": "SONATA", "track": "metal-pattern"},
+  "duplicate_policy": "reject",
+  "replay_policy": "per_pass"
+}
+```
+
+Structured events arriving in the future on the bar/beat clock are wrapped as `music_event` entries in the existing `PerformanceTimeline`. Events for an already-passed bar/beat are rejected as late. Whole-beat scheduling is supported by the current timeline; fractional beats are preserved in the data contract but are not scheduled live until the existing timeline has a deliberate subdivision extension.
+
+Immediate events execute on receipt. `performance_seconds` events are validated and stored for offline review, but are not dispatched live: the current timeline is bar/beat-based and C3 deliberately does not add a parallel seconds scheduler. Do not describe this as live performance-seconds support.
+
+### Transport semantics
+
+Semantic tempo-change messages update `InternalTransport` and, when Sonic Pi is the active clock, compute the current bar/beat before rebasing the existing external clock anchor at the new beat duration. Musical score position therefore remains stable across the tempo update.
+
+Pause captures the current external position and disables clock advancement; resume restores that position and derives the new anchor from the existing tempo. Rewind advances the music replay pass and rewinds the existing transport/timeline state. No second transport, clock, event queue or scheduler is introduced.
+
+## MappingRule and bounded dispatch
+
+A `MappingRule` declares:
+
+- Source kind: semantic event or live audio feature.
+- Event kind/source class/source ID or a supported audio feature ID.
+- Target kind: registered `visual_motif`, allowlisted `visual_parameter` or `score_cue`.
+- Source and target units, input/output ranges and safety bounds.
+- Mode: `trigger`, `linear` or `gate`.
+- Clock domain, latency budget, smoothing interval, priority and conflict policy.
+- Explicit permission for accepted inferred events.
+
+Conflict policies are `highest_priority`, `last_wins`, `reject` and `manual_override`. Multiple rules for one target resolve deterministically; reject wins over an ambiguous mixed policy, and operator overrides suppress automatic results. Audio rules support linear/gate numeric modulation only.
+
+Dispatch uses existing application surfaces:
+
+- Motif targets are validated against `Composition.visual_motifs`, update the active motif state and publish `visual.motif.activated`.
+- Numeric visual-parameter targets pass through `_set_modulation_target`, preserving the existing target allowlist and visual mutation/lock controls.
+- Score cues publish `music.score.cue` for the visual director or other registered consumers.
+
+The event-bus cue and motif notifications are integration contracts, not a claim that C3 already implements C1 motif transformation/rendering or the full C4 director. The existing composition/renderer remains the owner of those downstream actions.
+
+## Persistence and compatibility
+
+`VisualScore` serializes to `app_state.performance_settings.visual_score` and includes bounded event history, mapping rules and offline hypotheses. Existing project schema v2 remains unchanged. Projects without this additive field load with an empty VisualScore. Host-monotonic timestamps and live audio observations are not trusted across process restarts; event receipt/execution timing is re-established after loading.
+
+Timeline semantic events validate their embedded MusicEvent and reject duplicate embedded `(source_id, event_id)` identities in addition to the timeline row ID. Invalid VisualScore data is surfaced as a load warning; it is not silently rewritten as authored structure.
+
+## Optional offline analysis providers
+
+The core contract is the small `OfflineAnalysisProvider` protocol. Providers must return hypotheses with evidence and provenance; they must not mutate live transport state or turn measurements into authored facts. Heavy segmentation, embeddings, source separation and multimodal inference remain offline preparation. Cloud services are neither required nor used for live playback.
+
+Assessment date: **7 December 2026**.
+
+| Candidate | License / maintenance signal | Windows / Python / runtime considerations | Decision |
+| --- | --- | --- | --- |
+| [librosa 1.0.1](https://pypi.org/project/librosa/1.0.1/) | ISC; PyPI release 12 Nov 2026; production/stable metadata. | Requires Python ≥3.12. Its 301.5 KiB wheel is platform-independent, but it depends on Numba, NumPy, SciPy, scikit-learn, SoundFile and Soxr; those native/runtime dependencies still need an actual Windows install test. CPU DSP/Numba; no shipped pretrained model or GPU requirement. | Best first evaluation candidate for an optional CPU offline provider. Not added as a mandatory dependency. No IDM quality/performance benchmark was possible without a licensed representative corpus. |
+| [Essentia](https://essentia.upf.edu/documentation.html) | AGPL-3.0-only for the open edition; current PyPI line is a 2.1-beta6 development build. A separate proprietary license is offered by its maintainers. | C++ core and Python bindings. Official install instructions surfaced Linux x86_64/i686 wheels; PyPI classifiers are POSIX/macOS, not Windows. Optional TensorFlow model integration changes model size and runtime substantially. | Not selected: license review and a supported Windows distribution path are unresolved for this application. |
+| [madmom](https://pypi.org/project/madmom/) | Original PyPI release 0.16.1 dates to 14 Nov 2018. Package metadata reports BSD code plus CC BY-NC-SA model assets; the current source setup lists Python 3.12 but this alone does not establish release support. | Python/Cython processors with NumPy/SciPy and bundled model files; compiler/build and model distribution need target-Windows verification. CPU inference is possible; model sizes and latency have not been measured here. | Not selected: release/maintenance confidence, model licensing for redistribution and Windows build support need resolution. |
+
+No candidate has passed the required representative-IDM benchmark. Before selecting one, run a fixed, licence-cleared corpus covering dense breakbeat, polyrhythm, sparse IDM, long-form drones, heavy distortion, silence/dropouts and multi-section arrangements. Record cold/warm runtime, real-time factor, peak RAM, model/download size, CPU/GPU use, determinism, confidence calibration and annotated-boundary agreement. Have an operator review whether each proposed boundary or repeated-pattern hypothesis is compositionally useful. Do not promote a feature novelty peak to a named phrase or motif.
+
+## Operator diagnostics
+
+The new MUSIC INTELLIGENCE dock shows recent event source/class/kind, clock and confidence; offline hypotheses and their review status; the latest mapping outcome; and freshness of live audio observations. Manual override targets can be held through the application music-intelligence API. Mapping rule editing and provider configuration remain a later operator workflow.
+
+## Verification and acceptance state
+
+The branch adds focused tests for:
+
+- Section, phrase, motif, pattern, tempo, pause, resume, rewind, duplicate and stale event fixtures.
+- Clock/data validation, bounded JSON and malformed OSC payload rejection.
+- Existing SONATA legacy route compatibility.
+- Motif-entry activation through the Application and PerformanceTimeline.
+- Inferred-hypothesis review and explicit mapping opt-in.
+- Mapping units/ranges/safety, priority/conflicts, stale audio and manual override.
+- Tempo re-anchoring, pause/resume and deterministic per-pass replay.
+- VisualScore round-trip and missing-score legacy project defaults.
+- Duplicate embedded semantic event IDs on the existing timeline.
+
+Windows Quality must still pass against the final branch head. A software test pass is not a sustained live-rehearsal, machine-performance or venue safety certification.
+
+### Explicit remaining work
+
+1. Run and repair Windows Quality on the final commit.
+2. Validate the actual SONATA producer contract and one full rehearsal trace, including tempo change, pause/resume, rewind, duplicate and stale delivery.
+3. Run a licensed IDM corpus evaluation before adding an offline analysis dependency.
+4. Extend the existing timeline for declared fractional beat subdivisions if the music generator needs them; do not add a parallel scheduler.
+5. Complete downstream director/renderer consumption for motif activations and score cues under the dependent M7-C1/C4 contracts.
+6. Decide whether performance-seconds live scheduling belongs in a future extension of the existing timeline clock abstraction.
