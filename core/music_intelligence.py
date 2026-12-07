@@ -54,6 +54,18 @@ MAPPING_CONFLICT_POLICIES = frozenset(
     {"highest_priority", "last_wins", "reject", "manual_override"}
 )
 MAPPING_CLOCK_DOMAINS = MUSIC_CLOCK_DOMAINS | {"any"}
+STRUCTURAL_EVENT_IDS = {
+    "section_enter": "section_id",
+    "section_exit": "section_id",
+    "phrase_enter": "phrase_id",
+    "phrase_exit": "phrase_id",
+    "motif_enter": "motif_id",
+    "motif_exit": "motif_id",
+    "pattern_enter": "pattern_id",
+    "pattern_exit": "pattern_id",
+}
+
+
 AUDIO_FEATURE_IDS = frozenset(
     {
         "audio.rms",
@@ -278,9 +290,17 @@ class MusicEvent:
             if feature_id not in AUDIO_FEATURE_IDS:
                 raise ValueError("Audio feature event needs a supported feature_id.")
             _finite_number(self.payload.get("value"), "Audio feature value", 0.0, 1.0)
+        required_id = STRUCTURAL_EVENT_IDS.get(self.event_kind)
+        if required_id and required_id not in self.payload:
+            raise ValueError(
+                f"{self.event_kind} requires a stable {required_id} in its payload."
+            )
         for key in ("section_id", "phrase_id", "motif_id", "pattern_id"):
             if key in self.payload:
-                self.payload[key] = _identifier(self.payload[key], key.replace("_", " "))
+                self.payload[key] = _identifier(
+                    self.payload[key],
+                    key.replace("_", " "),
+                )
 
     def to_dict(self) -> dict[str, Any]:
         self.normalize()
@@ -353,6 +373,17 @@ class OfflineHypothesis:
         self.provenance = _bounded_object(
             self.provenance, "Offline hypothesis provenance"
         )
+        required_id = STRUCTURAL_EVENT_IDS.get(self.event_kind)
+        if required_id not in self.payload:
+            raise ValueError(
+                f"{self.event_kind} hypothesis requires {required_id}."
+            )
+        for key in ("section_id", "phrase_id", "motif_id", "pattern_id"):
+            if key in self.payload:
+                self.payload[key] = _identifier(
+                    self.payload[key],
+                    key.replace("_", " "),
+                )
         _bounded_object(
             {
                 "payload": self.payload,
