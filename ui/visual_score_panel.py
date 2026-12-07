@@ -109,15 +109,9 @@ class VisualScorePanel(QWidget):
         self.source_value_key.setPlaceholderText("Optional numeric/category payload key")
         self.source_entity_id = QLineEdit(self)
         self.source_entity_id.setPlaceholderText("Optional exact source entity ID")
-        self.source_class = QComboBox(self)
-        self.source_class.addItems(
-            [
-                "authored",
-                "imported_structured",
-                "offline_analysis_hypothesis",
-                "live_audio_observation",
-                "performer",
-            ]
+        self.source_class = QLineEdit("authored", self)
+        self.source_class.setPlaceholderText(
+            "Optional comma-separated source classes; blank accepts any compatible class"
         )
         self.target_type = QComboBox(self)
         self.target_type.addItems(sorted(MAPPING_TARGET_TYPES))
@@ -369,7 +363,11 @@ class VisualScorePanel(QWidget):
         return MappingRule(
             source_type=self.source_type.currentText(),
             source_key=self.source_key.text(),
-            source_classes=[self.source_class.currentText()],
+            source_classes=[
+                value.strip()
+                for value in self.source_class.text().split(",")
+                if value.strip()
+            ],
             source_entity_id=self.source_entity_id.text().strip(),
             source_value_key=self.source_value_key.text().strip(),
             target_type=self.target_type.currentText(),
@@ -404,8 +402,7 @@ class VisualScorePanel(QWidget):
         self.source_key.setText(rule.source_key)
         self.source_value_key.setText(rule.source_value_key)
         self.source_entity_id.setText(rule.source_entity_id)
-        if rule.source_classes:
-            self.source_class.setCurrentText(rule.source_classes[0])
+        self.source_class.setText(", ".join(rule.source_classes))
         self.target_type.setCurrentText(rule.target_type)
         self.target_id.setText(rule.target_id)
         self.target_objects.setText(", ".join(rule.target_object_ids))
