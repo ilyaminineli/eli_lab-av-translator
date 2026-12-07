@@ -18,6 +18,7 @@ from core.music_intelligence import (
 from core.osc_protocol import OSCProtocolAdapter
 from core.performance_control import PerformanceControlState
 from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
+from core.project_manager import ProjectManager
 from core.performance_transport import InternalTransport
 from core.visual_model import VisualMotif
 
@@ -516,6 +517,51 @@ def test_visual_score_round_trip_keeps_facts_hypotheses_and_rules_separate() -> 
     assert service.score.events == []
     assert service.score.mapping_rules == []
     assert service.score.hypotheses == []
+
+
+def test_visual_score_persistence_is_additive_for_new_and_legacy_projects(
+    tmp_path,
+) -> None:
+    score = VisualScore(
+        name="Persistent score",
+        events=[music_event(event_id="persisted-music-event")],
+        mapping_rules=[motif_mapping()],
+        hypotheses=[
+            OfflineHypothesis(
+                hypothesis_id="persisted-hypothesis",
+                event_kind="phrase_enter",
+                payload={"phrase_id": "phrase-candidate"},
+                confidence=0.63,
+            )
+        ],
+    )
+    path = tmp_path / "visual-score.eliav"
+    manager = ProjectManager()
+    manager.save(
+        path,
+        Composition(),
+        decks=[],
+        app_state={
+            "performance_settings": {
+                "visual_score": score.to_dict(),
+            }
+        },
+    )
+    restored_composition, restored_decks = manager.load(path)
+    assert restored_composition.layers == []
+    assert restored_decks == []
+    saved_settings = manager.last_app_state["performance_settings"]
+    restored_score = VisualScore.from_dict(saved_settings["visual_score"])
+    assert restored_score.to_dict() == score.to_dict()
+
+    legacy_path = Path(__file__).parent / "fixtures" / "legacy_project_v2.eliav"
+    _, _ = manager.load(legacy_path)
+    legacy_settings = manager.last_app_state.get("performance_settings", {})
+    legacy_service = MusicIntelligenceService()
+    legacy_service.load_score(legacy_settings.get("visual_score", {}))
+    assert legacy_service.score.events == []
+    assert legacy_service.score.mapping_rules == []
+    assert legacy_service.score.hypotheses == []
 
 
 def test_performance_seconds_events_remain_stored_without_parallel_scheduling() -> None:
