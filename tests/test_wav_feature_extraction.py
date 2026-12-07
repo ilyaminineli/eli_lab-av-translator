@@ -131,7 +131,10 @@ def test_pcm_wav_extractor_rejects_invalid_header_and_empty_audio(tmp_path) -> N
         WavFeatureFrameExtractor().extract_file(empty)
 
 
-def test_pcm_wav_extractor_enforces_channel_sample_rate_and_frame_limits(tmp_path) -> None:
+def test_pcm_wav_extractor_enforces_channel_sample_rate_and_frame_limits(
+    tmp_path,
+    monkeypatch,
+) -> None:
     samples = [0] * 512
     too_many_channels = tmp_path / "many-channels.wav"
     _write_pcm_wav(too_many_channels, samples=samples * 9, channels=9)
@@ -156,13 +159,9 @@ def test_pcm_wav_extractor_enforces_channel_sample_rate_and_frame_limits(tmp_pat
     extractor = WavFeatureFrameExtractor(frame_size=256, hop_size=64)
     import core.wav_feature_extraction as wav_module
 
-    original_limit = wav_module.MAX_FEATURE_FRAMES
-    wav_module.MAX_FEATURE_FRAMES = 8
-    try:
-        with pytest.raises(ValueError, match="feature frames"):
-            extractor.extract_file(long_enough)
-    finally:
-        wav_module.MAX_FEATURE_FRAMES = original_limit
+    monkeypatch.setattr(wav_module, "MAX_FEATURE_FRAMES", 8)
+    with pytest.raises(ValueError, match="feature frames"):
+        extractor.extract_file(long_enough)
 
 
 def test_pcm_wav_extractor_rejects_unsupported_sample_width() -> None:
