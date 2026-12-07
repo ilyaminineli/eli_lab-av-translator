@@ -29,6 +29,49 @@ class LayerManager:
             self.events.publish("layer.added", layer=layer)
         return layer
 
+    def create_layers_atomic(
+        self,
+        layers: list[Layer],
+        visual_objects: list[VisualObject],
+        *,
+        source_expectations: dict[str, tuple[str, int]] | None = None,
+        respect_lock: bool = True,
+    ) -> list[Layer]:
+        """Commit a bounded group after rechecking every source at commit time.
+
+        source_expectations maps source layer IDs to (visual object ID, revision).
+        It prevents a detached operation from committing against a removed,
+        replaced, revised or newly locked source.
+        """
+        if len(layers) > 64:
+            raise ValueError("An atomic layer operation is limited to 64 objects.")
+        expectations = dict(source_expectations or {})
+        for layer_id, expected in expectations.items():
+            current = self.composition.get_layer(layer_id)
+            if current is None:
+                raise KeyError(f"Source layer was removed before commit: {layer_id}")
+            if respect_lock and current.locked:
+                raise PermissionError(f"Source layer {layer_id!r} is locked.")
+            current_object = self.composition.visual_object_for_layer(layer_id)
+            if current_object is None:
+                raise RuntimeError(
+                    f"Source layer {layer_id!r} has no registered visual object."
+                )
+            expected_object_id, expected_revision = expected
+            if (
+                current_object.object_id != expected_object_id
+                or current_object.revision != expected_revision
+            ):
+                raise RuntimeError(
+                    f"Source layer {layer_id!r} changed while the operation was staged."
+                )
+
+        committed = self.composition.add_layers_atomic(layers, visual_objects)
+        if self.events:
+            for layer in committed:
+                self.events.publish("layer.added", layer=layer)
+        return committed
+
     def update_layer(
         self,
         layer_id: str,
