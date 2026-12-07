@@ -35,7 +35,7 @@ The new C4 branch was created from `main` at `edbfb3a74e5c1e8e7ed7bfc3a402a65cbe
 
 The 7 December evolution-strategy document is not present on that base. It is present on `feature/m7-c1-motif-grammar-visual-memory`, whose inspected head is `44c088f776516bd59a4ba61eb62a7d520b429f6e`. That C1 branch is eight commits ahead of main and zero commits behind it. Its latest M7 checklist leaves C1.6 and C1.7 open, and leaves all C2/C3 acceptance items open.
 
-The inspected `m7-c3-music-intelligence-visual-score-inputs` branch points to the same commit as `main`. No C2 branch was found by the repository branch search. This is an observation of the inspected repository state, not a claim that no unlisted or external work exists.
+At the first audit pass, `m7-c3-music-intelligence-visual-score-inputs` still pointed to `main`; a subsequent refresh during this session found it 17 commits ahead. No C2 branch was found in either branch-search pass. These are observations of inspected repository refs only, not claims about unlisted or external work.
 
 The strategy file was read from the C1 work branch as a governing source; it was not cherry-picked into this branch. The C1 work branch is a dependency under development, not an accepted base for C4. Do not merge or cherry-pick it merely to make the C4 branch appear current.
 
@@ -246,3 +246,71 @@ The first integrated vertical slice should use Anchor and FragmentField:
 | Evolution Strategy | Read from C1 work branch; absent from this branch's base | Read-only reference; do not cherry-pick prematurely |
 
 **Gate decision:** architecture audit and detached prototype are permitted; full AV Maestro implementation and production integration are not authorized until C1, C2 and C3 acceptance is recorded.
+
+
+## 9. Live dependency refresh — 7 December 2026
+
+The work branches changed during the audit session. This section supersedes the earlier first-pass branch snapshot where they differ.
+
+### 9.1 C1 is substantially implemented, but acceptance remains open
+
+The current inspected `feature/m7-c1-motif-grammar-visual-memory` head is `bfde6a9fbad5c0908da6f29d70ab7b01262ecf72`, 37 commits ahead of `main`.
+
+The updated `docs/M7.md` checks off the implementation portions of C1.6 and most of C1.7:
+
+- duplicate, fracture, assemble and motif-return operations;
+- detached candidate staging and bounded batch insertion;
+- source Layer/object ID, revision and lock revalidation;
+- lineage/provenance, deterministic order and persistence tests;
+- Visual Grammar dock, one-shot audition and performer controls;
+- routing motif-entry/reveal through the existing PerformanceTimeline;
+- Anchor / FragmentField example and related regression coverage.
+
+However, C1.6 still requires executing the focused tests, Ruff and Windows Quality workflow; C1.7 still requires executing the example/focused tests in the application environment and validating projector/target-GPU rendering, long-session stability and venue safety. Those are acceptance items, not optional post-merge polish.
+
+The latest inspected C1 Quality workflow run (`47739574013`) completed with **failure** during the formatting/lint step; compile completed, but regression/unit tests and typography proof steps were skipped. The reported lint failure included import ordering, unused imports and line-length errors. This is not a passing acceptance run.
+
+Therefore C1 remains a dependency in progress despite the extensive implementation now present. Do not cherry-pick it into C4 until the branch owner records the missing quality and hardware evidence and the C1 acceptance decision.
+
+### 9.2 C2 remains unaccepted
+
+No `m7-c2` branch was returned by the refreshed branch search. The latest inspected C1 M7 checklist still has all six C2 acceptance items unchecked: versioned contract, bounded metrics, authorable perceptual targets, candidate-scoring integration, deliberate hold/subtraction evidence, and lock/override/safety precedence.
+
+C4 must continue to treat current `VisualActivity` as a composition-only activity estimate, not as an accepted PerceptualContext.
+
+### 9.3 C3 has a substantial implementation branch, but not an acceptance record
+
+The current inspected `m7-c3-music-intelligence-visual-score-inputs` head is `341c9872f0da0c6e7a4f88298133b0b8eeec83e1`, 17 commits ahead of `main`. It adds `core/music_intelligence.py`, Application integration, OSC and timeline routes, UI, and a focused test module with 17 test functions.
+
+The branch contains useful provisional interfaces:
+
+- `MusicEvent`: source class/ID, event kind, payload, clock domain, musical/performance time, freshness, confidence, provenance and replay/duplicate policies;
+- `OfflineHypothesis`: separate editable inference with evidence/provenance and explicit acceptance before promotion;
+- `MappingRule`: event/audio sources, target kind, units/ranges, mode, clock domain, latency, smoothing, priority, conflict and safety bounds;
+- `AudioObservation`: live feature values, source ID, monotonic timestamp and freshness;
+- `VisualScore`: bounded collections of events, mapping rules and hypotheses.
+
+This is useful C3 work, but the refreshed C3 branch's `docs/M7.md` does not yet contain the 7 December evolution-strategy C3 acceptance checklist, and no CI workflow/status evidence was returned for the inspected C3 head. Do not describe its code/tests as accepted contracts.
+
+### 9.4 Specific C3-to-C4 contract gaps to resolve upstream
+
+1. **Audio observation confidence and analysis window:** `AudioObservation` currently stores source ID, monotonic timestamp, normalized feature values and freshness; it has no analysis-window definition, confidence, feature-level provenance or calibration metadata. C4 cannot construct a faithful `AudioObservationContext` from it yet.
+2. **Synthetic confidence inflation:** `apply_audio_mappings()` currently wraps audio-derived mapping results in a synthetic `MusicEvent` with `confidence=1.0`. C4 must not interpret this as measured audio confidence. The synthetic event also labels the payload feature as `audio.rms` even when other feature IDs drove a mapping, which weakens feature-level provenance.
+3. **Mapping policy completeness:** the current `MappingRule` includes source/target, units, bounds, latency, smoothing, priority, conflict and safety ranges, but the inspected model does not expose the strategy-required seed policy or an explicit missing/stale-data policy. These must be resolved by C3 rather than guessed by C4.
+4. **VisualCue contract:** the inspected C3 module defines `MusicEvent`, `OfflineHypothesis`, `MappingRule`, `MusicMappingResult`, `AudioObservation` and `VisualScore`; no separate `VisualCue` model is present. The meaning and persistence of score-cue targets should be explicitly accepted.
+5. **Replay naming:** `can_execute_event()` and its tests currently allow the `once` policy to execute twice before refusing a third execution. Confirm whether this means “one original plus one replay” and rename/document it, or change semantics before C4 stores replay policy in decision memory.
+6. **Performance-seconds scheduling:** the inspected Application path stores `performance_seconds` events for offline review because the existing live timeline is bar/beat based. C4 must not imply those events are already live-scheduled.
+7. **Acceptance evidence:** the 17 C3 test functions are coverage definitions, not evidence of a passing branch CI run, Windows regression result, protocol compatibility run or completed acceptance review.
+
+These items are dependency questions, not C4-owned patches. C4 must consume the accepted C3 resolution and preserve the source/time/confidence distinctions. It must not shadow or repair C3 contracts locally.
+
+### 9.5 Updated gate decision
+
+| Dependency | Latest inspected state | C4 gate |
+| --- | --- | --- |
+| C1.6/C1.7 | Extensive implementation and fixture work; execution/Quality/hardware acceptance remains open; latest Quality run failed lint | **Blocked** |
+| C2 | No branch found; acceptance checklist remains unchecked | **Blocked** |
+| C3 | 17-commit implementation branch and 17 test functions; contract checklist/CI acceptance not recorded; AudioObservation and mapping policy gaps remain | **Blocked** |
+| C4 | Audit, draft contract and detached prototype only | **Pre-gate work permitted** |
+
+No production C4 implementation is authorized by the existence of C1/C3 branches or their partial implementation. Re-evaluate only when the upstream owners record accepted contracts and passing evidence.
