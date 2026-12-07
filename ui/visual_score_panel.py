@@ -32,10 +32,7 @@ from core.music_intelligence import (
     MAPPING_TARGET_TYPES,
     MISSING_DATA_BEHAVIORS,
     MappingRule,
-    MotifRelationship,
     MusicEvent,
-    ScoreSection,
-    VisualScore,
 )
 
 
