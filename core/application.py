@@ -1152,6 +1152,26 @@ class Application:
         """Bind the score mapper to the active Composition-owned VisualScore."""
         self.music_intelligence = MusicIntelligenceEngine(self.composition.visual_score)
 
+    def update_music_mapping_rule(self, rule: MappingRule) -> MappingRule:
+        updated = self.music_intelligence.score.update_mapping_rule(rule)
+        self.events.publish(
+            "visual.score.updated",
+            action="mapping_updated",
+            mapping_id=updated.mapping_id,
+            revision=updated.revision,
+        )
+        return updated
+
+    def remove_music_mapping_rule(self, mapping_id: str) -> bool:
+        removed = self.music_intelligence.score.remove_mapping_rule(mapping_id)
+        if removed:
+            self.events.publish(
+                "visual.score.updated",
+                action="mapping_removed",
+                mapping_id=mapping_id,
+            )
+        return removed
+
     def add_music_mapping_rule(self, rule: MappingRule) -> str:
         self.music_intelligence.score.add_mapping_rule(rule)
         self.events.publish(
