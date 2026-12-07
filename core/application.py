@@ -1167,7 +1167,6 @@ class Application:
 
     @staticmethod
     def _visual_score_input_priority(
-        kind: str,
         record: MusicEvent | AudioObservation,
     ) -> int:
         """Protect authored and performer intent from high-rate observation pressure."""
@@ -1202,18 +1201,16 @@ class Application:
             if not isinstance(record, MusicEvent):
                 raise TypeError("Music score ingress requires a MusicEvent.")
             staged: MusicEvent | AudioObservation = MusicEvent.from_dict(record.to_dict())
-            record_id = staged.event_id
         elif selected_kind == "audio_observation":
             if not isinstance(record, AudioObservation):
                 raise TypeError("Audio score ingress requires an AudioObservation.")
             staged = AudioObservation.from_dict(record.to_dict())
-            record_id = staged.observation_id
         else:
             raise ValueError(
                 "Visual score input kind must be music_event or audio_observation."
             )
 
-        incoming_priority = self._visual_score_input_priority(selected_kind, staged)
+        incoming_priority = self._visual_score_input_priority(staged)
         dropped = False
         accepted = True
         queue_limit = MAX_PENDING_VISUAL_SCORE_INPUTS
@@ -1222,7 +1219,7 @@ class Application:
             queue = self._pending_visual_score_inputs
             if len(queue) >= queue_limit:
                 priorities = [
-                    self._visual_score_input_priority(existing_kind, existing_record)
+                    self._visual_score_input_priority(existing_record)
                     for existing_kind, existing_record in queue
                 ]
                 lowest_priority = min(priorities)
