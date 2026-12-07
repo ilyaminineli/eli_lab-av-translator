@@ -239,3 +239,19 @@ Windows Quality passed on commit `7ddb0598e9b7ac0d212e5e864418bdf4dd0a2fd8` (run
 4. Extend the existing timeline for declared fractional beat subdivisions if the music generator needs them; do not add a parallel scheduler.
 5. Complete downstream director/renderer consumption for motif activations and score cues under the dependent M7-C1/C4 contracts.
 6. Decide whether performance-seconds live scheduling belongs in a future extension of the existing timeline clock abstraction.
+
+
+## SONATA_expanded producer bridge — source integration
+
+The companion Sonic Pi repository now has a separate producer branch:
+`https://github.com/ilyaminineli/sonicpi_eli_lab/tree/feature/m7-c3-sonata-semantic-events`
+
+The patch `04_LIVE/SEULPIRLEAMBACY/SONATA_expanded.rb` emits additive `/eli_lab/v1/music/event` envelopes:
+- `section_enter` from the existing authored `sp_scene` transitions;
+- `phrase_enter` at the existing four-bar boundaries before bar 384.
+
+The bridge reuses the producer's existing session, mutex and sequence counter, while retaining all legacy transport, clock, scene, macro and cue routes. It does not invent motif IDs. The authored arrangement remains 92 BPM, 4/4 and 384 bars; no mid-song tempo change is present in the source.
+
+The expected source trace is 16 section-enter events and 95 phrase-enter events (bars 4 through 380). The AVTranslator branch contains a synthetic protocol fixture and `tests/test_sonata_semantic_trace.py` that validate route compatibility, event semantics, ordering and duplicate rejection. The fixture is explicitly not a raw Sonic Pi capture.
+
+The producer-specific run sheet is `docs/M7_C3_SONATA_REHEARSAL.md`. Full playback, raw OSC capture, tempo probe, live pause/resume/rewind, and operator/artistic review remain outstanding. **C3 rehearsal is not accepted** until that evidence is collected and reviewed.
