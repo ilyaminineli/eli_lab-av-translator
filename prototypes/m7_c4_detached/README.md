@@ -17,7 +17,7 @@ Requires Python 3.10+ and pytest. The implementation itself uses only the Python
 ## What it demonstrates
 
 - immutable CPU-only planning snapshots and authored VisualIntent;
-- a complete provisional seven-context schema for musical, audio observation, visual composition, perceptual, artist intent, runtime and memory-facing references;
+- a complete provisional seven-context schema for musical, audio observation, visual composition, perceptual, artist intent, runtime and bounded VisualMemoryContext references;
 - stable VisualObject/Layer pairing, motif/gesture/pattern/lineage references, explicit confidence/freshness and safety/runtime limits;
 - stable SHA-256 seed derivation, per-target reproducible PRNG streams and bounded deterministic candidate generation;
 - explicit `hold` candidate, including manual mode, weak-confidence and already-satisfied-target cases;
@@ -32,7 +32,7 @@ Requires Python 3.10+ and pytest. The implementation itself uses only the Python
 
 ## Current test result
 
-**50 focused prototype tests passed locally** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
+**52 focused prototype tests passed locally** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
 
 ## Deliberate limitations
 
