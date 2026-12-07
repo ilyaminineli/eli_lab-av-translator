@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from pathlib import Path
 
 from core.composition import Composition
 from core.music_intelligence import (
@@ -800,3 +801,27 @@ def test_audio_stale_fallback_reset_and_decay_use_declared_safe_clamp() -> None:
             assert mapped.value == pytest.approx(0.2)
         else:
             assert 0.2 < mapped.value < first.value
+
+def test_legacy_project_and_performance_set_fixtures_load_with_empty_visual_score() -> None:
+    fixtures = Path(__file__).parent / "fixtures"
+    legacy_project, _metadata = ProjectManager().load(
+        fixtures / "legacy_project_v2.eliav"
+    )
+    assert legacy_project.visual_score.mapping_rules == []
+    assert legacy_project.visual_score.cues == []
+
+    legacy_set = PerformanceSetStore.load(
+        fixtures / "legacy_performance_set_v1.eliset"
+    )
+    legacy_set_composition = Composition.from_dict(legacy_set["composition"])
+    assert legacy_set_composition.visual_score.mapping_rules == []
+    assert legacy_set_composition.visual_score.cues == []
+
+    for raw_scene in legacy_set.get("scenes", []):
+        scene = PerformanceScene(**raw_scene)
+        scene.normalize()
+        snapshot_composition = Composition.from_dict(
+            scene.snapshot["composition"]
+        )
+        assert snapshot_composition.visual_score.mapping_rules == []
+        assert snapshot_composition.visual_score.cues == []
