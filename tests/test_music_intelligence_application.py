@@ -434,3 +434,40 @@ def test_timeline_visual_cue_event_requires_only_a_bounded_score_reference() -> 
             event_type="visual_cue",
             payload={"score_id": "score-1"},
         )
+
+def test_performer_music_event_flows_through_mapping_and_overrides_automatic_window() -> None:
+    app, object_id = _app_with_target()
+    layer = app.composition.get_layer("mapped-object-layer")
+    app.automation._manual_layer_until[layer.id] = 10_000.0
+    override_calls: list[str] = []
+    app.notify_layer_manual_override = lambda layer_id: override_calls.append(layer_id)
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-performer-fade",
+            source_type="performer_event",
+            source_key="performer_cue",
+            source_classes=["performer"],
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="fade",
+            mode="event",
+            output_range=(0.0, 1.0),
+        )
+    )
+    event = MusicEvent(
+        event_id="performer-fade-event",
+        source_id="performer-midi",
+        source_class="performer",
+        event_type="performer_cue",
+        clock_domain="performance_monotonic",
+        timestamp_monotonic=1100.0,
+        payload={"value": 0.91},
+    )
+
+    cues = app.submit_music_event(event, now_monotonic=1100.01)
+
+    assert len(cues) == 1
+    assert app.performance_timeline.list_events() == []
+    assert layer.opacity == 0.91
+    assert override_calls == [layer.id]
