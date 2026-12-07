@@ -175,6 +175,16 @@ class OffscreenSurfaceLease:
 
         gui_thread_id = threading.get_ident()
         probe_context = None
+        screen = (
+            reference_context.screen()
+            if reference_context is not None and reference_context.isValid()
+            else None
+        )
+        if screen is None:
+            screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            raise RuntimeError("No Qt screen is available for the offscreen GL surface.")
+
         if reference_context is not None and reference_context.isValid():
             actual_format = reference_context.format()
         else:
@@ -183,6 +193,7 @@ class OffscreenSurfaceLease:
             requested.setVersion(3, 3)
             requested.setProfile(QSurfaceFormat.CoreProfile)
             probe_context = QOpenGLContext()
+            probe_context.setScreen(screen)
             probe_context.setFormat(requested)
             if not probe_context.create() or not probe_context.isValid():
                 raise RuntimeError(
@@ -202,7 +213,7 @@ class OffscreenSurfaceLease:
 
         surface = QOffscreenSurface()
         surface.setFormat(actual_format)
-        surface.setScreen(QGuiApplication.primaryScreen())
+        surface.setScreen(screen)
         surface.create()
         if probe_context is not None:
             probe_context.destroy()
