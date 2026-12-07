@@ -126,7 +126,9 @@ PerceptualRasterEvidence accepts at most a 64×64 downsampled luminance grid and
 
 The C2 model does not create a GL context or read a framebuffer itself. A future adapter may supply a copied, downsampled CPU grid from an already-owned output/preview capture path. It must use an explicitly selected output profile, retain the sampling method/source and capture timestamp, avoid blocking the render thread, cap dimensions/sample count, pass confidence supplied by the measurement adapter, and discard stale frames. It must not retain the full render image in planning context.
 
-Until that adapter is implemented and accepted, raster tests use deterministic fixtures. No claim is made that current live rendering is already sampled by C2.
+The pure `sample_rgba_frame()` helper converts an already-copied, display-composited RGBA8 buffer into bounded linear-luminance and optional temporal-difference samples. It requires the source ID, timestamp and confidence from the caller, and owns no capture API, queue, timer, GL context or render-thread callback. The output owner remains responsible for copying the intended preview/projector frame and calling the helper away from the render thread.
+
+Until that output-owned capture adapter is integrated and accepted, raster tests use deterministic byte fixtures. No claim is made that current live rendering is already sampled by C2.
 
 ## 5. Artist-authored PerceptualTargetProfile
 
@@ -178,7 +180,7 @@ The focused suite in tests/test_perceptual_intelligence.py covers:
 - union coverage, overlapping area and negative space;
 - authored visual role distribution;
 - invisible/offscreen exclusion and object identity;
-- raster-backed luminance, contrast, edge, texture and motion;
+- raster-backed luminance, contrast, edge, texture and motion, including bounded RGBA8 conversion and temporal-difference sampling;
 - output-specific text safe regions and text proxies;
 - no fabrication of safe-region results when profile data is absent;
 - schema round-trip, method/source/freshness/evidence;
@@ -206,7 +208,8 @@ The repository Windows Quality workflow compiles the repository, runs Ruff on th
 - [x] Deterministic geometry/raster baseline fixtures cover 4:3, 16:9 and ultrawide output resolutions.
 - [x] Author three example profiles: sparse breakdown, dense peak/controlled overload, and text-heavy/archive-reading scene (`examples/perceptual-target-profiles.json`).
 - [ ] Verify safe-region behaviour on preview and physical output profiles.
-- [ ] Add a representative raster sampling adapter owned by existing render/output services, with frame-time/resource budget and no render-thread blocking.
+- [x] Add a pure bounded CPU RGBA8-to-raster evidence conversion helper with explicit source, timestamp and confidence.
+- [ ] Integrate frame copying and sampling through the existing output/render owner, with measured frame-time/resource budget and no render-thread blocking.
 - [ ] Compare proxy estimates with actual frame captures and independent human review; calibrate confidence and method labels.
 - [ ] Run hold versus subtraction and density increase versus hold scenarios with a representative Anchor/FragmentField score.
 - [ ] Confirm no C2 estimate overrides C1 locks, freezes, performer overrides or safety constraints.
