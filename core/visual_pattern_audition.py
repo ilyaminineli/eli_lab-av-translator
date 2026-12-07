@@ -209,8 +209,6 @@ class VisualPatternAuditionService:
             raise PermissionError(
                 f"Cannot restore audition state because Layer {layer_id!r} is locked."
             )
-        if self.on_manual_override is not None:
-            self.on_manual_override(layer_id, set(state.restore_values))
         restore_changes: dict[str, object] = {}
         preserved_fields: list[str] = []
         for field_name, baseline in state.restore_values.items():
@@ -224,12 +222,29 @@ class VisualPatternAuditionService:
         if restore_changes:
             if self.on_manual_override is not None:
                 self.on_manual_override(layer_id, set(restore_changes))
-            restored = self.layer_manager.update_layer(
+                # The override callback can restore a temporary automation
+                # baseline and replace the Layer. Recheck before applying undo.
+                layer = self.composition.get_layer(layer_id)
+                if layer is None:
+                    raise KeyError(
+                        f"Audition target Layer was removed during restore: {layer_id}"
+                    )
+                if layer.locked:
+                    raise PermissionError(
+                        f"Cannot restore audition state because Layer {layer_id!r} is locked."
+                    )
+                for field_name in tuple(restore_changes):
+                    expected = state.expected_values.get(field_name)
+                    if getattr(layer, field_name) != expected:
+                        restore_changes.pop(field_name)
+                        preserved_fields.append(field_name)
+            if restore_changes:
+                restored = self.layer_manager.update_layer(
                 layer_id,
                 operation="pattern_audition_restore",
                 respect_lock=True,
-                **restore_changes,
-            )
+                    **restore_changes,
+                )
         state.restore_values.clear()
         state.expected_values.clear()
         state.active_layer_id = None
