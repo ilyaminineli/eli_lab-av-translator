@@ -1,6 +1,6 @@
 # M7-C3 — Music Intelligence and Visual Score Inputs
 
-**Status:** implementation foundation on `m7-c3-music-intelligence-visual-score-inputs`; acceptance remains open pending Windows Quality and representative rehearsal evaluation.
+**Status:** implementation and automated Windows Quality verified on `m7-c3-music-intelligence-visual-score-inputs`; external acceptance remains open pending the companion SONATA producer extension, representative IDM evaluation and downstream C1/C4 renderer integration.
 
 ## Governing reading and audit result
 
@@ -53,6 +53,8 @@ The JSON Schemas document the interoperable shape; runtime validation in the Pyt
 ### MusicEvent
 
 Every semantic event JSON received on the SONATA route must explicitly provide `event_id`, `source_id`, `source_class`, `event_kind`, `payload`, `clock_domain`, `confidence`, `provenance`, `duplicate_policy`, `replay_policy` and `schema_version`. The receiver stamps the host-local monotonic timestamp; a remote sender's monotonic value is not trusted. Legacy persisted VisualScore decoding remains a separate migration path.
+
+The SONATA JSON ingress requires the complete producer contract: `event_id`, `source_id`, `source_class`, `event_kind`, `payload`, explicit `clock_domain`, `confidence`, `provenance`, `duplicate_policy`, `replay_policy` and `schema_version`. Clock-specific positions are required conditionally. Host-monotonic receipt timestamps are stamped by AVTranslator and are not trusted from remote producers. Legacy persisted-score decoding remains a migration path, separate from strict external JSON ingress.
 
 Every semantic event carries:
 
@@ -222,23 +224,24 @@ The branch adds focused tests for:
 - Section, phrase, motif, pattern, tempo, pause, resume, rewind, duplicate and stale event fixtures.
 - Clock/data validation, bounded JSON and malformed OSC payload rejection.
 - Existing SONATA legacy route compatibility.
-- Motif-entry activation through the Application and PerformanceTimeline.
+- Motif-entry activation through the Application and PerformanceTimeline; matching motif-exit deactivation and live-audio/semantic-source separation.
 - Inferred-hypothesis review and explicit mapping opt-in.
 - Mapping units/ranges/safety, priority/conflicts, stale audio and manual override.
 - Tempo re-anchoring, pause/resume and deterministic per-pass replay.
 - VisualScore round-trip and missing-score legacy project defaults.
 - Duplicate embedded semantic event IDs on the existing timeline.
 
-Windows Quality passed on commit `7ddb0598e9b7ac0d212e5e864418bdf4dd0a2fd8` (run #1298): Python compilation, Ruff, all 148 unit/regression tests, Japanese font preparation, typography rendering and artifact upload succeeded. This verifies the tested branch head; subsequent commits require a fresh run. A software test pass is not a sustained live-rehearsal, machine-performance or venue safety certification.
+Windows Quality passed on commit `1b89b71c6d27baecceed92fd662c978520e6e6be` (run #1372): Python compilation, Ruff, all 153 unit/regression tests, Japanese font preparation, typography rendering and artifact upload succeeded. The follow-up changes after that run were documentation-only. A software test pass is not a sustained live-rehearsal, machine-performance or venue safety certification.
 
 ### Explicit remaining work
 
-1. Keep Windows Quality green on subsequent branch commits; the 7 December 2026 run #1298 passed all 148 tests and the typography proof.
-2. Validate the actual SONATA producer contract and one full rehearsal trace, including tempo change, pause/resume, rewind, duplicate and stale delivery. Preserve the raw OSC capture and the corresponding accepted event/timeline trace.
-3. Run a licensed IDM corpus evaluation before adding an offline analysis dependency.
-4. Extend the existing timeline for declared fractional beat subdivisions if the music generator needs them; do not add a parallel scheduler.
-5. Complete downstream director/renderer consumption for motif activations and score cues under the dependent M7-C1/C4 contracts.
-6. Decide whether performance-seconds live scheduling belongs in a future extension of the existing timeline clock abstraction.
+1. Keep Windows Quality green on subsequent branch commits; run #1372 passed all 153 tests and the typography proof on 7 December 2026.
+2. Extend the separate Sonic Pi companion patch `04_LIVE/SEULPIRLEAMBACY/SONATA_expanded.rb` to emit the new semantic route at explicitly authored section/phrase positions. The audited producer currently sends legacy routes only; the checked-in semantic trace fixture is synthetic, not a live capture.
+3. Validate the actual SONATA producer contract and one full rehearsal trace, including tempo change, pause/resume, rewind, duplicate and stale delivery. Preserve the raw OSC capture and the corresponding accepted event/timeline trace.
+4. Run a licensed IDM corpus evaluation before adding an offline analysis dependency.
+5. Extend the existing timeline for declared fractional beat subdivisions if the music generator needs them; do not add a parallel scheduler.
+6. Complete downstream director/renderer consumption for motif activations and score cues under the dependent M7-C1/C4 contracts.
+7. Decide whether performance-seconds live scheduling belongs in a future extension of the existing timeline clock abstraction.
 
 
 ## SONATA_expanded producer bridge — source integration
