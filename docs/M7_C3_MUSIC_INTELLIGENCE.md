@@ -69,7 +69,7 @@ A `transport_rewind` event must use `never`; allowing a rewind command to replay
 
 Offline analysis writes `OfflineHypothesis` records into a separate hypothesis collection. A hypothesis includes its event kind, editable payload, evidence, provider provenance, confidence, clock position and status (`pending`, `accepted`, `rejected`).
 
-Only pending hypotheses are editable. Accepted and rejected decisions are terminal. Only an explicitly accepted hypothesis can be promoted into the event stream; the promoted event remains classified as `offline_inferred_hypothesis`. A mapping rule must explicitly set `allow_inferred=true` before such an event can drive a target.
+Only pending hypotheses are editable. Accepted and rejected decisions are terminal. A provider batch is validated atomically and copied into the review queue with provider ID and preparation provenance; it cannot partially mutate the score or promote a candidate. Only an explicitly accepted hypothesis can be promoted into the event stream; the promoted event remains classified as `offline_inferred_hypothesis`. A mapping rule must explicitly set `allow_inferred=true` before such an event can drive a target.
 
 The review panel exposes hypothesis provenance, confidence and timing, and supports inspect/edit/accept/reject. It does not disguise an inference as a supplied fact.
 
@@ -112,7 +112,7 @@ Immediate events execute on receipt. `performance_seconds` events are validated 
 
 Semantic tempo-change messages update `InternalTransport` and, when Sonic Pi is the active clock, compute the current bar/beat before rebasing the existing external clock anchor at the new beat duration. Musical score position therefore remains stable across the tempo update.
 
-Pause captures the current external position and disables clock advancement; resume restores that position and derives the new anchor from the existing tempo. Rewind advances the music replay pass and rewinds the existing transport/timeline state. No second transport, clock, event queue or scheduler is introduced.
+Pause is an immediate command that captures the current external or internal position and disables clock advancement; resume is also immediate and restores that position using the existing tempo. If the external clock is paused before its first bar message, the armed timeline cursor or declared anchor is retained. Rewind advances the music replay pass and rewinds the existing transport/timeline state. No second transport, clock, event queue or scheduler is introduced.
 
 ## MappingRule and bounded dispatch
 
@@ -124,7 +124,7 @@ A `MappingRule` declares:
 - Source and target units, input/output ranges and safety bounds.
 - Mode: `trigger`, `linear` or `gate`.
 - Clock domain, latency budget, smoothing interval, priority and conflict policy.
-- Explicit permission for accepted inferred events.
+- A minimum-confidence threshold and explicit permission for accepted inferred events.
 
 Conflict policies are `highest_priority`, `last_wins`, `reject` and `manual_override`. Multiple rules for one target resolve deterministically; reject wins over an ambiguous mixed policy, and operator overrides suppress automatic results. Audio rules support linear/gate numeric modulation only.
 
