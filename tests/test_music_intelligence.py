@@ -8,7 +8,6 @@ import pytest
 from core.application import Application
 from core.composition import Composition
 from core.event_bus import EventBus
-from core.offline_music_analysis import FeatureNoveltyHypothesisProvider
 from core.music_intelligence import (
     MappingRule,
     MusicEvent,
@@ -16,6 +15,7 @@ from core.music_intelligence import (
     OfflineHypothesis,
     VisualScore,
 )
+from core.offline_music_analysis import FeatureNoveltyHypothesisProvider
 from core.osc_protocol import OSCProtocolAdapter
 from core.performance_control import PerformanceControlState
 from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
