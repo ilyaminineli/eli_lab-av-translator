@@ -118,8 +118,12 @@ def _identifier(value: object, field_name: str, maximum: int = 128) -> str:
 
 
 def _sanitize_json_value(value: object, depth: int = 0) -> object:
-    """Copy a small JSON-safe payload and reject objects/oversized structures."""
-    if depth > 3:
+    """Copy a small JSON-safe payload and reject objects/oversized structures.
+
+    The extra level accommodates a VisualEvent nested in a timeline event whose
+    own payload contains a bounded two-value transform target.
+    """
+    if depth > 4:
         raise ValueError("Timeline event payload is nested too deeply.")
     if value is None or isinstance(value, (str, bool, int)):
         if isinstance(value, str) and len(value) > 1024:
