@@ -805,6 +805,7 @@ class Compositor:
         self.layer_feedback = LayerFeedbackBank(context)
         self._layer_history_reset_generations: dict[str, int] = {}
         self._layer_feedback_failures: set[str] = set()
+        self._layer_feedback_capacity_warnings: set[str] = set()
         self._render_frame_index = 0
         self.particle_systems: dict[str, ParticleSystem2] = {}
         self.particle_system_last_active: dict[str, float] = {}
@@ -838,6 +839,9 @@ class Compositor:
             if texture is not None:
                 invalidated_layers = self.layer_feedback.invalidate_source(texture)
                 self._layer_feedback_failures.difference_update(invalidated_layers)
+                self._layer_feedback_capacity_warnings.difference_update(
+                    invalidated_layers
+                )
                 texture.release()
             texture = self.ctx.texture(
                 (width, height),
@@ -1005,6 +1009,7 @@ class Compositor:
             if stale_layer_id not in active_temporal_ids:
                 self._layer_history_reset_generations.pop(stale_layer_id, None)
                 self._layer_feedback_failures.discard(stale_layer_id)
+                self._layer_feedback_capacity_warnings.discard(stale_layer_id)
 
         active_particle_ids: set[str] = set()
         particle_outputs: dict[str, moderngl.Texture] = {}
@@ -1376,10 +1381,15 @@ class Compositor:
                         layer.id, layer_texture, float(self._render_frame_index)
                     )
                     if not recorded:
-                        raise RuntimeError(
-                            "Layer feedback history rejected the frame because "
-                            "its Layer or GPU memory cap was reached."
-                        )
+                        if layer.id not in self._layer_feedback_capacity_warnings:
+                            _LOG.warning(
+                                "Layer feedback is temporarily unavailable for %s "
+                                "because the per-output history capacity is full.",
+                                layer.name,
+                            )
+                        self._layer_feedback_capacity_warnings.add(layer.id)
+                    else:
+                        self._layer_feedback_capacity_warnings.discard(layer.id)
                 except Exception:
                     self._layer_feedback_failures.add(layer.id)
                     self.layer_feedback.reset(layer.id)
@@ -1421,6 +1431,7 @@ class Compositor:
         if texture is not None:
             invalidated_layers = self.layer_feedback.invalidate_source(texture)
             self._layer_feedback_failures.difference_update(invalidated_layers)
+            self._layer_feedback_capacity_warnings.difference_update(invalidated_layers)
             texture.release()
 
     def _release_targets(self) -> None:
@@ -1463,6 +1474,7 @@ class Compositor:
         self.layer_feedback.release()
         self._layer_history_reset_generations.clear()
         self._layer_feedback_failures.clear()
+        self._layer_feedback_capacity_warnings.clear()
         self._render_frame_index = 0
         self._release_targets()
         self.feedback_engine.release()
