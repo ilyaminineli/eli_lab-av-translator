@@ -1279,6 +1279,7 @@ class MusicIntelligenceService:
             self.manual_overrides.discard(key)
 
     def begin_pass(self) -> int:
+        self._smoothing_state.clear()
         """Advance the replay pass; per-pass events become eligible once again."""
         self._pass_index += 1
         self._executed_this_pass.clear()
