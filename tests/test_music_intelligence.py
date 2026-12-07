@@ -636,6 +636,51 @@ def test_tempo_change_keeps_external_bar_and_beat_position_aligned() -> None:
     assert app._external_timeline_position(101.75) == (5, 3)
 
 
+def test_paused_timeline_cursor_rejects_late_events_and_executes_current_beat() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.performance_timeline = PerformanceTimeline()
+    app.performance_timeline.arm(
+        current_bar=5,
+        current_beat=2,
+        transport_running=True,
+    )
+    app.performance_timeline.current_bar = 5
+    app.performance_timeline.current_beat = 2
+    app.performance_control = PerformanceControlState(
+        bpm=120.0,
+        beats_per_bar=4,
+        transport_running=False,
+        transport_paused=True,
+    )
+    app.transport = InternalTransport(bpm=120.0)
+    app.composition = Composition()
+    app._external_clock_bar_at = None
+    app._external_clock_paused_position = None
+    app._timeline_external_anchor_bar = 1
+
+    late = music_event(
+        event_id="paused-late",
+        musical_time={"bar": 4, "beat": 4},
+    )
+    app.music_intelligence.ingest(late, received_at=300.0, now=300.0)
+    with pytest.raises(ValueError, match="Late music event"):
+        app._receive_music_event(late)
+
+    on_cursor = music_event(
+        event_id="paused-current",
+        musical_time={"bar": 5, "beat": 2},
+    )
+    app.music_intelligence.ingest(on_cursor, received_at=301.0, now=301.0)
+    app.music_intelligence.add_mapping_rule(motif_mapping())
+    app.composition.add_visual_motif(
+        VisualMotif(motif_id="motif-alpha", name="Alpha", family="contour")
+    )
+    app._receive_music_event(on_cursor)
+    assert app.music_intelligence.active_motif_id == "motif-alpha"
+
+
 def test_pause_and_resume_preserve_external_bar_beat_position() -> None:
     app = Application.__new__(Application)
     app.events = EventBus()
