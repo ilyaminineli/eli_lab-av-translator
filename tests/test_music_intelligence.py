@@ -11,6 +11,7 @@ from core.application import Application
 from core.composition import Composition
 from core.event_bus import EventBus
 from core.music_intelligence import (
+    AudioObservation,
     MappingRule,
     MusicEvent,
     MusicIntelligenceService,
@@ -148,6 +149,7 @@ def test_versioned_json_schemas_track_python_dataclass_fields() -> None:
         ("offline-hypothesis-v1.schema.json", OfflineHypothesis),
         ("mapping-rule-v1.schema.json", MappingRule),
         ("visual-score-v1.schema.json", VisualScore),
+        ("audio-observation-v1.schema.json", AudioObservation),
     )
     for file_name, model in contracts:
         schema = json.loads((schema_dir / file_name).read_text(encoding="utf-8"))
@@ -676,7 +678,8 @@ def test_feature_novelty_provider_supports_performance_seconds_without_fabricati
     assert len(hypotheses) == 1
     assert hypotheses[0].clock_domain == "performance_seconds"
     assert hypotheses[0].musical_time == {}
-    assert hypotheses[0].payload["performance_time_seconds"] == 4.0
+    assert hypotheses[0].performance_time_seconds == 4.0
+    assert "performance_time_seconds" not in hypotheses[0].payload
 
 
 def test_feature_novelty_provider_accepts_explicit_non_four_beats_per_bar() -> None:
@@ -1727,3 +1730,115 @@ def test_rewind_rearms_timeline_and_per_pass_music_events() -> None:
     assert app._timeline_external_anchor_bar == 1
     assert app.music_intelligence.snapshot()["pass_index"] == 1
     assert app._external_timeline_position(100.0) == (1, 1)
+
+
+def test_legacy_performance_seconds_payload_migrates_to_typed_hypothesis_field() -> None:
+    legacy = OfflineHypothesis.from_dict(
+        {
+            "hypothesis_id": "legacy-performance-clock",
+            "event_kind": "phrase_enter",
+            "payload": {
+                "phrase_id": "phrase-legacy",
+                "performance_time_seconds": 17.5,
+            },
+            "clock_domain": "performance_seconds",
+            "musical_time": {},
+            "status": "pending",
+        }
+    )
+    assert legacy.performance_time_seconds == 17.5
+    assert "performance_time_seconds" not in legacy.payload
+    legacy.set_status if hasattr(legacy, "set_status") else None
+
+
+def test_audio_observation_metadata_preserves_unknown_confidence_and_feature_provenance() -> None:
+    observation = AudioObservation(
+        source_id="capture-device-01",
+        monotonic_timestamp_seconds=50.0,
+        features={"audio.rms": 0.5, "audio.onset": 0.3},
+        analysis_window_seconds=0.25,
+        confidence=None,
+        feature_confidence={"audio.rms": 0.72},
+        provenance={"capture_source": "loopback", "analyser": "rms-onset-v1"},
+    )
+    observation.normalize()
+    assert observation.source_class == "live_audio_observation"
+    assert observation.clock_domain == "monotonic"
+    assert observation.analysis_window_seconds == 0.25
+    assert observation.confidence is None
+    assert observation.feature_confidence == {"audio.rms": 0.72}
+    assert observation.provenance["capture_source"] == "loopback"
+
+    with pytest.raises(ValueError, match="monotonic"):
+        AudioObservation(
+            source_id="capture-device-01",
+            monotonic_timestamp_seconds=50.0,
+            features={"audio.rms": 0.5},
+            clock_domain="bar_beat",
+        ).normalize()
+
+
+def test_audio_mapping_uses_measured_confidence_and_respects_threshold() -> None:
+    service = MusicIntelligenceService()
+    service.add_mapping_rule(
+        MappingRule(
+            rule_id="high-confidence-only",
+            source_kind="audio_feature",
+            target_kind="visual_parameter",
+            target_id="master.brightness",
+            source_unit="normalized_amplitude",
+            target_unit="normalized_parameter",
+            feature_id="audio.rms",
+            minimum_confidence=0.7,
+            clock_domain="immediate",
+            latency_ms=500.0,
+        )
+    )
+    low = service.update_audio_observation(
+        {"audio.rms": 0.6},
+        source_id="live-capture",
+        timestamp=80.0,
+        confidence=0.5,
+        feature_confidence={"audio.rms": 0.55},
+        provenance={"device": "loopback"},
+    )
+    assert low.fresh(80.1)
+    assert service.apply_audio_mappings(now=80.1) == []
+
+    service.update_audio_observation(
+        {"audio.rms": 0.6},
+        source_id="live-capture",
+        timestamp=81.0,
+        confidence=0.9,
+        feature_confidence={"audio.rms": 0.82},
+        provenance={"device": "loopback"},
+    )
+    results = service.apply_audio_mappings(now=81.1)
+    assert len(results) == 1
+    assert results[0].confidence == pytest.approx(0.82)
+    assert results[0].source_class == "live_audio_observation"
+
+
+def test_audio_mapping_does_not_invent_full_confidence_when_unspecified() -> None:
+    service = MusicIntelligenceService()
+    service.add_mapping_rule(
+        MappingRule(
+            rule_id="unknown-confidence-allowed",
+            source_kind="audio_feature",
+            target_kind="visual_parameter",
+            target_id="master.contrast",
+            source_unit="normalized_activity",
+            target_unit="normalized_parameter",
+            feature_id="audio.onset",
+            minimum_confidence=0.0,
+            clock_domain="immediate",
+            latency_ms=500.0,
+        )
+    )
+    service.update_audio_observation(
+        {"audio.onset": 0.4},
+        timestamp=90.0,
+    )
+    results = service.apply_audio_mappings(now=90.1)
+    assert len(results) == 1
+    assert results[0].confidence == 0.0
