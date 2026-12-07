@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import json
 import platform
 import statistics
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -14,11 +14,15 @@ import moderngl
 
 from rendering.compositor import (
     _COMPOSITE_FRAG,
+)
+from rendering.compositor import (
     _VERTEX_SHADER as COMPOSITE_VERTEX_SHADER,
 )
 from rendering.layer_feedback import LayerFeedbackBank
 from rendering.spatial import (
     _FRAGMENT_SHADER as SPATIAL_FRAGMENT_SHADER,
+)
+from rendering.spatial import (
     _VERTEX_SHADER as SPATIAL_VERTEX_SHADER,
 )
 
