@@ -710,6 +710,14 @@ def test_visual_score_ingress_queue_is_bounded_and_reports_dropped_inputs() -> N
     app._visual_input_lock = Lock()
     app._pending_visual_score_inputs = deque()
     app._dropped_visual_score_inputs = 0
+    published: list[tuple[str, dict[str, object]]] = []
+    original_publish = app.events.publish
+
+    def capture_publish(event_type: str, **payload: object) -> None:
+        published.append((event_type, payload))
+        original_publish(event_type, **payload)
+
+    app.events.publish = capture_publish
     for index in range(MAX_PENDING_VISUAL_SCORE_INPUTS + 3):
         app._enqueue_visual_score_input(
             "music_event",
@@ -727,8 +735,9 @@ def test_visual_score_ingress_queue_is_bounded_and_reports_dropped_inputs() -> N
     assert app._dropped_visual_score_inputs == 3
     assert app.drain_pending_visual_score_inputs(max_items=1) == 1
     overflow_events = [
-        event for event in app.events.history
-        if event.event_type == "visual.score.input_overflow"
+        payload
+        for event_type, payload in published
+        if event_type == "visual.score.input_overflow"
     ]
     assert overflow_events
-    assert overflow_events[-1].payload["dropped_count"] == 3
+    assert overflow_events[-1]["dropped_count"] == 3
