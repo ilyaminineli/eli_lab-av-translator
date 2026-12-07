@@ -755,3 +755,48 @@ def test_timeline_pause_resume_does_not_duplicate_mapped_cue_and_rewind_replays(
     timeline.arm(current_bar=12, current_beat=3, transport_running=True)
     replayed = timeline.tick(12, 4, 4)
     assert len(replayed) == 1
+
+def test_audio_stale_fallback_reset_and_decay_use_declared_safe_clamp() -> None:
+    for behavior in ("reset_to_default", "decay_to_safe"):
+        score = VisualScore()
+        score.add_mapping_rule(
+            MappingRule(
+                mapping_id=f"mapping-stale-{behavior}",
+                source_type="audio_observation",
+                source_key="rms",
+                target_id="object-anchor",
+                action="fade",
+                mode="continuous",
+                input_range=(0.0, 1.0),
+                output_range=(0.1, 0.9),
+                safety_clamp=(0.2, 0.8),
+                maximum_latency_ms=100,
+                stale_after_seconds=0.2,
+                missing_data_behavior=behavior,
+                update_rate_hz=10.0,
+            )
+        )
+        engine = MusicIntelligenceEngine(score)
+        fresh = AudioObservation(
+            observation_id=f"fresh-{behavior}",
+            source_id="loopback",
+            feature="rms",
+            timestamp_monotonic=30.0,
+            value=1.0,
+        )
+        first = engine.process_audio_observation(fresh, now_monotonic=30.01)[0]
+        assert first.value == pytest.approx(0.8)
+
+        stale = AudioObservation(
+            observation_id=f"stale-{behavior}",
+            source_id="loopback",
+            feature="rms",
+            timestamp_monotonic=30.5,
+            value=0.1,
+        )
+        mapped = engine.process_audio_observation(stale, now_monotonic=31.0)[0]
+        assert mapped.payload["stale_input"] is True
+        if behavior == "reset_to_default":
+            assert mapped.value == pytest.approx(0.2)
+        else:
+            assert 0.2 < mapped.value < first.value
