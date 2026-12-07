@@ -18,8 +18,10 @@ from core.music_intelligence import (
     MusicIntelligenceEngine,
     VisualCue,
 )
-from core.performance_timeline import PerformanceTimeline
-from core.visual_audition import build_visual_pattern_audition
+from core.performance_timeline import (
+    PerformanceTimeline,
+    PerformanceTimelineEvent,
+)
 from core.visual_grammar import MotionGesture, VisualPattern, VisualPatternStep
 from core.visual_mutation_adapter import VisualMutationAdapter
 
@@ -95,7 +97,7 @@ def test_application_schedules_authored_music_cue_on_existing_timeline_and_execu
     assert app.composition.get_layer("mapped-object-layer").visible is True
 
 
-def test_application_applies_audio_observation_immediately_through_shared_mutation_adapter() -> None:
+def test_application_applies_audio_observation_immediately_through_shared_mutation_adapter():
     app, object_id = _app_with_target()
     app.add_music_mapping_rule(
         MappingRule(
