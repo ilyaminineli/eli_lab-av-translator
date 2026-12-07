@@ -6,6 +6,7 @@ import pytest
 from core.perceptual_intelligence import (
     NormalizedRect,
     OutputProfile,
+    PerceptualContext,
     PerceptualMetricEstimate,
     PerceptualMetricTarget,
     PerceptualObjectSample,
@@ -17,7 +18,6 @@ from core.perceptual_intelligence import (
     compare_perceptual_candidate,
     estimate_perceptual_context,
     transformed_layer_bounds,
-    PerceptualContext,
 )
 
 
@@ -147,7 +147,11 @@ def test_object_salience_proxy_keeps_correct_object_identity_after_clipping():
     snapshot = _snapshot(
         [
             _object("outside", role="foreground", bounds=NormalizedRect(3, 3, 0.2, 0.2)),
-            _object("small-background", role="background", bounds=NormalizedRect(0.1, 0.1, 0.1, 0.1)),
+            _object(
+                "small-background",
+                role="background",
+                bounds=NormalizedRect(0.1, 0.1, 0.1, 0.1),
+            ),
             _object("large-anchor", role="foreground", bounds=NormalizedRect(0.2, 0.2, 0.6, 0.6)),
         ]
     )
