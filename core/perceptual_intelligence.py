@@ -1177,3 +1177,111 @@ def assess_perceptual_targets(
         missing_metrics=tuple(missing),
         blockers=tuple(blockers),
     )
+
+
+@dataclass(frozen=True)
+class PerceptualMetricDelta:
+    metric_id: str
+    before_value: float
+    after_value: float
+    before_fit: float
+    after_fit: float
+    value_delta: float
+    fit_delta: float
+    before_within_preferred_range: bool
+    after_within_preferred_range: bool
+    hard_constraint_introduced: bool
+    hard_constraint_resolved: bool
+
+
+@dataclass(frozen=True)
+class PerceptualCandidateComparison:
+    candidate_id: str
+    profile_id: str
+    before_revision: int
+    after_revision: int
+    metric_deltas: tuple[PerceptualMetricDelta, ...]
+    missing_before: tuple[str, ...]
+    missing_after: tuple[str, ...]
+    new_hard_blockers: tuple[str, ...]
+    resolved_hard_blockers: tuple[str, ...]
+
+    @property
+    def improved_metrics(self) -> tuple[str, ...]:
+        return tuple(
+            item.metric_id for item in self.metric_deltas if item.fit_delta > 1e-9
+        )
+
+    @property
+    def degraded_metrics(self) -> tuple[str, ...]:
+        return tuple(
+            item.metric_id for item in self.metric_deltas if item.fit_delta < -1e-9
+        )
+
+    @property
+    def no_new_hard_blockers(self) -> bool:
+        return not self.new_hard_blockers
+
+    # Deliberately no total_score or universal quality scalar exists here.
+
+
+def compare_perceptual_candidate(
+    candidate_id: str,
+    before: PerceptualContext,
+    after: PerceptualContext,
+    profile: PerceptualTargetProfile,
+    *,
+    now_monotonic_seconds: float,
+) -> PerceptualCandidateComparison:
+    """Compare a candidate's per-metric target fit without collapsing trade-offs."""
+    identity = _identifier(candidate_id, "Perceptual candidate ID")
+    before_assessment = assess_perceptual_targets(
+        before, profile, now_monotonic_seconds=now_monotonic_seconds
+    )
+    after_assessment = assess_perceptual_targets(
+        after, profile, now_monotonic_seconds=now_monotonic_seconds
+    )
+    before_fits = {
+        item.metric_id: item for item in before_assessment.metric_fits
+    }
+    after_fits = {
+        item.metric_id: item for item in after_assessment.metric_fits
+    }
+    deltas: list[PerceptualMetricDelta] = []
+    for target in profile.targets:
+        old = before_fits.get(target.metric_id)
+        new = after_fits.get(target.metric_id)
+        if old is None or new is None:
+            continue
+        deltas.append(
+            PerceptualMetricDelta(
+                metric_id=target.metric_id,
+                before_value=old.estimate_value,
+                after_value=new.estimate_value,
+                before_fit=old.fit,
+                after_fit=new.fit,
+                value_delta=new.estimate_value - old.estimate_value,
+                fit_delta=new.fit - old.fit,
+                before_within_preferred_range=old.within_preferred_range,
+                after_within_preferred_range=new.within_preferred_range,
+                hard_constraint_introduced=(
+                    not old.hard_constraint_violated and new.hard_constraint_violated
+                ),
+                hard_constraint_resolved=(
+                    old.hard_constraint_violated and not new.hard_constraint_violated
+                ),
+            )
+        )
+    before_blockers = set(before_assessment.blockers)
+    after_blockers = set(after_assessment.blockers)
+    return PerceptualCandidateComparison(
+        candidate_id=identity,
+        profile_id=profile.profile_id,
+        before_revision=before.composition_revision,
+        after_revision=after.composition_revision,
+        metric_deltas=tuple(deltas),
+        missing_before=before_assessment.missing_metrics,
+        missing_after=after_assessment.missing_metrics,
+        new_hard_blockers=tuple(sorted(after_blockers - before_blockers)),
+        resolved_hard_blockers=tuple(sorted(before_blockers - after_blockers)),
+    )
