@@ -161,10 +161,16 @@ class VisualGrammarPanel(QWidget):
         self.step_combo.blockSignals(True)
         self.step_combo.clear()
         pattern_id = self.pattern_combo.currentData()
-        pattern = self.application.composition.get_visual_pattern(pattern_id) if pattern_id else None
+        pattern = (
+            self.application.composition.get_visual_pattern(pattern_id)
+            if pattern_id
+            else None
+        )
         if pattern is not None:
             for step in pattern.steps:
-                gesture = self.application.composition.get_motion_gesture(step.gesture_id)
+                gesture = self.application.composition.get_motion_gesture(
+                    step.gesture_id
+                )
                 label = gesture.name if gesture is not None else step.gesture_id
                 self.step_combo.addItem(
                     f"{label} · {step.start_fraction:.2f}/{step.duration_fraction:.2f}",
@@ -212,7 +218,9 @@ class VisualGrammarPanel(QWidget):
                     "layer": layer.to_dict(),
                     "visual_object": visual_object.to_dict(),
                     "motif_definition_resolved": (
-                        composition.get_visual_motif(visual_object.lineage.motif_id) is not None
+                        composition.get_visual_motif(
+                            visual_object.lineage.motif_id
+                        ) is not None
                         if visual_object.lineage.motif_id else False
                     ),
                 }
@@ -234,14 +242,22 @@ class VisualGrammarPanel(QWidget):
             ),
             "performer_controls": (
                 {
-                    "enabled": self.application.visual_pattern_audition.state(pattern_id).enabled,
-                    "hold": self.application.visual_pattern_audition.state(pattern_id).hold,
-                    "frozen": self.application.visual_pattern_audition.state(pattern_id).frozen,
+                    "enabled": self.application.visual_pattern_audition.state(
+                        pattern_id
+                    ).enabled,
+                    "hold": self.application.visual_pattern_audition.state(
+                        pattern_id
+                    ).hold,
+                    "frozen": self.application.visual_pattern_audition.state(
+                        pattern_id
+                    ).frozen,
                 }
                 if pattern else None
             ),
         }
-        self.details.setPlainText(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+        self.details.setPlainText(
+            json.dumps(data, indent=2, ensure_ascii=False, default=str)
+        )
 
     def _selected(self) -> tuple[str | None, str | None, str | None, str | None]:
         return (
@@ -287,14 +303,22 @@ class VisualGrammarPanel(QWidget):
             return
         try:
             restored = self.application.visual_pattern_audition.cancel(pattern_id)
-            self.status.setText("Audition restored." if restored else "No audition state to restore.")
+            self.status.setText(
+                "Audition restored."
+                if restored
+                else "No audition state to restore."
+            )
         except Exception as exc:
             self.status.setText(f"Restore blocked: {exc}")
         self._refresh_details()
 
     def _selected_source_layer(self):
         _, object_id, _, _ = self._selected()
-        visual_object = self.application.composition.get_visual_object(object_id) if object_id else None
+        visual_object = (
+            self.application.composition.get_visual_object(object_id)
+            if object_id
+            else None
+        )
         if visual_object is None:
             raise ValueError("Choose a live VisualObject realization first.")
         layer = self.application.composition.get_layer(visual_object.layer_id)
