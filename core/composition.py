@@ -10,7 +10,7 @@ from core.visual_grammar import (
     MotionGesture,
     VisualPattern,
 )
-from core.visual_model import VisualMotif, VisualObject
+from core.visual_model import VISUAL_ROLES, VisualMotif, VisualObject
 from core.visual_perception import PerceptualContext
 
 
@@ -423,6 +423,24 @@ class Composition:
         candidate.normalize()
 
         visual_object.lineage = candidate.lineage
+        visual_object.revision = candidate.revision
+        return visual_object
+
+    def set_visual_object_role(self, object_id: str, role: str) -> VisualObject:
+        """Author an explicit figure/ground role without mutating the renderable layer."""
+        visual_object = self.get_visual_object(object_id)
+        if visual_object is None:
+            raise KeyError(f"Unknown visual object: {object_id}")
+        selected_role = str(role).strip()
+        if selected_role not in VISUAL_ROLES:
+            raise ValueError(f"Unsupported visual object role: {selected_role!r}")
+        if visual_object.role == selected_role:
+            return visual_object
+        candidate = VisualObject.from_dict(visual_object.to_dict())
+        candidate.role = selected_role
+        candidate.revision += 1
+        candidate.normalize()
+        visual_object.role = candidate.role
         visual_object.revision = candidate.revision
         return visual_object
 
