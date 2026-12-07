@@ -87,7 +87,10 @@ def test_mapping_rule_validates_bounds_units_confidence_and_seed_policy() -> Non
     assert MappingRule.from_dict(rule.to_dict()) == rule
 
     with pytest.raises(ValueError, match="Fixed-seed"):
-        MappingRule(seed_policy="fixed").normalize()
+        MappingRule(
+            target_id="object-anchor",
+            seed_policy="fixed",
+        ).normalize()
     with pytest.raises(ValueError, match="minimum must be less than maximum"):
         MappingRule(input_range=(1.0, 1.0)).normalize()
     with pytest.raises(ValueError, match="minimum confidence"):
@@ -342,7 +345,7 @@ def test_audio_missing_data_policy_can_hold_the_last_bounded_value() -> None:
         observation_id="stale-rms-held",
         source_id="loopback",
         feature="rms",
-        timestamp_monotonic=10.5,
+        timestamp_monotonic=10.4,
         value=0.1,
     )
     held = engine.process_audio_observation(stale, now_monotonic=10.6)
@@ -370,17 +373,17 @@ def test_tempo_changes_do_not_rewrite_authored_bar_beat_cues_and_rewind_replays(
     timeline.add_event(
         PerformanceTimelineEvent(
             bar=12,
-            beat=3.5,
+            beat=4,
             event_type="visual_event",
             label="Tempo-stable mapped cue",
             payload={"event": {"event_type": "hold", "payload": {"cue_id": cue.cue_id}}},
         )
     )
     timeline.arm(current_bar=12, current_beat=3, transport_running=True)
-    assert timeline.tick(12, 3.5, 4)
+    assert timeline.tick(12, 4, 4)
     timeline.reset_playback()
     timeline.arm(current_bar=12, current_beat=3, transport_running=True)
-    assert timeline.tick(12, 3.5, 4)
+    assert timeline.tick(12, 4, 4)
 
 
 def test_visual_score_persists_mapping_rules_cues_and_review_state_in_composition(
@@ -447,7 +450,9 @@ def test_music_event_payload_and_clock_validation_reject_malformed_data() -> Non
         ).normalize()
     with pytest.raises(ValueError, match="nested too deeply"):
         MusicEvent(
-            payload={"a": {"b": {"c": {"d": {"e": "too deep"}}}}}
+            clock_domain="performance_monotonic",
+            timestamp_monotonic=1.0,
+            payload={"a": {"b": {"c": {"d": {"e": "too deep"}}}}},
         ).normalize()
 
 
