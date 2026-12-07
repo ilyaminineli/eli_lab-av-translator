@@ -213,7 +213,7 @@ def test_variation_rules_require_explicit_typed_bounds_or_choices() -> None:
             maximum=0.8,
         ).normalize()
 
-    with pytest.raises(ValueError, match="requires integer bounds"):
+    with pytest.raises(ValueError, match="require integer bounds"):
         VisualVariationRule(
             path="parameters.period_beats",
             mode="uniform",
