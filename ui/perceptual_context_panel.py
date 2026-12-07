@@ -21,7 +21,6 @@ from PySide6.QtWidgets import (
 from core.visual_perception import (
     PerceptualCandidate,
     PerceptualContext,
-    VisualPerceptionEngine,
 )
 
 
