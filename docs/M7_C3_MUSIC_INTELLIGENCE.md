@@ -105,3 +105,7 @@ Existing audio capture/feature-analysis callbacks can publish a bounded snapshot
 The adapter is an ingress API for the existing analyser; it does not create a second capture worker or clock. When no producer sequence is available, it creates unique observation IDs, so callers should pass the analyser's monotonic sequence when available to preserve duplicate suppression across callback retries.
 
 Mapping-rule edits preserve the stable `mapping_id` and increment the rule revision. Previously created cues retain the mapping revision and provenance under which they were generated; removing a rule does not rewrite cue history or erase accepted/rejected hypotheses.
+
+### Callback-thread ingress and bounded queue
+
+Music and audio producers may run on network or capture callback threads. Those threads normalize the immutable incoming record and enqueue it into a bounded, thread-safe Application queue (maximum 512 pending records). They do not mutate VisualScore, Composition, layers, timeline state or Qt widgets. When the existing MainWindow/application tick runs, it drains at most 64 records and processes them on the captured Application thread. Overflow drops the oldest pending record and publishes an explicit `visual.score.input_overflow` event with the dropped count; malformed/failed records publish `visual.score.input_rejected`. No extra timer, transport clock or scheduler is created.
