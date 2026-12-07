@@ -24,5 +24,24 @@
       }
     },
     "performance_time_seconds": {"type": ["number", "null"], "minimum": 0, "maximum": 86400000}
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"clock_domain": {"const": "bar_beat"}},
+        "required": ["clock_domain"]
+      },
+      "then": {"required": ["musical_time"]}
+    },
+    {
+      "if": {
+        "properties": {"clock_domain": {"const": "performance_seconds"}},
+        "required": ["clock_domain"]
+      },
+      "then": {
+        "required": ["performance_time_seconds"],
+        "properties": {"musical_time": {"maxProperties": 0}}
+      }
+    }
+  ]
 }
