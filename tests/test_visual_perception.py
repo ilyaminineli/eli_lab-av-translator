@@ -424,6 +424,11 @@ def test_visual_object_role_is_explicitly_authorable_and_changes_estimated_hiera
     assert estimate.role_distribution["foreground"] == 1
     assert estimate.foreground_figure_count == 1
 
+    restored = Composition.from_dict(composition.to_dict())
+    restored_object = restored.get_visual_object(updated.object_id)
+    assert restored_object.role == "foreground_anchor"
+    assert restored_object.revision == updated.revision
+
     with pytest.raises(ValueError, match="Unsupported visual object role"):
         composition.set_visual_object_role(visual_object.object_id, "automatic_guess")
 
