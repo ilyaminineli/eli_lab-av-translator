@@ -8,6 +8,7 @@ import pytest
 from core.application import Application
 from core.composition import Composition
 from core.event_bus import EventBus
+from core.offline_music_analysis import FeatureNoveltyHypothesisProvider
 from core.music_intelligence import (
     MappingRule,
     MusicEvent,
@@ -293,6 +294,111 @@ def test_inferred_hypothesis_is_not_mapped_until_accepted_and_opted_in() -> None
 
     # Promotion is idempotent and does not append a duplicate event.
     assert service.promote_hypothesis(hypothesis.hypothesis_id) is promoted
+
+
+def test_feature_novelty_provider_creates_reviewable_phrase_hypotheses_only() -> None:
+    provider = FeatureNoveltyHypothesisProvider(
+        window_size=3,
+        novelty_threshold=0.2,
+        minimum_interval_beats=0.0,
+    )
+    frames = []
+    for index in range(8):
+        value = 0.1 if index < 4 else 0.9
+        frames.append(
+            {
+                "musical_time": {
+                    "bar": (index // 4) + 1,
+                    "beat": (index % 4) + 1,
+                },
+                "features": {
+                    "audio.rms": value,
+                    "audio.onset": value,
+                    "audio.low": value,
+                },
+            }
+        )
+
+    service = MusicIntelligenceService()
+    ids = service.analyze_offline(
+        provider,
+        frames,
+        provenance={"analysis_id": "idm-rehearsal-01"},
+    )
+    assert len(ids) == 1
+    hypothesis = service.score.hypotheses[0]
+    assert hypothesis.status == "pending"
+    assert hypothesis.event_kind == "phrase_enter"
+    assert hypothesis.clock_domain == "bar_beat"
+    assert hypothesis.musical_time == {"bar": 2, "beat": 1.0}
+    assert hypothesis.confidence <= 0.68
+    assert hypothesis.evidence["novelty_score"] > 0.2
+    assert "not proof of a phrase boundary" in hypothesis.provenance["semantic_limit"]
+    assert service.score.events == []
+
+    second = FeatureNoveltyHypothesisProvider(
+        window_size=3,
+        novelty_threshold=0.2,
+        minimum_interval_beats=0.0,
+    ).analyze(frames, provenance={"analysis_id": "idm-rehearsal-01"})
+    assert second[0].hypothesis_id == hypothesis.hypothesis_id
+
+
+def test_feature_novelty_provider_supports_performance_seconds_without_fabricating_bars() -> None:
+    provider = FeatureNoveltyHypothesisProvider(
+        window_size=3,
+        novelty_threshold=0.2,
+        minimum_interval_seconds=0.0,
+    )
+    frames = []
+    for index in range(8):
+        value = 0.05 if index < 4 else 0.95
+        frames.append(
+            {
+                "performance_time_seconds": float(index),
+                "features": {
+                    "audio.rms": value,
+                    "audio.peak": value,
+                    "audio.high": value,
+                },
+            }
+        )
+
+    hypotheses = provider.analyze(frames, provenance={"analysis_id": "unmapped-audio"})
+    assert len(hypotheses) == 1
+    assert hypotheses[0].clock_domain == "performance_seconds"
+    assert hypotheses[0].musical_time == {}
+    assert hypotheses[0].payload["performance_time_seconds"] == 4.0
+
+
+def test_feature_novelty_provider_rejects_mixed_clocks_and_unbounded_features() -> None:
+    provider = FeatureNoveltyHypothesisProvider(window_size=2)
+    musical = {
+        "musical_time": {"bar": 1, "beat": 1},
+        "features": {"audio.rms": 0.1, "audio.onset": 0.2},
+    }
+    seconds = {
+        "performance_time_seconds": 2.0,
+        "features": {"audio.rms": 0.1, "audio.onset": 0.2},
+    }
+    with pytest.raises(ValueError, match="one consistent clock"):
+        provider.analyze(
+            [musical, musical | {"musical_time": {"bar": 1, "beat": 2}},
+             seconds, seconds | {"performance_time_seconds": 3.0}],
+            provenance={"analysis_id": "mixed"},
+        )
+
+    with pytest.raises(ValueError, match="Unsupported offline audio feature"):
+        provider.analyze(
+            [
+                musical,
+                musical | {"musical_time": {"bar": 1, "beat": 2}},
+                musical | {"musical_time": {"bar": 1, "beat": 3},
+                           "features": {"audio.centroid": 0.9, "audio.rms": 0.1}},
+                musical | {"musical_time": {"bar": 1, "beat": 4}},
+            ],
+            provenance={"analysis_id": "unbounded"},
+        )
 
 
 def test_offline_provider_results_are_stored_atomically_as_pending_hypotheses() -> None:
