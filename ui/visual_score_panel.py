@@ -23,7 +23,6 @@ from PySide6.QtWidgets import (
 
 from core.music_intelligence import (
     AudioObservation,
-    MusicEvent,
     MAPPING_ACTIONS,
     MAPPING_CONFLICT_POLICIES,
     MAPPING_CURVES,
@@ -33,6 +32,10 @@ from core.music_intelligence import (
     MAPPING_TARGET_TYPES,
     MISSING_DATA_BEHAVIORS,
     MappingRule,
+    MotifRelationship,
+    MusicEvent,
+    ScoreSection,
+    VisualScore,
 )
 
 
