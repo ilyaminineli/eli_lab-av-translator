@@ -1370,9 +1370,14 @@ class Compositor:
                 and layer.id not in self._layer_feedback_failures
             ):
                 try:
-                    self.layer_feedback.record(
+                    recorded = self.layer_feedback.record(
                         layer.id, layer_texture, float(self._render_frame_index)
                     )
+                    if not recorded:
+                        raise RuntimeError(
+                            "Layer feedback history rejected the frame because "
+                            "its Layer or GPU memory cap was reached."
+                        )
                 except Exception:
                     self._layer_feedback_failures.add(layer.id)
                     self.layer_feedback.reset(layer.id)

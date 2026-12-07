@@ -154,52 +154,51 @@ class LayerFeedbackBank:
         elif history is None and len(self._histories) >= self.max_layers:
             return False
 
+        # Make room before allocating the next GPU texture. Eviction can remove
+        # this Layer's final frame, so re-fetch its history before FBO setup.
+        if history is not None:
+            while history.frames and len(history.frames) >= self.max_frames:
+                self._release_frame(history.frames.popleft())
+        while self._total_bytes + frame_bytes > self.max_total_bytes:
+            if not self._evict_oldest():
+                return False
+
+        history = self._histories.get(key)
         if history is None:
+            if len(self._histories) >= self.max_layers:
+                return False
             history = _LayerTextureHistory(signature, deque())
             self._histories[key] = history
-        source_glo = int(source.glo)
-        if history.source_glo != source_glo:
-            if history.source_framebuffer is not None:
-                history.source_framebuffer.release()
-            history.source_framebuffer = self.context.framebuffer(
-                color_attachments=[source]
-            )
-            history.source_glo = source_glo
 
-        copied = self.context.texture(
-            signature[0],
-            signature[1],
-            dtype=signature[2],
-        )
+        source_glo = int(source.glo)
+        copied = None
         try:
+            if history.source_glo != source_glo:
+                if history.source_framebuffer is not None:
+                    history.source_framebuffer.release()
+                history.source_framebuffer = self.context.framebuffer(
+                    color_attachments=[source]
+                )
+                history.source_glo = source_glo
+
+            copied = self.context.texture(
+                signature[0],
+                signature[1],
+                dtype=signature[2],
+            )
             copied.filter = (moderngl.LINEAR, moderngl.LINEAR)
             copied.repeat_x = False
             copied.repeat_y = False
             self.context.copy_framebuffer(copied, history.source_framebuffer)
         except Exception:
-            copied.release()
+            if copied is not None:
+                copied.release()
+            self.reset(key)
             raise
-        while history.frames and (
-            len(history.frames) >= self.max_frames
-            or self._total_bytes + frame_bytes > self.max_total_bytes
-        ):
-            self._release_frame(history.frames.popleft())
-        while self._total_bytes + frame_bytes > self.max_total_bytes:
-            if not self._evict_oldest():
-                copied.release()
-                return False
-        # The history may have been removed by global eviction. Recreate its
-        # slot without changing the per-context ownership invariant.
-        if key not in self._histories:
-            if len(self._histories) >= self.max_layers:
-                copied.release()
-                return False
-            history = _LayerTextureHistory(signature, deque())
-            self._histories[key] = history
+
         history.frames.append(LayerTextureFrame(stamp, copied, frame_bytes))
         self._total_bytes += frame_bytes
         return True
-
     def reset(self, layer_id: str) -> None:
         history = self._histories.pop(str(layer_id), None)
         if history is not None:
