@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "description": "Repeatable C3 event fixtures. Timestamps are assigned by the receiving process.",
+  "valid_events": [
+    {
+      "event_id": "fixture-section-enter",
+      "source_id": "sonata-fixture",
+      "source_class": "authored_fact",
+      "event_kind": "section_enter",
+      "payload": {
+        "section_id": "intro",
+        "name": "Intro"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 1,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "section"
+      },
+      "replay_policy": "per_pass"
+    },
+    {
+      "event_id": "fixture-phrase-enter",
+      "source_id": "sonata-fixture",
+      "source_class": "imported_structured_fact",
+      "event_kind": "phrase_enter",
+      "payload": {
+        "phrase_id": "phrase-a"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 2,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "phrase"
+      },
+      "replay_policy": "per_pass"
+    },
+    {
+      "event_id": "fixture-motif-enter",
+      "source_id": "sonata-fixture",
+      "source_class": "authored_fact",
+      "event_kind": "motif_enter",
+      "payload": {
+        "motif_id": "motif-alpha"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 3,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "motif"
+      },
+      "replay_policy": "per_pass"
+    },
+    {
+      "event_id": "fixture-pattern-enter",
+      "source_id": "sonata-fixture",
+      "source_class": "imported_structured_fact",
+      "event_kind": "pattern_enter",
+      "payload": {
+        "pattern_id": "polymeter-a"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 4,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "pattern"
+      },
+      "replay_policy": "per_pass"
+    },
+    {
+      "event_id": "fixture-tempo-change",
+      "source_id": "sonata-fixture",
+      "source_class": "authored_fact",
+      "event_kind": "tempo_change",
+      "payload": {
+        "bpm": 87.5
+      },
+      "clock_domain": "immediate",
+      "confidence": 1,
+      "provenance": {
+        "fixture": "tempo-map"
+      },
+      "replay_policy": "per_pass"
+    },
+    {
+      "event_id": "fixture-pause",
+      "source_id": "sonata-fixture",
+      "source_class": "performer_action",
+      "event_kind": "transport_pause",
+      "payload": {},
+      "clock_domain": "immediate",
+      "confidence": 1,
+      "provenance": {
+        "fixture": "pause"
+      },
+      "replay_policy": "never"
+    },
+    {
+      "event_id": "fixture-resume",
+      "source_id": "sonata-fixture",
+      "source_class": "performer_action",
+      "event_kind": "transport_resume",
+      "payload": {},
+      "clock_domain": "immediate",
+      "confidence": 1,
+      "provenance": {
+        "fixture": "resume"
+      },
+      "replay_policy": "never"
+    },
+    {
+      "event_id": "fixture-rewind",
+      "source_id": "sonata-fixture",
+      "source_class": "performer_action",
+      "event_kind": "transport_rewind",
+      "payload": {},
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 1,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "rewind"
+      },
+      "replay_policy": "never"
+    }
+  ],
+  "duplicate_event": {
+    "event_id": "fixture-motif-enter",
+    "source_id": "sonata-fixture",
+    "source_class": "authored_fact",
+    "event_kind": "motif_enter",
+    "payload": {
+      "motif_id": "motif-alpha"
+    },
+    "clock_domain": "bar_beat",
+    "musical_time": {
+      "bar": 3,
+      "beat": 1
+    },
+    "confidence": 1,
+    "provenance": {
+      "fixture": "duplicate"
+    },
+    "replay_policy": "per_pass"
+  },
+  "stale_event": {
+    "event_id": "fixture-stale",
+    "source_id": "sonata-fixture",
+    "source_class": "imported_structured_fact",
+    "event_kind": "phrase_enter",
+    "payload": {
+      "phrase_id": "expired-phrase"
+    },
+    "clock_domain": "bar_beat",
+    "musical_time": {
+      "bar": 99,
+      "beat": 1
+    },
+    "freshness_seconds": 0.25,
+    "confidence": 1,
+    "provenance": {
+      "fixture": "stale"
+    },
+    "replay_policy": "per_pass"
+  }
+}
