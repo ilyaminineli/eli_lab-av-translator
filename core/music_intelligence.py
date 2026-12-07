@@ -388,8 +388,12 @@ class MappingRule:
         if self.target_kind not in MAPPING_TARGET_KINDS:
             raise ValueError("Unsupported mapping target kind.")
         self.target_id = str(self.target_id).strip()
-        if not self.target_id or len(self.target_id) > 128:
-            raise ValueError("Mapping target ID must contain 1–128 characters.")
+        if (
+            not self.target_id
+            or len(self.target_id) > 128
+            or any(not part for part in self.target_id.split("."))
+        ):
+            raise ValueError("Mapping target ID must contain 1–128 valid characters.")
         self.source_unit = str(self.source_unit).strip()
         self.target_unit = str(self.target_unit).strip()
         if not self.source_unit or not self.target_unit:
@@ -910,14 +914,13 @@ class MusicIntelligenceService:
             grouped.setdefault((rule.target_kind, target_id), []).append((index, rule, value))
         results: list[MusicMappingResult] = []
         for (target_kind, target_id), values in grouped.items():
-            if target_id in self.manual_overrides or any(
-                rule.conflict_policy == "manual_override" for _, rule, _ in values
-            ):
+            if target_id in self.manual_overrides:
                 continue
-            policy = values[0][1].conflict_policy
-            if len(values) > 1 and policy == "reject":
+            policies = {rule.conflict_policy for _, rule, _ in values}
+            if len(values) > 1 and "reject" in policies:
                 continue
-            if policy == "highest_priority":
+            policy = next(iter(policies)) if len(policies) == 1 else "highest_priority"
+            if policy in {"highest_priority", "manual_override"}:
                 selected = max(values, key=lambda item: (item[1].priority, -item[0]))
             else:
                 selected = max(values, key=lambda item: item[0])
