@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ilyaminineli/eli_lab-av-translator/blob/main/docs/schemas/perceptual-target-profile-v1.schema.json",
+  "title": "AVTranslator PerceptualTargetProfile v1",
+  "description": "Artist-authored metric ranges and hard constraints. Preferred ranges are creative goals; hard ranges are explicit constraints.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "profile_id", "name", "intent", "revision", "targets"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "profile_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "name": {"type": "string", "minLength": 1, "maxLength": 512},
+    "intent": {"type": "string", "minLength": 1, "maxLength": 512},
+    "revision": {"type": "integer", "minimum": 0},
+    "targets": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["metric_id", "preferred_minimum", "preferred_maximum"],
+        "properties": {
+          "metric_id": {"enum": ["screen_coverage", "approximate_overlap", "negative_space_estimate", "dominant_object_salience", "luminance_contrast_range", "mean_luminance", "edge_activity", "texture_activity", "motion_activity", "text_safe_region_compliance", "text_legibility_proxy", "foreground_role_fraction", "midground_role_fraction", "background_role_fraction", "accent_role_fraction", "latent_role_fraction", "unassigned_role_fraction", "visible_object_count"]},
+          "preferred_minimum": {"type": "number", "minimum": 0},
+          "preferred_maximum": {"type": "number", "minimum": 0},
+          "soft_margin": {"type": "number", "minimum": 0},
+          "hard_minimum": {"type": ["number", "null"], "minimum": 0},
+          "hard_maximum": {"type": ["number", "null"], "minimum": 0},
+          "minimum_confidence": {"type": "number", "minimum": 0, "maximum": 1},
+          "priority": {"type": "integer", "minimum": -1000, "maximum": 1000},
+          "required": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}
