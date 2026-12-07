@@ -7,6 +7,8 @@ import wave
 import pytest
 
 import core.wav_feature_extraction as wav_module
+from core.offline_music_analysis import FeatureNoveltyHypothesisProvider
+from core.music_intelligence import MusicIntelligenceService
 from core.wav_feature_extraction import WavFeatureFrameExtractor
 
 
@@ -146,6 +148,48 @@ def test_pcm_wav_streaming_batches_preserve_cross_batch_spectral_flux(tmp_path) 
                 rel=1e-7,
                 abs=1e-9,
             )
+
+
+def test_pcm_wav_to_offline_hypothesis_pipeline_stays_reviewable(tmp_path) -> None:
+    sample_rate = 8000
+    samples = []
+    for index in range(8192):
+        frequency = 100.0 if index < 4096 else 1600.0
+        samples.append(
+            int(
+                0.6
+                * 32767
+                * math.sin(2.0 * math.pi * frequency * index / sample_rate)
+            )
+        )
+    path = tmp_path / "structural-change.wav"
+    _write_pcm_wav(path, samples=samples, sample_rate=sample_rate)
+
+    frames, metadata = WavFeatureFrameExtractor(
+        frame_size=512,
+        hop_size=256,
+        batch_size=8,
+    ).extract_file(path)
+    service = MusicIntelligenceService()
+    identities = service.analyze_offline(
+        FeatureNoveltyHypothesisProvider(
+            window_size=3,
+            novelty_threshold=0.18,
+            minimum_interval_seconds=0.0,
+        ),
+        frames,
+        provenance=metadata,
+    )
+    assert identities
+    assert service.score.events == []
+    assert all(
+        hypothesis.status == "pending"
+        and hypothesis.event_kind == "phrase_enter"
+        and hypothesis.clock_domain == "performance_seconds"
+        and hypothesis.performance_time_seconds is not None
+        and hypothesis.musical_time == {}
+        for hypothesis in service.score.hypotheses
+    )
 
 
 def test_pcm_wav_extractor_decodes_24_bit_signed_samples() -> None:
