@@ -285,3 +285,22 @@ def test_override_release_without_active_owner_is_rejected():
     )
     assert result.authorized is False
     assert "No matching active performer override" in result.reason
+
+
+def test_agency_module_has_no_application_clock_renderer_or_network_imports():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).with_name("agency.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    forbidden_roots = {
+        "core", "ui", "PySide6", "PyQt6", "OpenGL", "moderngl",
+        "time", "threading", "asyncio", "sched", "socket", "urllib", "requests",
+    }
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".", 1)[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".", 1)[0])
+    assert imported.isdisjoint(forbidden_roots)
