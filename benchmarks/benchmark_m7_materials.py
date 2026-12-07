@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from generators.materials import build_bezier_paths, build_flow_field_paths
+from generators.materials import build_bezier_paths
 from rendering.signal_visuals import SignalMaterialRenderer
 
 
@@ -67,29 +67,6 @@ def run_benchmarks(warmups: int = 3, repeats: int = 25) -> dict[str, object]:
     results = {
         "bezier_12x256": _measure(
             lambda: build_bezier_paths(731, path_count=12, segments=256),
-            warmups=warmups,
-            repeats=repeats,
-        ),
-        "flow_vortex_12x256": _measure(
-            lambda: build_flow_field_paths(
-                731,
-                path_count=12,
-                segments=256,
-                field="vortex",
-                motif_id="benchmark",
-            ),
-            warmups=warmups,
-            repeats=repeats,
-        ),
-        "flow_wave_12x256": _measure(
-            lambda: build_flow_field_paths(
-                731,
-                path_count=12,
-                segments=256,
-                field="wave",
-                frequency=3.2,
-                motif_id="benchmark",
-            ),
             warmups=warmups,
             repeats=repeats,
         ),
