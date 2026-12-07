@@ -58,11 +58,20 @@ from core.performance_service import (
     set_default_routing_enabled,
 )
 from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
+from core.music_intelligence import (
+    AudioObservation,
+    MappingRule,
+    MusicEvent,
+    MusicIntelligenceEngine,
+    VisualCue,
+)
 from core.performance_transport import InternalTransport, Quantization
 from core.project_manager import ProjectManager
 from core.scene_profiles import SceneProfile, SceneProfileRegistry
 from core.visual_model import VisualEvent
 from core.visual_mutation_adapter import VisualMutationAdapter
+from core.visual_audition import build_visual_pattern_audition
+from core.visual_operations import VisualOperationEngine
 from core.visual_perception import VisualPerceptionEngine
 from effects.layer_settings import normalize_layer_effects
 from effects.settings import EffectSettings
@@ -231,6 +240,7 @@ class Application:
         self._automation_collection_id: str | None = None
         self.visual_perception_engine = VisualPerceptionEngine()
         self.composition = Composition()
+        self._bind_music_intelligence()
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter = VisualMutationAdapter(
             self.layer_manager, self._on_visual_layer_mutated
@@ -553,6 +563,7 @@ class Application:
         self._frame_snapshots.clear()
         self.generator_raster_service.invalidate_missing(set())
         self.composition = Composition()
+        self._bind_music_intelligence()
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter.set_layer_manager(self.layer_manager)
         self._create_default_layers()
@@ -1136,6 +1147,254 @@ class Application:
     def performance_mode_snapshot(self) -> dict[str, Any]:
         return self.performance_mode.snapshot()
 
+    def _bind_music_intelligence(self) -> None:
+        """Bind the score mapper to the active Composition-owned VisualScore."""
+        self.music_intelligence = MusicIntelligenceEngine(self.composition.visual_score)
+
+    def add_music_mapping_rule(self, rule: MappingRule) -> str:
+        self.music_intelligence.score.add_mapping_rule(rule)
+        self.events.publish(
+            "visual.score.updated",
+            action="mapping_added",
+            mapping_id=rule.mapping_id,
+        )
+        return rule.mapping_id
+
+    def submit_music_event(
+        self,
+        event: MusicEvent | dict[str, object],
+        *,
+        now_monotonic: float | None = None,
+    ) -> list[VisualCue]:
+        """Map a structured fact or accepted hypothesis without inventing audio semantics."""
+        cues = self.music_intelligence.process_music_event(
+            event,
+            now_monotonic=now_monotonic,
+        )
+        for cue in cues:
+            if cue.time_basis == "authored_music":
+                position = cue.musical_position or {}
+                bar = int(position["bar"])
+                raw_beat = float(position["beat"])
+                timeline_beat = int(raw_beat) + (1 if raw_beat > int(raw_beat) else 0)
+                self.add_performance_timeline_event(
+                    PerformanceTimelineEvent(
+                        bar=bar,
+                        beat=timeline_beat,
+                        event_type="visual_cue",
+                        label=f"{cue.action.upper()} · {cue.intent or cue.target_id}"[:80],
+                        payload={"cue": cue.to_dict()},
+                    )
+                )
+            else:
+                success, message = self._execute_visual_cue(cue)
+                self.events.publish(
+                    "visual.cue.executed",
+                    cue=cue.to_dict(),
+                    success=success,
+                    message=message,
+                )
+        self.events.publish(
+            "visual.score.updated",
+            action="music_event_mapped",
+            source_record_id=(cues[0].source_record_id if cues else ""),
+            cue_ids=[item.cue_id for item in cues],
+        )
+        return cues
+
+    def submit_audio_observation(
+        self,
+        observation: AudioObservation | dict[str, object],
+        *,
+        now_monotonic: float | None = None,
+    ) -> list[VisualCue]:
+        """Map fresh audio observations on their source callback; no second clock is created."""
+        cues = self.music_intelligence.process_audio_observation(
+            observation,
+            now_monotonic=now_monotonic,
+        )
+        for cue in cues:
+            # Audio cues are applied synchronously at the observation callback.
+            # The engine enforces update rate, confidence, freshness and bounds.
+            success, message = self._execute_visual_cue(cue)
+            self.events.publish(
+                "visual.cue.executed",
+                cue=cue.to_dict(),
+                success=success,
+                message=message,
+            )
+        return cues
+
+    def accept_music_hypothesis(
+        self,
+        event_id: str,
+        *,
+        reviewer: str = "operator",
+        now_monotonic: float | None = None,
+    ) -> list[VisualCue]:
+        cues = self.music_intelligence.accept_music_hypothesis(
+            event_id,
+            reviewer=reviewer,
+            now_monotonic=now_monotonic,
+        )
+        for cue in cues:
+            if cue.time_basis == "authored_music":
+                position = cue.musical_position or {}
+                raw_beat = float(position["beat"])
+                timeline_beat = int(raw_beat) + (1 if raw_beat > int(raw_beat) else 0)
+                self.add_performance_timeline_event(
+                    PerformanceTimelineEvent(
+                        bar=int(position["bar"]),
+                        beat=timeline_beat,
+                        event_type="visual_cue",
+                        label=f"ACCEPTED · {cue.intent or cue.target_id}"[:80],
+                        payload={"cue": cue.to_dict()},
+                    )
+                )
+            else:
+                success, message = self._execute_visual_cue(cue)
+                self.events.publish(
+                    "visual.cue.executed",
+                    cue=cue.to_dict(),
+                    success=success,
+                    message=message,
+                )
+        return cues
+
+    def reject_music_hypothesis(
+        self,
+        event_id: str,
+        *,
+        reviewer: str = "operator",
+    ) -> bool:
+        rejected = self.music_intelligence.reject_music_hypothesis(
+            event_id,
+            reviewer=reviewer,
+        )
+        if rejected:
+            self.events.publish(
+                "visual.score.updated",
+                action="music_hypothesis_rejected",
+                record_id=event_id,
+            )
+        return rejected
+
+    def _execute_visual_cue(self, cue: VisualCue) -> tuple[bool, str]:
+        """Commit a mapped visual action through existing layer and runtime boundaries."""
+        cue.normalize()
+        if cue.action == "hold":
+            return True, "intentional visual hold"
+        if cue.action == "pattern_audition":
+            if cue.target_type != "visual_pattern":
+                return False, "pattern_audition requires a visual_pattern target"
+            object_ids = list(cue.target_object_ids)
+            if not object_ids:
+                return False, "pattern_audition requires explicit target visual objects"
+            position = cue.musical_position or {}
+            beats_per_bar = int(position.get("beats_per_bar", 4))
+            start_bar = int(position["bar"])
+            start_beat = int(position["beat"])
+            if float(position["beat"]) > int(position["beat"]):
+                start_beat += 1
+            if start_beat < beats_per_bar:
+                start_beat += 1
+            else:
+                start_bar += 1
+                start_beat = 1
+            scheduled = []
+            for object_id in object_ids:
+                plan = build_visual_pattern_audition(
+                    self.composition,
+                    cue.target_id,
+                    object_id,
+                    start_bar=start_bar,
+                    start_beat=start_beat,
+                    beats_per_bar=beats_per_bar,
+                )
+                scheduled.extend(plan.events)
+            event_ids = self.add_performance_timeline_events(scheduled)
+            return True, f"pattern audition scheduled ({len(event_ids)} cue(s))"
+
+        if cue.action == "motif_return":
+            if cue.target_type != "visual_motif":
+                return False, "motif_return requires a visual_motif target"
+            object_ids = list(cue.target_object_ids)
+            if not object_ids:
+                return False, "motif_return requires explicit target visual objects"
+            for object_id in object_ids:
+                receipt = VisualOperationEngine(self.composition).motif_return(
+                    [object_id],
+                    cue.target_id,
+                    pattern_id=str(cue.payload.get("pattern_id", "")) or None,
+                    seed_salt=int(cue.seed or 0),
+                )
+                self.on_visual_operation_committed(receipt)
+            return True, f"motif return committed for {len(object_ids)} object(s)"
+
+        if cue.target_type != "visual_object":
+            return False, f"mapped target type {cue.target_type!r} is not executable"
+        object_ids = list(cue.target_object_ids) or [cue.target_id]
+        if len(object_ids) != 1:
+            return False, "live layer actions require exactly one target visual object"
+        visual_object = self.composition.get_visual_object(object_ids[0])
+        if visual_object is None:
+            return False, f"target visual object no longer exists: {object_ids[0]}"
+        layer = self.composition.get_layer(visual_object.layer_id)
+        if layer is None:
+            return False, "target layer no longer exists"
+        if layer.locked:
+            return False, "target layer is locked"
+        now = time.monotonic()
+        if now < float(self.automation._manual_layer_until.get(layer.id, 0.0)):
+            return False, "target layer is under performer manual override"
+
+        payload = cue.payload
+        if cue.action == "reveal":
+            changes = {"visible": True}
+        elif cue.action == "conceal":
+            changes = {"visible": False}
+        elif cue.action == "fade":
+            value = cue.value
+            if value is None:
+                value = payload.get("opacity", layer.opacity)
+            opacity = float(value)
+            if not math.isfinite(opacity):
+                return False, "mapped opacity must be finite"
+            changes = {"opacity": max(0.0, min(1.0, opacity))}
+        elif cue.action == "move":
+            position = payload.get("position")
+            if not isinstance(position, (list, tuple)) or len(position) != 2:
+                return False, "mapped move requires a bounded x/y position"
+            coordinates = tuple(float(value) for value in position)
+            if not all(math.isfinite(value) and -4.0 <= value <= 4.0 for value in coordinates):
+                return False, "mapped move coordinates are outside [-4, 4]"
+            changes = {"position": coordinates}
+        elif cue.action == "rotate":
+            rotation = float(cue.value if cue.value is not None else payload.get("rotation", 0.0))
+            if not math.isfinite(rotation) or not -3600.0 <= rotation <= 3600.0:
+                return False, "mapped rotation is outside its safety bound"
+            changes = {"rotation": rotation}
+        elif cue.action == "macro_set":
+            return False, "macro_set has no registered safe target adapter yet"
+        elif cue.action == "scene_select":
+            return False, "scene_select has no registered cue adapter yet"
+        elif cue.action == "visual_intent":
+            self.events.publish("visual.intent.received", cue=cue.to_dict())
+            return True, "visual intent recorded for inspection"
+        else:
+            return False, f"unsupported mapped action: {cue.action}"
+
+        try:
+            self.visual_mutation_adapter.apply_changes(
+                layer.id,
+                changes,
+                source="music_mapping",
+                respect_lock=True,
+            )
+        except (AttributeError, PermissionError, TypeError, ValueError) as exc:
+            return False, str(exc)
+        return True, f"{cue.action} applied to {layer.id}"
+
     def add_performance_timeline_event(
         self,
         event: PerformanceTimelineEvent | dict[str, object],
@@ -1519,6 +1778,12 @@ class Application:
         payload = event.payload
         if event.event_type == "visual_event":
             return self._execute_visual_timeline_event(event)
+        if event.event_type == "visual_cue":
+            try:
+                cue = VisualCue.from_dict(payload.get("cue"))
+                return self._execute_visual_cue(cue)
+            except (KeyError, TypeError, ValueError) as exc:
+                return False, str(exc)
         if event.event_type == "scene_marker":
             self.events.publish(
                 "performance.timeline.scene_marker",
@@ -3678,6 +3943,7 @@ class Application:
             candidate.replace_layer(current, visual_object=visual_object)
 
         self.composition = candidate
+        self._bind_music_intelligence()
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter.set_layer_manager(self.layer_manager)
         self.automation.update_layers(self.composition.layers)
@@ -4057,6 +4323,7 @@ class Application:
         self._frame_snapshots.clear()
         self.generator_raster_service.invalidate_missing(set())
         self.composition = composition
+        self._bind_music_intelligence()
         self.layer_manager = LayerManager(self.composition, self.events)
         self.visual_mutation_adapter.set_layer_manager(self.layer_manager)
         self.automation.update_layers(self.composition.layers)
