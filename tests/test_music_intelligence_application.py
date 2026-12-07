@@ -625,6 +625,7 @@ def test_worker_thread_music_input_is_queued_until_existing_application_tick_dra
     app._visual_input_lock = Lock()
     app._pending_visual_score_inputs = deque()
     app._dropped_visual_score_inputs = 0
+    app._total_dropped_visual_score_inputs = 0
     event = MusicEvent(
         event_id="threaded-authored-event",
         source_id="sonata",
@@ -675,6 +676,7 @@ def test_worker_thread_audio_input_is_queued_and_applied_only_on_application_thr
     app._visual_input_lock = Lock()
     app._pending_visual_score_inputs = deque()
     app._dropped_visual_score_inputs = 0
+    app._total_dropped_visual_score_inputs = 0
     observation_stamp = time.monotonic()
     observation = AudioObservation(
         observation_id="threaded-rms",
@@ -711,6 +713,7 @@ def test_visual_score_ingress_queue_is_bounded_and_reports_dropped_inputs() -> N
     app._visual_input_lock = Lock()
     app._pending_visual_score_inputs = deque()
     app._dropped_visual_score_inputs = 0
+    app._total_dropped_visual_score_inputs = 0
     published: list[tuple[str, dict[str, object]]] = []
     original_publish = app.events.publish
 
