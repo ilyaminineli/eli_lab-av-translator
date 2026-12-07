@@ -674,3 +674,31 @@ def test_music_event_continuous_categorical_and_seeded_stochastic_modes_execute(
         "material-C",
     }
     assert stochastic_a.seed != stochastic_b.seed
+
+def test_mapping_contract_rejects_incompatible_source_classes_targets_and_choice_maps() -> None:
+    with pytest.raises(ValueError, match="incompatible with source type"):
+        MappingRule(
+            source_type="audio_observation",
+            source_classes=["authored"],
+            target_id="object",
+        ).normalize()
+
+    with pytest.raises(ValueError, match="requires target type"):
+        MappingRule(
+            target_id="object",
+            action="pattern_audition",
+            target_type="visual_object",
+        ).normalize()
+
+    with pytest.raises(ValueError, match="non-empty category_map"):
+        MappingRule(
+            target_id="object",
+            mode="categorical",
+        ).normalize()
+
+    with pytest.raises(ValueError, match="2–32 authored choices"):
+        MappingRule(
+            target_id="object",
+            mode="stochastic",
+            target_payload={"choices": ["only-one"]},
+        ).normalize()
