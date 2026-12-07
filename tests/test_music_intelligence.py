@@ -403,6 +403,7 @@ def test_audio_feature_mapping_is_fresh_unit_aware_and_non_semantic() -> None:
             source_unit="normalized_amplitude",
             target_unit="motif_id",
             feature_id="audio.rms",
+            clock_domain="immediate",
         ).normalize()
 
 
