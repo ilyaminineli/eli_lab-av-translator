@@ -1515,13 +1515,24 @@ class Application:
 
     def set_music_hypothesis_status(self, hypothesis_id: str, status: str) -> None:
         self.music_intelligence.set_hypothesis_status(hypothesis_id, status)
+        dispatch_error = ""
         if status == "accepted":
             event = self.music_intelligence.promote_hypothesis(hypothesis_id)
-            self._receive_music_event(event)
+            try:
+                self._receive_music_event(event)
+            except (KeyError, TypeError, ValueError) as exc:
+                dispatch_error = str(exc)
+                self.events.publish(
+                    "music.event.dispatch_rejected",
+                    event=event.to_dict(),
+                    message=dispatch_error,
+                    reason="accepted_offline_hypothesis",
+                )
         self.events.publish(
             "music.hypothesis.status",
             hypothesis_id=hypothesis_id,
             status=status,
+            dispatch_error=dispatch_error,
         )
 
     def _publish_music_mapping_results(self, results: list[object]) -> None:
