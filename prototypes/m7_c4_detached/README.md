@@ -30,7 +30,7 @@ Requires Python 3.10+ and pytest. The implementation itself uses only the Python
 
 ## Current test result
 
-**35 focused prototype tests passed locally** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
+**36 focused prototype tests passed locally** on 7 December 2026. This is a unit-test result for the detached sandbox only. It is not an AVTranslator integration test, a Windows Quality run, or C1/C2/C3 acceptance evidence.
 
 ## Deliberate limitations
 
