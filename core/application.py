@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections import deque
 
 import hashlib
 import json
@@ -9,6 +8,7 @@ import math
 import random
 import tempfile
 import time
+from collections import deque
 from threading import Lock, get_ident
 from pathlib import Path
 from typing import Any
