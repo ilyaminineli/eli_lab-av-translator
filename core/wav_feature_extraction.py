@@ -159,7 +159,8 @@ class WavFeatureFrameExtractor:
         path = Path(file_path)
         if not path.is_file():
             raise ValueError("WAV source must be an existing local file.")
-        file_size = path.stat().st_size
+        initial_stat = path.stat()
+        file_size = initial_stat.st_size
         if file_size <= 0 or file_size > MAX_WAV_BYTES:
             raise ValueError("WAV file must be between 1 byte and 256 MiB.")
 
@@ -311,6 +312,12 @@ class WavFeatureFrameExtractor:
 
         if not output:
             raise ValueError("WAV analysis produced no feature frames.")
+        final_stat = path.stat()
+        if (
+            final_stat.st_size != initial_stat.st_size
+            or final_stat.st_mtime_ns != initial_stat.st_mtime_ns
+        ):
+            raise ValueError("WAV source changed during offline analysis.")
         metadata = {
             "analysis_id": analysis_id,
             "file_name": path.name,
