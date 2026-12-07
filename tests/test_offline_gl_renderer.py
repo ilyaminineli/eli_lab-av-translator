@@ -117,7 +117,6 @@ def test_supported_generator_version_is_recorded(kind: str) -> None:
     assert f"generator.{kind}" in dict(contract.generator_versions)
 
 
-
 def test_surface_lease_cannot_close_while_gl_context_is_active() -> None:
     class FakeSurface:
         destroyed = False
