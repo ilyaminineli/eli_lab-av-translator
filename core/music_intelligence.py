@@ -623,7 +623,12 @@ class MappingRule:
             maximum=10_000.0,
         )
         if self.threshold is not None:
-            self.threshold = _number(self.threshold, "Mapping threshold")
+            self.threshold = _number(
+                self.threshold,
+                "Mapping threshold",
+                minimum=0.0,
+                maximum=1.0,
+            )
         self.hysteresis = _number(
             self.hysteresis,
             "Mapping hysteresis",
