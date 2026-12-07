@@ -481,6 +481,7 @@ def test_inferred_section_hypothesis_stays_pending_until_explicit_acceptance() -
         confidence=0.66,
         evidence={"novelty_score": 0.82},
         provenance={"provider_id": "feature-novelty-heuristic-v1"},
+        musical_time={"bar": 4, "beat": 1},
     )
     service.add_hypothesis(hypothesis)
 
