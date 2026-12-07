@@ -1,6 +1,7 @@
 import pytest
 
 from director import (
+    _stable_seed,
     CandidateCommitError,
     CandidateSession,
     CandidateStatus,
@@ -246,6 +247,14 @@ def test_candidate_seed_is_stable_and_specific_to_target_change():
     }
     assert first_adjust == second_adjust
     assert len(set(first_adjust.values())) == len(first_adjust)
+    for object_id, candidate_seed in first_adjust.items():
+        assert candidate_seed == _stable_seed(
+            snapshot.seed,
+            snapshot.trigger_id,
+            snapshot.composition_revision,
+            object_id,
+            director.generator_version,
+        )
 
 
 @pytest.mark.parametrize("ownership", ["lock", "override"])
