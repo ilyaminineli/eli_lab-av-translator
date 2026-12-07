@@ -426,3 +426,47 @@ def test_visual_object_role_is_explicitly_authorable_and_changes_estimated_hiera
 
     with pytest.raises(ValueError, match="Unsupported visual object role"):
         composition.set_visual_object_role(visual_object.object_id, "automatic_guess")
+
+def test_perceptual_layout_gate_preserves_locked_and_manual_override_precedence() -> None:
+    class FixedRandom:
+        def random(self) -> float:
+            return 1.0
+
+        def uniform(self, minimum: float, maximum: float) -> float:
+            return float(maximum)
+
+        def choice(self, values):
+            return values[0]
+
+        def choices(self, values, weights=None, *, cum_weights=None, k=1):
+            return [values[0] for _ in range(k)]
+
+        def gauss(self, mean: float, sigma: float) -> float:
+            return float(mean)
+
+    for mode in ("locked", "manual"):
+        layer = _layer(
+            f"protected-{mode}",
+            position=(0.5, 0.5),
+            scale=(0.2, 0.2),
+            role="foreground_anchor",
+        )
+        visual_object = VisualObject.from_layer(layer)
+        visual_object.role = "foreground_anchor"
+        automation = AutomationDirector(seed=12)
+        automation.rng = FixedRandom()
+        automation._layers = [layer]
+        automation.set_perceptual_inputs(
+            PerceptualContext(attention_mode="focused"),
+            visual_objects={visual_object.object_id: visual_object},
+        )
+        if mode == "locked":
+            layer.locked = True
+        else:
+            automation._manual_layer_until[layer.id] = 100.0
+
+        original = layer.to_dict()
+        changed = automation._randomize_layout([layer.id], now=10.0)
+
+        assert changed == 0
+        assert layer.to_dict() == original
