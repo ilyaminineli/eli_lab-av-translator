@@ -1,7 +1,7 @@
 # M7-C1 Target Hardware, Projector and Venue Acceptance
 
 **Status:** Prepared for target-machine execution; not yet executed or accepted  
-**Software baseline:** C1.6/C1.7 Windows Quality run #906, commit `4876ac9d43915d79c5dce70cd85c884040cd45e6` (113 tests, Ruff, compile and Japanese typography proof passed)  
+**Software baseline:** Current C1 branch head `4cda6428a91573538536e48a3a85875ed224ad71`; Windows Quality [run #47801163053](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47801163053) passed compile, Ruff, **113 tests** and Japanese typography proof.  
 **Current C1 branch:** `feature/m7-c1-motif-grammar-visual-memory`  
 **Purpose:** Close the remaining target-GPU/projector, long-session and venue-safety acceptance item without confusing automated software CI with physical-output evidence.
 
@@ -205,7 +205,7 @@ All rows must be evidenced:
 
 | Gate | Current evidence | State |
 | --- | --- | --- |
-| C1.6/C1.7 Windows Quality, lint, tests | Run #906, 113 tests | Pass |
+| C1.6/C1.7 current-head Windows Quality, lint, tests | [Run #47801163053](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47801163053), 113 tests | Pass |
 | Target GPU identified and OpenGL capabilities recorded | Requires target machine report | Not run |
 | Actual projector signal path and output modes | Requires physical projector | Not run |
 | Preview/projector resource separation | Requires dual-output test | Not run |
