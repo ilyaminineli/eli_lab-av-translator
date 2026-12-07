@@ -705,12 +705,15 @@ def test_timeline_rewind_and_replay_reproduce_the_same_motif_activation() -> Non
     first_results = app.music_intelligence.snapshot()["mapping_results"]
     assert first_results[-1]["target_id"] == "motif-alpha"
 
-    app.music_intelligence.begin_pass()
-    app.performance_timeline.arm(
-        current_bar=1,
-        current_beat=1,
-        transport_running=True,
+    rewind = music_event(
+        event_id="replay-rewind",
+        event_kind="transport_rewind",
+        musical_time={"bar": 1, "beat": 1},
+        payload={},
+        replay_policy="never",
     )
+    app.music_intelligence.ingest(rewind, received_at=100.5, now=100.5)
+    app._receive_music_event(rewind)
     app._tick_performance_timeline(2, 1, 4)
     second_results = app.music_intelligence.snapshot()["mapping_results"]
     assert second_results[-1]["target_id"] == "motif-alpha"
