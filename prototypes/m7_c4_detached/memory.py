@@ -60,9 +60,15 @@ class MemoryEntry:
             ("entry_id", self.entry_id),
             ("horizon_key", self.horizon_key),
             ("work_id", self.work_id),
+            ("track_id", self.track_id),
+            ("scene_id", self.scene_id),
+            ("phrase_id", self.phrase_id),
             ("decision_id", self.decision_id),
+            ("snapshot_id", self.snapshot_id),
             ("trigger_id", self.trigger_id),
+            ("intent_id", self.intent_id),
             ("selected_candidate_id", self.selected_candidate_id),
+            ("selected_action", self.selected_action),
             ("reason", self.reason),
             ("generator_version", self.generator_version),
             ("replay_fingerprint", self.replay_fingerprint),
@@ -73,10 +79,15 @@ class MemoryEntry:
             raise ValueError("Memory seed must be an unsigned 64-bit integer.")
         if not 0 <= self.seed <= 18_446_744_073_709_551_615:
             raise ValueError("Memory seed must be an unsigned 64-bit integer.")
-        object.__setattr__(self, "object_ids", tuple(self.object_ids))
-        object.__setattr__(self, "target_object_ids", tuple(self.target_object_ids))
-        if len(self.object_ids) > 128 or len(self.target_object_ids) > 128:
+        object_ids = tuple(self.object_ids)
+        target_object_ids = tuple(self.target_object_ids)
+        if len(object_ids) > 128 or len(target_object_ids) > 128:
             raise ValueError("Memory object references exceed the bounded limit.")
+        for value in object_ids + target_object_ids:
+            if not isinstance(value, str) or not value.strip() or len(value) > 128:
+                raise ValueError("Memory object references must be non-empty bounded IDs.")
+        object.__setattr__(self, "object_ids", object_ids)
+        object.__setattr__(self, "target_object_ids", target_object_ids)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
