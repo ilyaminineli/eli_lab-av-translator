@@ -128,3 +128,25 @@ def test_pattern_audition_is_manual_and_does_not_add_a_scheduler_or_timeline():
     assert not hasattr(service, "tick")
     assert not hasattr(service, "queue")
     assert composition.get_visual_pattern("audition-pattern").timing_basis == "authored_music"
+
+
+def test_manual_override_callback_runs_before_audition_snapshot_and_restore():
+    composition, layer, _ = _service()
+    manager = LayerManager(composition)
+    notifications = []
+
+    def prepare_manual(layer_id: str, fields: set[str]) -> None:
+        notifications.append((layer_id, set(fields)))
+        # Model an automation baseline restoration that replaces the live Layer.
+        manager.update_layer(layer_id, position=(0.4, 0.55))
+
+    service = VisualPatternAuditionService(
+        manager,
+        on_manual_override=prepare_manual,
+    )
+    service.audition_step("audition-pattern", "audition-object")
+
+    assert notifications == [(layer.id, {"position"})]
+    assert composition.get_layer(layer.id).position == pytest.approx((0.5, 0.5))
+    service.cancel("audition-pattern")
+    assert composition.get_layer(layer.id).position == pytest.approx((0.4, 0.55))
