@@ -8,7 +8,6 @@ from core.music_intelligence import (
     MappingRule,
     MusicEvent,
     MusicIntelligenceEngine,
-    VisualCue,
     VisualScore,
 )
 from core.performance_environment import PerformanceScene, PerformanceSetStore
