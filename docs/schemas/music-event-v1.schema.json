@@ -617,6 +617,28 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_class": {
+            "const": "live_audio_observation"
+          }
+        },
+        "required": [
+          "source_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "event_kind": {
+            "const": "audio_feature"
+          },
+          "clock_domain": {
+            "const": "immediate"
+          }
+        }
+      }
     }
   ]
 }
