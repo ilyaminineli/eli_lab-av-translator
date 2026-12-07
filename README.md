@@ -4,7 +4,7 @@
 
 **Static website:** [English homepage](index.html) · [Japanese homepage](site/ja/index.html) · [Features](site/features.html) · [Field manual](site/manual.html) · [Wiki](site/wiki.html) · [Windows setup](site/guides/windows-setup.html) · [Sonic Pi guide](site/guides/sonic-pi.html). The site is plain HTML/CSS under `site/`, with the real homepage in the repository root and a `.nojekyll` marker. It is ready for GitHub Pages **Deploy from a branch → main → /(root)**. Once Pages is enabled, the project URL is `https://ilyaminineli.github.io/eli_lab-av-translator/`. The Markdown source documents are kept under [docs/](docs/) and the website structure is described in [docs/WEBSITE_PLAN.md](docs/WEBSITE_PLAN.md).
 
-## Project status — 27 November 2026
+## Project status — 7 December 2026
 
 The `main` branch contains the M0–M6 rendering, video, generator, performance-control and live-workspace foundations, plus the first M7 implementation increments. [PR #34](https://github.com/ilyaminineli/eli_lab-av-translator/pull/34) merged the unified visual director and the initial PERF / COMPOSE / PREPARE workspace shell. [PR #35](https://github.com/ilyaminineli/eli_lab-av-translator/pull/35) hardened timeline/macro runtime handling, bounded generator raster work, and introduced the monochrome workspace theme and 16:9 local preview frame.
 
@@ -27,6 +27,7 @@ The Quality workflow performs Python compilation, Ruff, pytest regression tests 
 - **M6 — Live performance controls:** six normalized 0–1 Performance Macros (CHAOS, DENSITY (DNST), DEPTH (DPTH), DECAY (DEC), PRESSURE and FRAGMENT (FRAG)), Modulator Bank source assignments, MIDI/OSC/keyboard input, VJ scenes and a bar/beat live performance timeline.
 - **M7-A — Unified visual director:** composition-aware variation across video, generators and overlays; dynamic all-layer variation budgets, spatial relationships, optional anchors, activity feedback, per-layer cooldowns and manual-override precedence.
 - **M7-B — Operator workspace foundation:** central PERF / COMPOSE / PREPARE workspaces, a shared macro strip, responsive operator docks, wheel-safe controls, the final 絵 seal and a website-aligned monochrome type system.
+- **M7-C — Visual ontology and grammar:** C0 is complete; C1 motif/gesture/pattern foundations through C1.5 have implementation/acceptance entries. C1.6 lineage operations and C1.7 artist-facing integration are the active close-out tasks.
 
 See [docs/PRODUCT_OVERVIEW.md](docs/PRODUCT_OVERVIEW.md) for a non-technical explanation and target audiences, [docs/AVTRANSLATOR_EVOLUTION_STRATEGY.md](docs/AVTRANSLATOR_EVOLUTION_STRATEGY.md) for the intelligence/MV direction, [docs/M7.md](docs/M7.md) and [docs/ROADMAP.md](docs/ROADMAP.md) for milestones, and [docs/prompts/](docs/prompts/) for focused coding-agent prompts. Implementation detail is in the [M5 Autonomous Performance guide](docs/M5_AUTONOMOUS_PERFORMANCE.md), [M5 Performance Environment](docs/M5_PERFORMANCE_ENVIRONMENT.md), [Architecture](docs/ARCHITECTURE.md) and [M5 Completion Handoff](docs/M5_COMPLETION_HANDOFF.md).
 

@@ -48,19 +48,20 @@ Never assume a checkbox or a previous agent's report is correct. The implementat
 
 ## Roadmap order and dependency discipline
 
-Follow the order in docs/M7.md:
+Follow the dependency order in docs/M7.md:
 
-1. M7-C0 — Visual Ontology, Object Identity and Mutation Contracts.
-2. M7-C1 — Visual Motif and Motion Grammar.
-3. M7-C2 — Perceptual Orchestration.
-4. M7-C3 — Visual Score and Music Mapping.
+1. Close M7-C1.6 and C1.7 — lineage-preserving operations, motif workflow and acceptance.
+2. M7-C2 — Perceptual Orchestration.
+3. M7-C3 — Visual Score and Music Mapping.
+4. M7-C4 — AV Maestro: Hierarchical Visual Director and Memory.
 5. M7-D — Generative Drawing Engine.
 6. M7-E — Temporal and Printmaking Engine.
 7. M7-F — Advanced Signal Visualizer.
 8. M7-G — 3D Rendering Foundation.
 9. M7-H — Integration, Safety and Release Validation.
+10. M8 — Offline Music-Video Production, after the shared composition/score model is stable.
 
-M7-A and M7-B are continuing foundations. Improve them when the current work depends on them or when a concrete defect blocks the active milestone; do not use refinement work to bypass unfinished C0/C1/C2/C3 dependencies.
+M7-A and M7-B are continuing foundations. Improve them when the current work depends on them or when a concrete defect blocks the active milestone; do not use refinement work to bypass unfinished C1/C2/C3/C4 dependencies.
 
 At the start of every work cycle:
 
