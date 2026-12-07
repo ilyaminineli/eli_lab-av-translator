@@ -403,3 +403,26 @@ def test_automation_layout_director_holds_when_proposal_breaks_authored_safe_reg
     assert automation._layout_morphs == {}
     assert automation._last_perceptual_decision["action"] == "hold"
     assert automation._last_perceptual_decision["accepted"] is True
+
+def test_visual_object_role_is_explicitly_authorable_and_changes_estimated_hierarchy() -> None:
+    composition = Composition()
+    layer = _layer("role-target", scale=(0.4, 0.4))
+    composition.add_layer(layer)
+    visual_object = composition.visual_object_for_layer(layer.id)
+    before_revision = visual_object.revision
+    before_layer = layer.to_dict()
+
+    updated = composition.set_visual_object_role(
+        visual_object.object_id,
+        "foreground_anchor",
+    )
+    estimate = VisualPerceptionEngine().analyze(composition)
+
+    assert updated.role == "foreground_anchor"
+    assert updated.revision == before_revision + 1
+    assert composition.get_layer(layer.id).to_dict() == before_layer
+    assert estimate.role_distribution["foreground"] == 1
+    assert estimate.foreground_figure_count == 1
+
+    with pytest.raises(ValueError, match="Unsupported visual object role"):
+        composition.set_visual_object_role(visual_object.object_id, "automatic_guess")
