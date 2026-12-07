@@ -133,3 +133,19 @@ The current project schema remains version 2 and performance-set format remains 
 Legacy compositions without `perceptual_context` load with unconstrained defaults; no universal sparse-style preference is implied. The field is carried by .eliav, .eliset and embedded scene snapshots through Composition serialization.
 
 `PerceptualEstimate` is a derived, on-demand snapshot and is not stored as authoritative project state. It reports the metadata-heuristic source, confidence, resolution, age/freshness, metric confidence and truncation status with its measurements. Runtime renderer state, sampled pixels, GPU buffers and audience analytics are not written into the project. Optional future image-derived estimates must preserve their source, confidence, resolution and freshness as explicit evidence.
+
+## Visual Score extension (M7-C3)
+
+The current project schema remains version 2 and performance-set format remains version 1. Composition may include an additive `visual_score` object with its own `schema_version` (currently 1). It stores:
+
+- `score_id`, name, explicit score time basis and authored revision;
+- ordered `mapping_rules` with source class filters, target/action/mode, units/ranges, bounds, smoothing, latency, priority/conflict/seed policies and missing/stale behaviour;
+- `cues` with source and mapping IDs, source class, target, action, time basis, musical or monotonic position, confidence, priority, seed, intent and provenance;
+- `music_hypotheses` and `audio_hypotheses`, separate accepted-hypothesis collections, and a bounded rejected-hypothesis review log;
+- authored section and motif-relationship records.
+
+Offline hypotheses retain `source_class=offline_analysis_hypothesis` even after acceptance; acceptance/rejection is separately recorded with reviewer provenance. Imported structured events remain imported and do not silently become authored composition facts. Live audio observations retain their own sample or monotonic clock domain and units.
+
+The existing shared Composition serializer carries VisualScore through .eliav projects, .eliset performance sets and embedded scene snapshots. Legacy compositions without `visual_score` load with an empty score. No project/set schema bump is required.
+
+Runtime deduplication windows, current monotonic clock anchors, audio capture buffers, smoothing/hysteresis state, connected device handles and live transport cursors are not serialized. They are reconstructed when the project/session is opened. Authored bar/beat cue positions are persisted as musical time; they are not rewritten when tempo changes.
