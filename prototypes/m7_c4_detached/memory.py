@@ -49,6 +49,7 @@ class MemoryEntry:
     selected_candidate_id: str
     selected_action: str
     reason: str
+    stochastic_variation_used: bool
     evaluator_version: str
     score_vector: tuple[float, ...]
     evaluation_evidence: tuple[str, ...]
@@ -81,6 +82,8 @@ class MemoryEntry:
         ):
             if not isinstance(value, str) or not value.strip() or len(value) > 512:
                 raise ValueError(f"Memory {label} must be a non-empty bounded string.")
+        if not isinstance(self.stochastic_variation_used, bool):
+            raise ValueError("Memory stochastic_variation_used must be boolean.")
         if isinstance(self.seed, bool) or not isinstance(self.seed, int):
             raise ValueError("Memory seed must be an unsigned 64-bit integer.")
         if not 0 <= self.seed <= 18_446_744_073_709_551_615:
@@ -212,6 +215,7 @@ class VisualMemory:
             snapshot.scene_id,
             snapshot.phrase_id,
             snapshot.seed,
+            snapshot.stochastic_variation_allowed,
             snapshot.current_density,
             snapshot.resource_budget,
             tuple(
@@ -249,6 +253,7 @@ class VisualMemory:
             selected_candidate_id=decision.selected_candidate_id,
             selected_action=decision.selected_action,
             reason=decision.reason,
+            stochastic_variation_used=decision.stochastic_variation_used,
             evaluator_version=decision.evaluator_version,
             score_vector=(
                 decision.score_vector.visual_intent,
