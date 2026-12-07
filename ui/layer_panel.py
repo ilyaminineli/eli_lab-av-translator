@@ -1076,7 +1076,7 @@ class LayerPanel(QWidget):
         decay, accepted = QInputDialog.getDouble(
             self,
             "Layer temporal decay",
-            "Echo decay",
+            "Echo decay / stutter mix",
             float(stage.get("decay", 0.82)),
             0.0,
             1.0,
@@ -1110,8 +1110,8 @@ class LayerPanel(QWidget):
         if layer is None:
             return
         values = normalize_layer_effects(layer.layer_effects)
-        generation = min(
-            2**31 - 1, int(values.get("history_reset_generation", 0)) + 1
+        generation = (int(values.get("history_reset_generation", 0)) + 1) % (
+            2**31
         )
         self._update_selected_layer_effects(
             {"history_reset_generation": generation}

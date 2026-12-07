@@ -230,7 +230,7 @@ vec3 layer_color_effects(vec3 color, vec2 uv) {
                             1.0
                         );
                     } else {
-                        color = mix(color, historical.rgb, amount * historical.a);
+                        color = mix(color, historical.rgb, weight * historical.a);
                     }
                 }
             }
@@ -454,7 +454,8 @@ void main() {
                 * u_layer_history_decay * u_layer_fx_mix;
             source.a = max(source.a, echo_alpha);
         } else if (u_layer_history_mode == 15) {
-            float stutter_mix = u_layer_history_amount * u_layer_fx_mix;
+            float stutter_mix = u_layer_history_amount
+                * u_layer_history_decay * u_layer_fx_mix;
             source.a = mix(source.a, historical.a, stutter_mix);
         }
     }
@@ -835,7 +836,8 @@ class Compositor:
             or texture.components != components
         ):
             if texture is not None:
-                self.layer_feedback.invalidate_source(texture)
+                invalidated_layers = self.layer_feedback.invalidate_source(texture)
+                self._layer_feedback_failures.difference_update(invalidated_layers)
                 texture.release()
             texture = self.ctx.texture(
                 (width, height),
@@ -1417,7 +1419,8 @@ class Compositor:
     def remove_texture(self, source_id: str) -> None:
         texture = self.source_textures.pop(source_id, None)
         if texture is not None:
-            self.layer_feedback.invalidate_source(texture)
+            invalidated_layers = self.layer_feedback.invalidate_source(texture)
+            self._layer_feedback_failures.difference_update(invalidated_layers)
             texture.release()
 
     def _release_targets(self) -> None:

@@ -208,12 +208,15 @@ class LayerFeedbackBank:
                 history.source_framebuffer.release()
                 history.source_framebuffer = None
 
-    def invalidate_source(self, source: Any) -> None:
-        """Release cached source FBOs before the attached source texture is replaced."""
+    def invalidate_source(self, source: Any) -> tuple[str, ...]:
+        """Reset histories using a source texture that is about to be replaced."""
         source_glo = int(source.glo)
+        invalidated: list[str] = []
         for layer_id, history in tuple(self._histories.items()):
             if history.source_glo == source_glo:
+                invalidated.append(layer_id)
                 self.reset(layer_id)
+        return tuple(invalidated)
 
     def prune(self, active_layer_ids: set[str]) -> None:
         active = {str(value) for value in active_layer_ids}
