@@ -230,7 +230,7 @@ class GeneratorRasterizer:
                     int(settings.get("seed", 731)),
                     path_count=max(2, min(12, count // 2)),
                     segments=96,
-                    motif_id=str(settings.get("motif_id", "standalone")),
+                    motif_id=str(settings.get("motif_id") or f"layer:{layer_id}"),
                 )
             ):
                 path = QPainterPath()
