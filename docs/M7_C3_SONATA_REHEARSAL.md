@@ -5,7 +5,7 @@
 **Producer repository:** `ilyaminineli/sonicpi_eli_lab`  
 **Producer branch:** `feature/m7-c3-sonata-semantic-events`  
 **Producer patch:** `04_LIVE/SEULPIRLEAMBACY/SONATA_expanded.rb`  
-**Producer source revision:** `6c3d9883fd24ddf229b5bb932dc1a520c44c55b9`
+**Producer source revision:** `6c3d9883fd24ddf229b5bb932dc1a520c44c55b9` (verified current head of `feature/m7-c3-sonata-semantic-events`)
 
 This is a rehearsal runbook. It does not claim that a Sonic Pi session was run or that raw OSC packets have been captured. The AVTranslator-side synthetic fixture tests route/schema compatibility; the producer must still be exercised in Sonic Pi against a live M7-C3-enabled AVTranslator instance.
 
@@ -156,7 +156,7 @@ A missing raw capture, a missing packet, a duplicate accepted identity, a clock 
 | Layer | Status |
 | --- | --- |
 | SONATA producer source bridge | Implemented on separate producer branch |
-| AVTranslator protocol/schema tests | Synthetic fixture added; focused/full Windows Quality rerun pending |
+| AVTranslator protocol/schema tests | Synthetic fixture and regression suite passed in Windows Quality run #1372 (153 tests); no live trace yet |
 | 384-bar Sonic Pi execution | Not run |
 | Raw OSC packet trace | Not captured |
 | Tempo/pause/resume/rewind probes | Not executed live |
