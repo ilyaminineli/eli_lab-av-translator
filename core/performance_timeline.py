@@ -26,7 +26,7 @@ TMLN_EVT_TYPES = (
     "modulation",
     "transition_cue",
     "visual_event",
-        "visual_cue",
+    "visual_cue",
 )
 
 TMLN_EVT_LABELS = {
@@ -40,6 +40,7 @@ TMLN_EVT_LABELS = {
     "modulation": "Modulation event",
     "transition_cue": "Transition cue",
     "visual_event": "Visual event",
+    "visual_cue": "Mapped visual cue",
 }
 
 EFFECT_SETTING_FLDS = frozenset(
@@ -319,6 +320,17 @@ class PerformanceTimelineEvent:
                 raise ValueError("Choose a palette from the current palette library.")
             self.payload = {"palette": palette}
 
+        elif self.event_type == "visual_cue":
+            cue_id = _identifier(
+                self.payload.get("cue_id", ""),
+                "Visual cue ID",
+            )
+            score_id = _identifier(
+                self.payload.get("score_id", ""),
+                "Visual score ID",
+            )
+            self.payload = {"score_id": score_id, "cue_id": cue_id}
+
         elif self.event_type == "visual_event":
             visual_event = self.payload.get("event")
             if not isinstance(visual_event, dict):
@@ -415,6 +427,14 @@ class PerformanceTimeline:
                 for existing in self.events
             ):
                 raise ValueError(f"Duplicate visual event ID: {visual_id}")
+        elif item.event_type == "visual_cue":
+            cue_id = str(item.payload["cue_id"])
+            if any(
+                existing.event_type == "visual_cue"
+                and str(existing.payload["cue_id"]) == cue_id
+                for existing in self.events
+            ):
+                raise ValueError(f"Duplicate visual cue ID: {cue_id}")
         self.events.append(item)
         self._sort_events()
         self.definition_revision += 1
@@ -437,6 +457,11 @@ class PerformanceTimeline:
             for item in self.events
             if item.event_type == "visual_event"
         }
+        cue_ids = {
+            str(item.payload["cue_id"])
+            for item in self.events
+            if item.event_type == "visual_cue"
+        }
         for raw in events:
             item = (
                 PerformanceTimelineEvent.from_dict(raw.to_dict())
@@ -451,6 +476,11 @@ class PerformanceTimeline:
                 if visual_id in visual_ids:
                     raise ValueError(f"Duplicate visual event ID: {visual_id}")
                 visual_ids.add(visual_id)
+            elif item.event_type == "visual_cue":
+                cue_id = str(item.payload["cue_id"])
+                if cue_id in cue_ids:
+                    raise ValueError(f"Duplicate visual cue ID: {cue_id}")
+                cue_ids.add(cue_id)
             staged.append(item)
         self.events.extend(staged)
         self._sort_events()
@@ -472,29 +502,31 @@ class PerformanceTimeline:
         existing = self.events[index]
         if isinstance(changes, PerformanceTimelineEvent):
             item = changes
-        elif self.event_type == "visual_cue":
-            cue_id = str(self.payload.get("cue_id", "")).strip()
-            score_id = str(self.payload.get("score_id", "")).strip()
-            if not cue_id or len(cue_id) > 128:
-                raise ValueError("Performance Timeline visual cue requires a cue ID.")
-            if score_id and len(score_id) > 128:
-                raise ValueError("Performance Timeline visual cue score ID is too long.")
-            self.payload = {"cue_id": cue_id, "score_id": score_id}
         else:
             values = existing.to_dict()
             values.update(dict(changes))
             values["event_id"] = existing.event_id
             item = PerformanceTimelineEvent.from_dict(values)
+
         item.normalize()
         if item.event_type == "visual_event":
             visual_id = str(item.payload["event"]["event_id"])
             if any(
-                existing.event_id != event_id
-                and existing.event_type == "visual_event"
-                and str(existing.payload["event"]["event_id"]) == visual_id
-                for existing in self.events
+                other.event_id != event_id
+                and other.event_type == "visual_event"
+                and str(other.payload["event"]["event_id"]) == visual_id
+                for other in self.events
             ):
                 raise ValueError(f"Duplicate visual event ID: {visual_id}")
+        elif item.event_type == "visual_cue":
+            cue_id = str(item.payload["cue_id"])
+            if any(
+                other.event_id != event_id
+                and other.event_type == "visual_cue"
+                and str(other.payload["cue_id"]) == cue_id
+                for other in self.events
+            ):
+                raise ValueError(f"Duplicate visual cue ID: {cue_id}")
         self.events[index] = item
         self._sort_events()
         self.definition_revision += 1
@@ -534,7 +566,6 @@ class PerformanceTimeline:
         # Arming while stopped starts from bar 1. Arming mid-show waits for the
         # next musical position, avoiding an accidental retrigger at the cursor.
         self._last_position = (bar, beat) if transport_running else (0, 0)
-        self._fired_ids.clear()
         self.last_event_label = ""
         self.last_event_type = ""
         self.last_event_result = (
