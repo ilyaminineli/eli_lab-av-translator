@@ -382,3 +382,10 @@ The C1 work branch has advanced to 74 commits ahead of main. Its current-head Wi
 The C3 work branch has advanced to 60 commits ahead and now contains `docs/M7_C3_MUSIC_INTELLIGENCE.md`. That document explicitly leaves Windows Quality and representative rehearsal evaluation open; the current-head workflow `47741748561` was still in progress at the refresh. Its replay `once` policy is now documented as initial execution plus one replay, and `performance_seconds` events are explicitly offline-only with the existing timeline. The missing C3 questions are now narrowed to AudioObservation analysis-window/confidence/provenance, MappingRule seed and missing/stale policy, the synthetic audio event's confidence/feature attribution, and the formal VisualCue/score-cue type contract.
 
 C2 remains unaccepted with no matching branch found and all six checklist items unchecked. The C4 gate therefore stays closed regardless of C1's software CI result.
+
+
+## 17. Detached seven-context schema experiment
+
+`prototypes/m7_c4_detached/context_model.py` defines provisional immutable value records for MusicalContext, AudioObservationContext, VisualCompositionContext, PerceptualContext, ArtistIntentContext, RuntimeContext and RendererIndependentPlanningSnapshot. Each field carries source/clock/identity/confidence/freshness or method information where relevant. VisualObject/Layer identity pairing, lineage references, locks, overrides, freeze scopes, strategy permissions, output/safety profiles, bounded capabilities and planning budgets are validated. The snapshot serializes to a deterministic dictionary and produces a content fingerprint.
+
+This is not a production schema decision and does not import or adapt the current C1/C2/C3 APIs. The richer C4 audio observation record deliberately calls out fields that the current C3 AudioObservation does not yet provide. C4 must not synthesize those fields with guessed confidence or timing during integration.
