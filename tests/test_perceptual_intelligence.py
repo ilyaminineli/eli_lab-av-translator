@@ -432,7 +432,7 @@ def test_from_composition_reads_stable_visual_object_identity_without_mutation()
 
     assert snapshot.objects[0].object_id == "object-1"
     assert snapshot.objects[0].layer_id == "layer-1"
-    assert snapshot.objects[0].role == "foreground"
+    assert snapshot.objects[0].role == "foreground_anchor"
     assert snapshot.objects[0].luminance == pytest.approx(1.0)
     assert before == (layer.position, layer.scale, layer.rotation, layer.opacity)
 
