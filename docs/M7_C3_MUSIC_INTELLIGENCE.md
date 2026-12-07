@@ -231,7 +231,7 @@ The branch adds focused tests for:
 - VisualScore round-trip and missing-score legacy project defaults.
 - Duplicate embedded semantic event IDs on the existing timeline.
 
-Windows Quality passed on commit `1b89b71c6d27baecceed92fd662c978520e6e6be` (run #1372): Python compilation, Ruff, all 153 unit/regression tests, Japanese font preparation, typography rendering and artifact upload succeeded. The follow-up changes after that run were documentation-only. A software test pass is not a sustained live-rehearsal, machine-performance or venue safety certification.
+Windows Quality passed on the current inspected C3 head `ca45cdc236c7c15177e50e8e61b6ff47edd858ae` (GitHub Actions run [#47806366205](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47806366205)): Python compilation, Ruff, **153 unit/regression tests**, Japanese font preparation, typography rendering and artifact upload all succeeded. A software test pass is not a sustained live-rehearsal, machine-performance or venue safety certification.
 
 ### Explicit remaining work
 
