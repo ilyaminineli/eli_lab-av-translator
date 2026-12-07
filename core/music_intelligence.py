@@ -1574,7 +1574,7 @@ class MusicIntelligenceService:
                 age_ms = max(0.0, (now - event.monotonic_timestamp_seconds) * 1000.0)
                 if age_ms > rule.latency_ms:
                     continue
-            if target_kind == "visual_motif":
+            if target_kind == "visual_motif" and event.event_kind != "motif_exit":
                 self.active_motif_id = target_id
             results.append(
                 MusicMappingResult(
