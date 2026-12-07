@@ -177,6 +177,12 @@ class VisualLineage:
     motif_id: str | None = None
     origin: str = "layer_created"
     source_object_ids: list[str] = field(default_factory=list)
+    # Additive operation provenance; older project/set snapshots omit these fields.
+    operation_id: str | None = None
+    transformation: str | None = None
+    variation_id: str | None = None
+    variation_seed: int | None = None
+    variation_values: dict[str, str | int | float | bool] = field(default_factory=dict)
 
     def normalize(self) -> None:
         self.parent_object_id = (
@@ -192,6 +198,41 @@ class VisualLineage:
         self.source_object_ids = _string_list(
             self.source_object_ids, "Visual lineage source IDs"
         )
+        self.operation_id = (
+            _identifier(self.operation_id, "Visual operation ID", optional=True) or None
+        )
+        if self.transformation is not None:
+            self.transformation = str(self.transformation).strip()
+            if self.transformation not in {
+                "duplicate", "fracture", "assemble", "motif_return"
+            }:
+                raise ValueError("Unsupported visual lineage transformation.")
+        self.variation_id = (
+            _identifier(self.variation_id, "Visual variation ID", optional=True) or None
+        )
+        if self.variation_seed is not None and (
+            isinstance(self.variation_seed, bool)
+            or not isinstance(self.variation_seed, int)
+            or not 0 <= self.variation_seed <= 18_446_744_073_709_551_615
+        ):
+            raise ValueError("Visual lineage variation seed must be unsigned 64-bit.")
+        if not isinstance(self.variation_values, dict) or len(self.variation_values) > 64:
+            raise ValueError("Visual lineage variation values must be an object of at most 64 entries.")
+        clean_variations: dict[str, str | int | float | bool] = {}
+        for raw_path, raw_value in self.variation_values.items():
+            path = str(raw_path).strip()
+            if not path or len(path) > 128:
+                raise ValueError("Visual lineage variation paths must contain 1–128 characters.")
+            clean_variations[path] = _visual_motif_scalar(
+                raw_value, f"Visual lineage variation {path!r}"
+            )
+        self.variation_values = clean_variations
+        if self.transformation != "motif_return" and (
+            self.variation_id is not None
+            or self.variation_seed is not None
+            or self.variation_values
+        ):
+            raise ValueError("Seeded variation provenance is reserved for motif returns.")
 
     @classmethod
     def from_dict(cls, data: object) -> VisualLineage:
