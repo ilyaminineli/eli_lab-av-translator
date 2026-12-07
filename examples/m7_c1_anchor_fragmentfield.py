@@ -17,6 +17,7 @@ from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEv
 from core.visual_grammar import MotionGesture, VisualPattern, VisualPatternStep
 from core.visual_model import VisualEvent, VisualIdentity, VisualMotif
 from core.visual_operations import VisualCompositionOperations
+from core.visual_pattern_audition import VisualPatternAuditionService
 from core.visual_variation import VisualVariationRule
 
 
@@ -197,6 +198,18 @@ def run_sequence() -> dict[str, object]:
     if composition.get_visual_object("anchor-object") is None:
         raise RuntimeError("Anchor identity was lost during fragmentation.")
 
+    # Audition the authored dispersal gesture on one fragment, then prove that
+    # cancellation restores its exact pre-audition Layer state.
+    audition = VisualPatternAuditionService(manager)
+    audition.audition_step(
+        "pattern-fragment-field",
+        fractured.created_layers[0].visual_object_id,
+        "step-disperse",
+    )
+    audition_restored = audition.cancel("pattern-fragment-field")
+    if not audition_restored:
+        raise RuntimeError("Fragment gesture audition did not restore its baseline.")
+
     # Breakdown: conceal the fragments using the ordinary LayerManager contract.
     for layer in fractured.created_layers:
         manager.update_layer(layer.id, visible=False)
@@ -231,15 +244,20 @@ def run_sequence() -> dict[str, object]:
         seed_salt=505,
     )
 
-    # Lock the Anchor and verify that a subsequent operator/automation mutation fails.
+    # Lock the Anchor and verify that the timeline's automated VisualEvent
+    # executor cannot mutate it after the lock commits.
     manager.update_layer(anchor_layer.id, locked=True)
-    locked_mutation_rejected = False
-    try:
-        operations.duplicate(anchor_layer.id)
-    except PermissionError:
-        locked_mutation_rejected = True
+    locked_event = VisualEvent(
+        event_type="conceal",
+        object_id="anchor-object",
+        time_domain="bar_beat",
+        position={"bar": 1, "beat": 2},
+        source_id="lock-acceptance",
+    )
+    locked_success, locked_message = operations.execute_visual_event(locked_event)
+    locked_mutation_rejected = not locked_success and "locked" in locked_message
     if not locked_mutation_rejected:
-        raise RuntimeError("A locked Anchor accepted an automated duplicate operation.")
+        raise RuntimeError("A locked Anchor accepted an automated timeline mutation.")
 
     return {
         "composition": composition,
@@ -247,6 +265,7 @@ def run_sequence() -> dict[str, object]:
         "fracture_positions": [list(layer.position) for layer in fractured.created_layers],
         "entry_event_id": due[0].payload["event"]["event_id"],
         "locked_mutation_rejected": locked_mutation_rejected,
+        "audition_restored": audition_restored,
         "anchor_visible": composition.get_layer(anchor_layer.id).visible,
         "fragment_count": len(fractured.created_layers),
     }
