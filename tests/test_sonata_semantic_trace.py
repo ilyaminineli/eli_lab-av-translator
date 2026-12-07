@@ -73,7 +73,7 @@ def test_sonata_expanded_trace_keeps_legacy_routes_and_adds_authored_events():
 def test_sonata_repeated_phrase_event_is_rejected_by_duplicate_identity():
     fixture = _fixture()
     events = [
-        MusicEvent(**packet["event"])
+        MusicEvent.from_json(json.dumps(packet["event"]))
         for packet in fixture["packets"]
         if packet["route"] == "music/event"
     ]
