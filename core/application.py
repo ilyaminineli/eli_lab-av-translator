@@ -18,6 +18,7 @@ from core.composition import Composition, Layer
 from core.event_bus import EventBus
 from core.layer_manager import LayerManager
 from core.modulation import TARGET_SPECS, ModulationMatrix
+from core.music_intelligence import MusicEvent, MusicIntelligenceService
 from core.modulator_bank import (
     ModulatorBank,
     ModulatorBankEngine,
@@ -191,7 +192,9 @@ class Application:
         self.midi_input = MIDIInputService(self._handle_midi_event)
         self.transport = InternalTransport()
         self.performance_timeline = PerformanceTimeline()
+        self.music_intelligence = MusicIntelligenceService()
         self._external_clock_bar_at: float | None = None
+        self._external_clock_paused_position: tuple[int, int] | None = None
         self._timeline_external_anchor_bar = 1
         self.scene_profiles = SceneProfileRegistry()
         self.active_palette = palette_names()[0]
@@ -487,7 +490,9 @@ class Application:
         self._midi_learn_last_event = ""
         self.performance_scenes.clear()
         self.performance_timeline.load_dict({})
+        self.music_intelligence.reset()
         self._timeline_external_anchor_bar = 1
+        self._external_clock_paused_position = None
         self._pending_scene_morph_seconds.clear()
         self._pending_external_scene_recall.clear()
         self._active_scene_morph = None
@@ -1307,6 +1312,8 @@ class Application:
         payload = event.payload
         if event.event_type == "visual_event":
             return self._execute_visual_timeline_event(event)
+        if event.event_type == "music_event":
+            return self._execute_music_timeline_event(event)
         if event.event_type == "scene_marker":
             self.events.publish(
                 "performance.timeline.scene_marker",
@@ -1487,11 +1494,265 @@ class Application:
         """Submit a normalized event from an internal or future external source."""
         return self.control_events.submit(event)
 
+    def music_intelligence_snapshot(self) -> dict[str, Any]:
+        """Return bounded operator diagnostics for semantic music and mappings."""
+        return self.music_intelligence.snapshot()
+
+    def set_music_manual_override(self, target_id: str, active: bool = True) -> None:
+        """Give an operator override precedence over semantic and audio mappings."""
+        self.music_intelligence.set_manual_override(target_id, active)
+
+    def edit_music_hypothesis(
+        self,
+        hypothesis_id: str,
+        changes: dict[str, Any],
+    ) -> None:
+        self.music_intelligence.edit_hypothesis(hypothesis_id, changes)
+        self.events.publish(
+            "music.hypothesis.edited",
+            hypothesis_id=hypothesis_id,
+        )
+
+    def set_music_hypothesis_status(self, hypothesis_id: str, status: str) -> None:
+        self.music_intelligence.set_hypothesis_status(hypothesis_id, status)
+        if status == "accepted":
+            event = self.music_intelligence.promote_hypothesis(hypothesis_id)
+            self._receive_music_event(event)
+        self.events.publish(
+            "music.hypothesis.status",
+            hypothesis_id=hypothesis_id,
+            status=status,
+        )
+
+    def _publish_music_mapping_results(self, results: list[object]) -> None:
+        for result in results:
+            status = "resolved"
+            message = ""
+            if result.target_kind == "visual_motif":
+                if result.target_id not in self.composition.visual_motifs:
+                    status = "rejected"
+                    message = "Visual motif is not present in this composition."
+                else:
+                    self.events.publish(
+                        "visual.motif.activated",
+                        motif_id=result.target_id,
+                        source_event_id=result.source_event_id,
+                        confidence=result.confidence,
+                    )
+            elif result.target_kind == "visual_parameter":
+                if not self._set_modulation_target(result.target_id, result.value):
+                    status = "rejected"
+                    message = "Target is unsupported, unavailable, locked or overridden."
+            elif result.target_kind == "score_cue":
+                self.events.publish(
+                    "music.score.cue",
+                    cue_id=result.target_id,
+                    source_event_id=result.source_event_id,
+                    confidence=result.confidence,
+                )
+            result.status = status
+            result.message = message
+            self.events.publish("music.mapping.outcome", result=result.to_dict())
+
+    def _apply_music_transport_semantics(
+        self,
+        event: MusicEvent,
+        now: float,
+    ) -> None:
+        """Adapt semantic transport messages onto the one existing transport clock."""
+        kind = event.event_kind
+        if kind == "tempo_change":
+            bpm = float(event.payload["bpm"])
+            external = (
+                self.performance_control.source_id == "sonic_pi"
+                and self._external_clock_bar_at is not None
+            )
+            if external:
+                bar, beat = self._external_timeline_position(now)
+                beat_duration = 60.0 / bpm
+                self._timeline_external_anchor_bar = bar
+                self._external_clock_bar_at = now - (beat - 1) * beat_duration
+            self.transport.set_tempo(bpm, now=now)
+            self.performance_control.bpm = bpm
+            self.performance_control.revision += 1
+        elif kind == "transport_pause":
+            if (
+                self.performance_control.source_id == "sonic_pi"
+                and self._external_clock_bar_at is not None
+            ):
+                self._external_clock_paused_position = (
+                    self._external_timeline_position(now)
+                )
+                self._external_clock_bar_at = None
+            else:
+                self.transport.pause(now=now)
+            self.performance_control.transport_running = False
+            self.performance_control.transport_paused = True
+            self.performance_control.revision += 1
+        elif kind == "transport_resume":
+            if self.performance_control.source_id == "sonic_pi":
+                position = self._external_clock_paused_position
+                if event.clock_domain == "bar_beat":
+                    position = (
+                        int(event.musical_time["bar"]),
+                        max(1, int(math.floor(float(event.musical_time["beat"])))),
+                    )
+                if position is None:
+                    position = (self._timeline_external_anchor_bar, 1)
+                self._timeline_external_anchor_bar = max(1, position[0])
+                self._external_clock_bar_at = (
+                    now - (position[1] - 1) * self.transport.beat_duration
+                )
+                self._external_clock_paused_position = None
+            else:
+                self.transport.resume(now=now)
+            self.performance_control.transport_running = True
+            self.performance_control.transport_paused = False
+            self.performance_control.revision += 1
+        elif kind == "transport_rewind":
+            self.music_intelligence.begin_pass()
+            position = (1, 1)
+            if event.clock_domain == "bar_beat":
+                position = (
+                    int(event.musical_time["bar"]),
+                    max(1, int(math.floor(float(event.musical_time["beat"])))),
+                )
+            if self.performance_control.source_id == "sonic_pi":
+                self._timeline_external_anchor_bar = position[0]
+                self._external_clock_bar_at = (
+                    now - (position[1] - 1) * self.transport.beat_duration
+                )
+                self._external_clock_paused_position = None
+            else:
+                self.transport.stop(now=now, reset=False)
+                self.transport.total_beats = (
+                    (position[0] - 1) * self.transport.beats_per_bar
+                    + position[1]
+                    - 1
+                )
+                self.transport.start(now=now, reset=False)
+            self.performance_control.bar_index = position[0] - 1
+            self.performance_control.beat_index = position[1] - 1
+            self.performance_control.transport_running = True
+            self.performance_control.transport_paused = False
+            self.performance_control.revision += 1
+            self._tick_performance_timeline(
+                position[0], position[1], self.performance_control.beats_per_bar
+            )
+
+    def _apply_music_event(self, event: MusicEvent) -> tuple[bool, str]:
+        now = time.monotonic()
+        prepared = self.music_intelligence.prepare_execution(event, now=now)
+        if prepared is None:
+            return False, "Suppressed by event replay policy."
+        self._apply_music_transport_semantics(prepared, now)
+        results = self.music_intelligence.apply_event_mappings(
+            prepared,
+            visual_motif_ids=set(self.composition.visual_motifs),
+            now=now,
+        )
+        self._publish_music_mapping_results(results)
+        self.events.publish(
+            "music.event.applied",
+            event=prepared.to_dict(),
+            mappings=[item.to_dict() for item in results],
+        )
+        self.events.publish(
+            "music.context.updated",
+            snapshot=self.music_intelligence.snapshot(now=now),
+        )
+        return True, f"{prepared.event_kind} · {len(results)} mapping(s)"
+
+    def _receive_music_event(self, event: MusicEvent) -> None:
+        """Dispatch now or enqueue on the existing bar/beat timeline cursor."""
+        if event.clock_domain == "performance_seconds":
+            self.events.publish(
+                "music.event.pending",
+                event=event.to_dict(),
+                message=(
+                    "Stored for offline review; live performance-seconds scheduling "
+                    "is not implemented because the current timeline is bar/beat only."
+                ),
+            )
+            return
+        if event.clock_domain == "bar_beat":
+            target = (
+                int(event.musical_time["bar"]),
+                int(math.floor(float(event.musical_time["beat"]))),
+            )
+            if self.performance_control.transport_running:
+                if (
+                    self.performance_control.source_id == "sonic_pi"
+                    and self._external_clock_bar_at is not None
+                ):
+                    current = self._external_timeline_position(event.monotonic_timestamp_seconds)
+                else:
+                    current = (
+                        self.transport.bar_index,
+                        self.transport.beat_index + 1,
+                    )
+                if target < current:
+                    raise ValueError(
+                        f"Late music event at {target[0]}:{target[1]} arrived after "
+                        f"the transport reached {current[0]}:{current[1]}."
+                    )
+                if target == current:
+                    self._apply_music_event(event)
+                    return
+            if target == (1, 1) and not self.performance_control.transport_running:
+                # A score event at the initial cursor can be acted on immediately;
+                # later positions wait for the existing timeline to be armed.
+                self._apply_music_event(event)
+                return
+            timeline_event = PerformanceTimelineEvent(
+                event_id=f"music-{uuid4().hex[:12]}",
+                bar=target[0],
+                beat=target[1],
+                event_type="music_event",
+                label=f"{event.event_kind} · {event.event_id[:16]}",
+                payload={"event": event.to_dict()},
+            )
+            self.performance_timeline.add_event(timeline_event)
+            self.events.publish(
+                "music.event.pending",
+                event=event.to_dict(),
+                timeline_event_id=timeline_event.event_id,
+                message="Scheduled on the existing PerformanceTimeline cursor.",
+            )
+            return
+        self._apply_music_event(event)
+
+    def _execute_music_timeline_event(
+        self,
+        timeline_event: PerformanceTimelineEvent,
+    ) -> tuple[bool, str]:
+        raw = timeline_event.payload.get("event")
+        if not isinstance(raw, dict):
+            return False, "Music timeline event payload is malformed."
+        try:
+            event = MusicEvent.from_dict(raw)
+        except (TypeError, ValueError, KeyError) as exc:
+            return False, f"Music event rejected: {exc}"
+        return self._apply_music_event(event)
+
     def process_control_events(self, max_events: int = 128) -> int:
         """Apply a bounded number of queued control events on the UI thread."""
         processed = 0
         for event in self.control_events.drain(max_events):
             try:
+                if event.kind == "music.event":
+                    event_json = event.payload.get("event_json")
+                    if not isinstance(event_json, str):
+                        raise ValueError("Music control events require event_json text.")
+                    music_event = self.music_intelligence.ingest_json(
+                        event_json,
+                        received_at=event.received_at,
+                        now=time.monotonic(),
+                    )
+                    if music_event is not None:
+                        self._receive_music_event(music_event)
+                        processed += 1
+                    continue
                 first_external_bar = False
                 if event.source == "sonic_pi" and event.kind == "transport.start":
                     # Sonic Pi is the clock authority while its session is active.
@@ -1841,7 +2102,16 @@ class Application:
         self._latest_audio_frame = frames[-1]
         self._audio_sources = self._latest_audio_frame.sources()
         self._audio_last_received_at = time.monotonic()
-        self._audio_last_received_at = time.monotonic()
+        self.music_intelligence.update_audio_observation(
+            self._audio_sources,
+            source_id="live_audio",
+            timestamp=self._audio_last_received_at,
+            freshness_seconds=1.5,
+        )
+        audio_results = self.music_intelligence.apply_audio_mappings(
+            now=self._audio_last_received_at
+        )
+        self._publish_music_mapping_results(audio_results)
         self.events.publish(
             "audio.analysis.updated",
             features=self._audio_sources.copy(),
@@ -3636,6 +3906,7 @@ class Application:
                 ],
                 "performance_mode_plan": self.performance_mode.plan.to_dict(),
                 "performance_timeline": self.performance_timeline.to_dict(),
+                "visual_score": self.music_intelligence.score.to_dict(),
             },
         }
         composition_snapshot = Composition.from_dict(self.composition.to_dict())
@@ -3914,7 +4185,15 @@ class Application:
             self.performance_timeline.load_dict(
                 performance_settings.get("performance_timeline", {})
             )
+            try:
+                self.music_intelligence.load_score(
+                    performance_settings.get("visual_score", {})
+                )
+            except (TypeError, ValueError, KeyError) as exc:
+                _LOG.warning("Skipping invalid saved VisualScore: %s", exc)
+                self.music_intelligence.reset()
             self._timeline_external_anchor_bar = 1
+            self._external_clock_paused_position = None
             known_modulator_sources = {
                 f"modulator.{definition.modulator_id}"
                 for definition in self.modulator_bank.list_modulators()
