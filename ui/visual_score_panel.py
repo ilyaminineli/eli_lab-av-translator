@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -41,8 +41,13 @@ class VisualScorePanel(QWidget):
         super().__init__(parent)
         self.application = application
         self._editing_mapping_id: str | None = None
+        self._last_score_revision = -1
         self._build_ui()
         self.refresh()
+        self._revision_refresh = QTimer(self)
+        self._revision_refresh.setInterval(500)
+        self._revision_refresh.timeout.connect(self._refresh_if_changed)
+        self._revision_refresh.start()
 
     def _number(self, minimum: float, maximum: float, value: float) -> QDoubleSpinBox:
         control = QDoubleSpinBox(self)
@@ -228,6 +233,11 @@ class VisualScorePanel(QWidget):
         layout.addWidget(second)
         return row
 
+    def _refresh_if_changed(self) -> None:
+        score = self.application.composition.visual_score
+        if score.revision != self._last_score_revision:
+            self.refresh()
+
     def refresh(self) -> None:
         self._editing_mapping_id = None
         score = self.application.composition.visual_score
@@ -280,6 +290,7 @@ class VisualScorePanel(QWidget):
             f"{len(score.music_hypotheses)} music hypothesis/hypotheses · "
             f"{len(score.audio_hypotheses)} audio hypothesis/hypotheses"
         )
+        self._last_score_revision = score.revision
 
     def _show_selected(self, *_args) -> None:
         widget = self.sender()
