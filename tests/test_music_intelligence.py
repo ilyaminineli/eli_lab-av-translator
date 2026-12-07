@@ -1,0 +1,490 @@
+from __future__ import annotations
+
+import pytest
+
+from core.composition import Composition
+from core.music_intelligence import (
+    AudioObservation,
+    MappingRule,
+    MusicEvent,
+    MusicIntelligenceEngine,
+    VisualCue,
+    VisualScore,
+)
+from core.performance_environment import PerformanceScene, PerformanceSetStore
+from core.performance_timeline import PerformanceTimeline, PerformanceTimelineEvent
+from core.project_manager import ProjectManager
+
+
+def _music_rule(**changes) -> MappingRule:
+    values = {
+        "mapping_id": "mapping-motif-entry",
+        "source_type": "music_event",
+        "source_key": "motif_entry",
+        "source_classes": ["authored"],
+        "target_type": "visual_pattern",
+        "target_id": "pattern-anchor-entry",
+        "target_object_ids": ["object-anchor"],
+        "action": "pattern_audition",
+        "mode": "gesture",
+        "priority": 60,
+        "seed_policy": "source_event",
+        "intent": "Enter the authored anchor gesture when its musical motif appears.",
+    }
+    values.update(changes)
+    return MappingRule(**values)
+
+
+def _authored_motif_entry(event_id: str = "event-motif-entry") -> MusicEvent:
+    return MusicEvent(
+        event_id=event_id,
+        source_id="sonata-transport",
+        source_class="authored",
+        event_type="motif_entry",
+        clock_domain="authored_music_bar_beat",
+        musical_position={"bar": 12, "beat": 3.5, "beats_per_bar": 4},
+        source_entity_id="music-motif-A",
+        sequence=17,
+        confidence=1.0,
+        payload={"motif_id": "music-motif-A", "phrase_id": "phrase-4"},
+        provenance={"authoring_system": "SONATA", "revision": 3},
+    )
+
+
+def test_music_event_and_audio_observation_round_trip_their_source_clocks() -> None:
+    event = _authored_motif_entry()
+    restored_event = MusicEvent.from_dict(event.to_dict())
+
+    observation = AudioObservation(
+        observation_id="audio-rms-41",
+        source_id="loopback-capture",
+        source_class="live_audio_observation",
+        feature="rms",
+        clock_domain="performance_monotonic",
+        timestamp_monotonic=12.5,
+        window_seconds=0.05,
+        hop_seconds=0.025,
+        value=0.63,
+        normalized_value=0.63,
+        confidence=0.82,
+        provenance={"device": "system_loopback", "analysis": "rms"},
+    )
+    restored_observation = AudioObservation.from_dict(observation.to_dict())
+
+    assert restored_event == event
+    assert restored_event.clock_domain == "authored_music_bar_beat"
+    assert restored_event.musical_position == {
+        "bar": 12,
+        "beat": 3.5,
+        "beats_per_bar": 4,
+    }
+    assert restored_observation == observation
+    assert restored_observation.clock_domain == "performance_monotonic"
+    assert restored_observation.confidence == pytest.approx(0.82)
+
+
+def test_mapping_rule_validates_bounds_units_confidence_and_seed_policy() -> None:
+    rule = _music_rule()
+    assert MappingRule.from_dict(rule.to_dict()) == rule
+
+    with pytest.raises(ValueError, match="Fixed-seed"):
+        MappingRule(seed_policy="fixed").normalize()
+    with pytest.raises(ValueError, match="minimum must be less than maximum"):
+        MappingRule(input_range=(1.0, 1.0)).normalize()
+    with pytest.raises(ValueError, match="minimum confidence"):
+        MappingRule(minimum_confidence=1.2).normalize()
+    with pytest.raises(ValueError, match="maximum latency"):
+        MappingRule(maximum_latency_ms=10_000).normalize()
+
+
+def test_authored_motif_entry_maps_to_pattern_cue_at_exact_musical_position() -> None:
+    score = VisualScore(name="SONATA visual score")
+    score.add_mapping_rule(_music_rule())
+    engine = MusicIntelligenceEngine(score)
+
+    cues = engine.process_music_event(
+        _authored_motif_entry(),
+        now_monotonic=20.0,
+    )
+
+    assert len(cues) == 1
+    cue = cues[0]
+    assert cue.action == "pattern_audition"
+    assert cue.target_type == "visual_pattern"
+    assert cue.target_id == "pattern-anchor-entry"
+    assert cue.target_object_ids == ["object-anchor"]
+    assert cue.time_basis == "authored_music"
+    assert cue.musical_position["bar"] == 12
+    assert cue.musical_position["beat"] == pytest.approx(3.5)
+    assert cue.source_class == "authored"
+    assert cue.provenance["source_event_id"] == "event-motif-entry"
+    assert cue.seed is not None
+    assert score.cues == cues
+
+    # A duplicate source event is not mapped twice.
+    assert engine.process_music_event(
+        _authored_motif_entry(),
+        now_monotonic=20.1,
+    ) == []
+    assert len(score.cues) == 1
+    assert engine.rejections[-1]["reason"] == "duplicate_event_id"
+
+
+def test_event_source_authority_is_preserved_in_visual_cue_priority() -> None:
+    score = VisualScore()
+    score.add_mapping_rule(
+        _music_rule(
+            source_classes=[],
+            mapping_id="mapping-any-source",
+            priority=50,
+        )
+    )
+    engine = MusicIntelligenceEngine(score)
+
+    authored = engine.process_music_event(
+        _authored_motif_entry("authored-event"),
+        now_monotonic=30.0,
+    )[0]
+    imported = MusicEvent.from_dict(
+        {
+            **_authored_motif_entry("imported-event").to_dict(),
+            "source_class": "imported_structured",
+            "source_id": "midi-file-import",
+        }
+    )
+    imported_cue = engine.process_music_event(imported, now_monotonic=30.0)[0]
+    accepted_hypothesis = MusicEvent.from_dict(
+        {
+            **_authored_motif_entry("accepted-hypothesis").to_dict(),
+            "source_class": "offline_analysis_hypothesis",
+            "accepted": True,
+        }
+    )
+    hypothesis_cue = engine.process_music_event(
+        accepted_hypothesis,
+        now_monotonic=30.0,
+    )[0]
+
+    assert authored.priority > imported_cue.priority > hypothesis_cue.priority
+    assert hypothesis_cue.source_class == "offline_analysis_hypothesis"
+
+
+def test_unaccepted_offline_section_hypothesis_stays_reviewable_and_unmapped() -> None:
+    score = VisualScore()
+    score.add_mapping_rule(
+        _music_rule(
+            mapping_id="mapping-section-entry",
+            source_key="section_enter",
+        )
+    )
+    engine = MusicIntelligenceEngine(score)
+    hypothesis = MusicEvent(
+        event_id="hypothesis-section-9",
+        source_id="offline-structure-analysis",
+        source_class="offline_analysis_hypothesis",
+        event_type="section_enter",
+        clock_domain="authored_music_bar_beat",
+        musical_position={"bar": 48, "beat": 1, "beats_per_bar": 4},
+        confidence=0.62,
+        payload={"section_id": "section-9"},
+        provenance={"method": "offline_phrase_boundary_estimator"},
+    )
+
+    assert hypothesis.accepted is False
+    assert engine.process_music_event(hypothesis, now_monotonic=50.0) == []
+    assert len(score.music_hypotheses) == 1
+    assert score.cues == []
+
+    cues = engine.accept_music_hypothesis(
+        hypothesis.event_id,
+        reviewer="operator",
+        reviewed_at_monotonic=52.0,
+        now_monotonic=52.0,
+    )
+
+    assert len(cues) == 1
+    accepted = score.accepted_music_hypotheses[0]
+    assert accepted.source_class == "offline_analysis_hypothesis"
+    assert accepted.accepted is True
+    assert accepted.provenance["review_status"] == "accepted"
+    assert cues[0].source_class == "offline_analysis_hypothesis"
+
+
+def test_rejected_hypothesis_is_recorded_without_rewriting_authored_facts() -> None:
+    score = VisualScore()
+    event = MusicEvent(
+        event_id="hypothesis-reject",
+        source_class="offline_analysis_hypothesis",
+        source_id="offline-analysis",
+        event_type="section_enter",
+        clock_domain="authored_music_bar_beat",
+        musical_position={"bar": 9, "beat": 1, "beats_per_bar": 4},
+    )
+    score.add_music_hypothesis(event)
+
+    assert score.reject_music_hypothesis(event.event_id)
+    assert score.music_hypotheses == []
+    assert score.rejected_hypotheses[0]["record_id"] == event.event_id
+    assert score.rejected_hypotheses[0]["source_class"] == "offline_analysis_hypothesis"
+
+
+def test_audio_observation_mapping_converts_units_and_enforces_rate_and_freshness() -> None:
+    score = VisualScore()
+    score.add_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-rms-opacity",
+            source_type="audio_observation",
+            source_key="rms",
+            source_classes=["live_audio_observation"],
+            target_type="visual_object",
+            target_id="object-anchor",
+            target_object_ids=["object-anchor"],
+            action="fade",
+            mode="continuous",
+            input_units="normalized_rms",
+            output_units="opacity",
+            input_range=(0.0, 1.0),
+            output_range=(0.1, 0.9),
+            threshold=0.5,
+            update_rate_hz=20.0,
+            maximum_latency_ms=300.0,
+            stale_after_seconds=2.0,
+        )
+    )
+    engine = MusicIntelligenceEngine(score)
+    observation = AudioObservation(
+        observation_id="rms-1",
+        source_id="loopback",
+        source_class="live_audio_observation",
+        feature="rms",
+        clock_domain="performance_monotonic",
+        timestamp_monotonic=100.0,
+        value=0.75,
+        units="normalized_rms",
+        normalized_value=0.75,
+        confidence=0.9,
+    )
+
+    cues = engine.process_audio_observation(observation, now_monotonic=100.02)
+    assert len(cues) == 1
+    assert cues[0].value == pytest.approx(0.7)
+    assert cues[0].units == "opacity"
+    assert cues[0].time_basis == "performance_monotonic"
+    assert cues[0].source_class == "live_audio_observation"
+
+    # Rate limiting prevents an observation burst from becoming unbounded visual writes.
+    faster = AudioObservation.from_dict(
+        {
+            **observation.to_dict(),
+            "observation_id": "rms-2",
+            "timestamp_monotonic": 100.03,
+        }
+    )
+    assert engine.process_audio_observation(faster, now_monotonic=100.03) == []
+
+    stale_rule_score = VisualScore()
+    stale_rule_score.add_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-stale",
+            source_type="audio_observation",
+            source_key="rms",
+            target_type="visual_object",
+            target_id="object-anchor",
+            action="fade",
+            mode="continuous",
+            maximum_latency_ms=100,
+            stale_after_seconds=1.0,
+            missing_data_behavior="ignore",
+        )
+    )
+    stale_engine = MusicIntelligenceEngine(stale_rule_score)
+    stale = AudioObservation(
+        observation_id="stale-rms",
+        source_id="loopback",
+        source_class="live_audio_observation",
+        feature="rms",
+        timestamp_monotonic=20.0,
+        value=0.8,
+    )
+    assert stale_engine.process_audio_observation(stale, now_monotonic=21.0) == []
+    assert stale_engine.rejections[-1]["reason"] == "stale_or_late_audio_observation"
+
+
+def test_audio_missing_data_policy_can_hold_the_last_bounded_value() -> None:
+    score = VisualScore()
+    score.add_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-rms-hold",
+            source_type="audio_observation",
+            source_key="rms",
+            target_type="visual_object",
+            target_id="object-anchor",
+            action="fade",
+            mode="continuous",
+            input_range=(0.0, 1.0),
+            output_range=(0.0, 1.0),
+            maximum_latency_ms=100,
+            stale_after_seconds=1.0,
+            missing_data_behavior="hold_last",
+            update_rate_hz=10.0,
+        )
+    )
+    engine = MusicIntelligenceEngine(score)
+    fresh = AudioObservation(
+        observation_id="fresh-rms",
+        source_id="loopback",
+        feature="rms",
+        timestamp_monotonic=10.0,
+        value=0.7,
+    )
+    fresh_cue = engine.process_audio_observation(fresh, now_monotonic=10.01)[0]
+
+    stale = AudioObservation(
+        observation_id="stale-rms-held",
+        source_id="loopback",
+        feature="rms",
+        timestamp_monotonic=10.5,
+        value=0.1,
+    )
+    held = engine.process_audio_observation(stale, now_monotonic=10.6)
+
+    assert len(held) == 1
+    assert held[0].value == pytest.approx(fresh_cue.value)
+    assert held[0].payload["stale_input"] is True
+
+
+def test_tempo_changes_do_not_rewrite_authored_bar_beat_cues_and_rewind_replays() -> None:
+    score = VisualScore()
+    score.add_mapping_rule(_music_rule())
+    engine = MusicIntelligenceEngine(score)
+    cue = engine.process_music_event(
+        _authored_motif_entry("tempo-stable-event"),
+        now_monotonic=100.0,
+    )[0]
+    assert cue.musical_position == {
+        "bar": 12,
+        "beat": 3.5,
+        "beats_per_bar": 4,
+    }
+
+    timeline = PerformanceTimeline()
+    timeline.add_event(
+        PerformanceTimelineEvent(
+            bar=12,
+            beat=3.5,
+            event_type="visual_event",
+            label="Tempo-stable mapped cue",
+            payload={"event": {"event_type": "hold", "payload": {"cue_id": cue.cue_id}}},
+        )
+    )
+    timeline.arm(current_bar=12, current_beat=3, transport_running=True)
+    assert timeline.tick(12, 3.5, 4)
+    timeline.reset_playback()
+    timeline.arm(current_bar=12, current_beat=3, transport_running=True)
+    assert timeline.tick(12, 3.5, 4)
+
+
+def test_visual_score_persists_mapping_rules_cues_and_review_state_in_composition(
+    tmp_path,
+) -> None:
+    composition = Composition(name="C3 score persistence")
+    composition.visual_score.add_mapping_rule(_music_rule())
+    engine = MusicIntelligenceEngine(composition.visual_score)
+    engine.process_music_event(_authored_motif_entry(), now_monotonic=40.0)
+    hypothesis = MusicEvent(
+        event_id="unaccepted-section",
+        source_id="offline-analysis",
+        source_class="offline_analysis_hypothesis",
+        event_type="section_enter",
+        clock_domain="authored_music_bar_beat",
+        musical_position={"bar": 24, "beat": 1, "beats_per_bar": 4},
+    )
+    engine.process_music_event(hypothesis, now_monotonic=40.0)
+
+    project_path = tmp_path / "visual-score.eliav"
+    ProjectManager().save(project_path, composition)
+    restored_project, _metadata = ProjectManager().load(project_path)
+    restored_score = restored_project.visual_score
+    assert restored_score.mapping_rules[0].mapping_id == "mapping-motif-entry"
+    assert restored_score.cues[0].source_record_id == "event-motif-entry"
+    assert restored_score.music_hypotheses[0].accepted is False
+
+    scene = PerformanceScene(
+        scene_id="c3-score-scene",
+        label="C3 score scene",
+        snapshot={"composition": composition.to_dict(), "decks": []},
+    )
+    set_payload = PerformanceSetStore.build_payload(
+        composition=composition.to_dict(),
+        decks=[],
+        effects={},
+        automation_settings={},
+        performance_settings={},
+        scenes=[scene],
+        midi_mappings=[],
+    )
+    set_path = tmp_path / "visual-score.eliset"
+    PerformanceSetStore.save(set_path, set_payload)
+    restored_set = PerformanceSetStore.load(set_path)
+    set_score = Composition.from_dict(restored_set["composition"]).visual_score
+    embedded = PerformanceScene(**restored_set["scenes"][0])
+    scene_score = Composition.from_dict(embedded.snapshot["composition"]).visual_score
+    assert set_score.cues[0].cue_id == composition.visual_score.cues[0].cue_id
+    assert scene_score.mapping_rules[0].mapping_id == "mapping-motif-entry"
+
+
+def test_music_event_payload_and_clock_validation_reject_malformed_data() -> None:
+    with pytest.raises(ValueError, match="require a musical bar/beat"):
+        MusicEvent(
+            event_type="motif_entry",
+            clock_domain="authored_music_bar_beat",
+            musical_position=None,
+        ).normalize()
+    with pytest.raises(ValueError, match="Audio-sample clock observations"):
+        AudioObservation(
+            clock_domain="audio_sample",
+            sample_index=None,
+            sample_rate=None,
+        ).normalize()
+    with pytest.raises(ValueError, match="nested too deeply"):
+        MusicEvent(
+            payload={"a": {"b": {"c": {"d": {"e": "too deep"}}}}}
+        ).normalize()
+
+
+def test_rule_conflicts_are_bounded_and_parallel_rules_are_explicit() -> None:
+    score = VisualScore()
+    score.add_mapping_rule(
+        _music_rule(mapping_id="mapping-lower", priority=20)
+    )
+    score.add_mapping_rule(
+        _music_rule(mapping_id="mapping-higher", priority=80)
+    )
+    engine = MusicIntelligenceEngine(score)
+    cues = engine.process_music_event(
+        _authored_motif_entry("conflict-event"),
+        now_monotonic=60.0,
+    )
+    assert len(cues) == 1
+    assert cues[0].mapping_id == "mapping-higher"
+
+    parallel = VisualScore()
+    parallel.add_mapping_rule(
+        _music_rule(
+            mapping_id="mapping-parallel-A",
+            priority=20,
+            conflict_policy="allow_parallel",
+        )
+    )
+    parallel.add_mapping_rule(
+        _music_rule(
+            mapping_id="mapping-parallel-B",
+            priority=80,
+            conflict_policy="allow_parallel",
+        )
+    )
+    parallel_cues = MusicIntelligenceEngine(parallel).process_music_event(
+        _authored_motif_entry("parallel-event"),
+        now_monotonic=60.0,
+    )
+    assert len(parallel_cues) == 2
