@@ -83,6 +83,46 @@ def motif_mapping(
     )
 
 
+def test_checked_in_semantic_event_fixtures_cover_core_delivery_cases() -> None:
+    fixture_path = (
+        Path(__file__).parent
+        / "fixtures"
+        / "music_intelligence"
+        / "semantic_events.json"
+    )
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    events = [MusicEvent.from_dict(item) for item in fixture["events"]]
+    assert {
+        event.event_kind
+        for event in events
+    } >= {
+        "section_enter",
+        "phrase_enter",
+        "motif_enter",
+        "pattern_enter",
+        "tempo_change",
+        "transport_pause",
+        "transport_rewind",
+    }
+
+    duplicate_pair = [
+        event for event in events if event.event_id == "fixture-duplicate"
+    ]
+    assert len(duplicate_pair) == 2
+    service = MusicIntelligenceService()
+    service.ingest(duplicate_pair[0], received_at=200.0, now=200.0)
+    with pytest.raises(ValueError, match="Duplicate"):
+        service.ingest(duplicate_pair[1], received_at=200.1, now=200.1)
+
+    stale = next(event for event in events if event.event_id == "fixture-stale")
+    with pytest.raises(ValueError, match="Stale"):
+        MusicIntelligenceService().ingest(
+            stale,
+            received_at=10.0,
+            now=10.5,
+        )
+
+
 def test_versioned_json_schemas_track_python_dataclass_fields() -> None:
     schema_dir = Path(__file__).parents[1] / "docs" / "schemas"
     contracts = (
