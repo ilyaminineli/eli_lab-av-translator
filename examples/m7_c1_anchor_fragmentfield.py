@@ -181,7 +181,11 @@ def run_sequence() -> dict[str, object]:
     due = timeline.tick(1, 1, 4)
     if len(due) != 1 or due[0].event_type != "visual_event":
         raise RuntimeError("Authored motif-entry event did not fire at bar 1 beat 1.")
-    manager.update_layer(anchor_layer.id, visible=True)
+    executed, message = operations.execute_visual_event(
+        VisualEvent.from_dict(due[0].payload["event"])
+    )
+    if not executed:
+        raise RuntimeError(f"Authored motif-entry event failed: {message}")
 
     # Fragmentation creates new Layer/VisualObject pairs; the Anchor is untouched.
     fractured = operations.fracture(
