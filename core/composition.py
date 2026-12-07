@@ -145,6 +145,7 @@ class Composition:
     motion_gestures: dict[str, MotionGesture] = field(default_factory=dict)
     visual_patterns: dict[str, VisualPattern] = field(default_factory=dict)
     perceptual_context: PerceptualContext = field(default_factory=PerceptualContext)
+    visual_score: VisualScore = field(default_factory=VisualScore)
 
     def __post_init__(self) -> None:
         # Rebuild the registry through the same checks used by add_layer so
@@ -155,6 +156,7 @@ class Composition:
         initial_gestures = dict(self.motion_gestures)
         initial_patterns = dict(self.visual_patterns)
         initial_perceptual_context = self.perceptual_context
+        initial_visual_score = self.visual_score
         self.layers = []
         self.visual_objects = {}
         self.visual_motifs = {}
@@ -166,6 +168,12 @@ class Composition:
             else PerceptualContext.from_dict(initial_perceptual_context)
         )
         self.perceptual_context.normalize()
+        self.visual_score = (
+            initial_visual_score
+            if isinstance(initial_visual_score, VisualScore)
+            else VisualScore.from_dict(initial_visual_score)
+        )
+        self.visual_score.normalize()
         for layer in initial_layers:
             visual_object = initial_objects.pop(layer.visual_object_id, None)
             if visual_object is not None and not isinstance(visual_object, VisualObject):
@@ -576,6 +584,7 @@ class Composition:
                 for key in sorted(self.visual_patterns)
             ],
             "perceptual_context": self.perceptual_context.to_dict(),
+            "visual_score": self.visual_score.to_dict(),
         }
 
     @classmethod
@@ -667,4 +676,5 @@ class Composition:
             perceptual_context=PerceptualContext.from_dict(
                 data.get("perceptual_context")
             ),
+            visual_score=VisualScore.from_dict(data.get("visual_score", {})),
         )
