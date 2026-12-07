@@ -126,8 +126,14 @@ def build_visual_pattern_audition(
             params = gesture.parameters
             x, y = params.get("x"), params.get("y")
             dx, dy = params.get("dx", 0.0), params.get("dy", 0.0)
-            if _finite_pair(x, y) or _finite_pair(dx, dy):
-                if _finite_pair(x, y):
+            has_absolute = "x" in params or "y" in params
+            has_delta = "dx" in params or "dy" in params
+            if has_absolute and not _finite_pair(x, y):
+                raise ValueError("Translate gesture requires finite x and y values together.")
+            if has_delta and not _finite_pair(dx, dy):
+                raise ValueError("Translate gesture dx/dy values must be finite numbers.")
+            if has_absolute or has_delta:
+                if has_absolute:
                     target_position = (float(x), float(y))
                     next_position = (
                         state["position"][0]
@@ -140,8 +146,8 @@ def build_visual_pattern_audition(
                         state["position"][0] + float(dx) * step.intensity,
                         state["position"][1] + float(dy) * step.intensity,
                     )
-                if not all(math.isfinite(value) for value in next_position):
-                    raise ValueError("Translate audition produced non-finite coordinates.")
+                if not all(-4.0 <= value <= 4.0 for value in next_position):
+                    raise ValueError("Translate audition coordinates must remain within [-4, 4].")
                 state["position"] = next_position
                 payload["position"] = list(next_position)
                 event_type = "move"
@@ -158,6 +164,8 @@ def build_visual_pattern_audition(
                     "rotation degrees",
                 )
                 next_rotation = state["rotation"] + delta * step.intensity
+            if not -3600.0 <= next_rotation <= 3600.0:
+                raise ValueError("Rotate audition must remain within ±3600 degrees.")
             state["rotation"] = next_rotation
             payload["rotation"] = next_rotation
             event_type = "rotate"
