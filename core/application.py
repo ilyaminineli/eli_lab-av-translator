@@ -1160,6 +1160,46 @@ class Application:
         )
         return rule.mapping_id
 
+    def submit_sonata_music_event(
+        self,
+        event_type: str,
+        *,
+        bar: int,
+        beat: float,
+        beats_per_bar: int = 4,
+        source_id: str = "sonata",
+        source_entity_id: str = "",
+        sequence: int | None = None,
+        duration_beats: float | None = None,
+        confidence: float = 1.0,
+        payload: dict[str, object] | None = None,
+        provenance: dict[str, object] | None = None,
+        now_monotonic: float | None = None,
+    ) -> list[VisualCue]:
+        """Ingest an authored SONATA/transport fact at its original musical position."""
+        event = MusicEvent(
+            source_id=source_id,
+            source_class="authored",
+            event_type=event_type,
+            clock_domain="authored_music_bar_beat",
+            musical_position={
+                "bar": bar,
+                "beat": beat,
+                "beats_per_bar": beats_per_bar,
+            },
+            duration_beats=duration_beats,
+            source_entity_id=source_entity_id,
+            sequence=sequence,
+            confidence=confidence,
+            accepted=True,
+            payload=dict(payload or {}),
+            provenance={
+                "adapter": "application.submit_sonata_music_event",
+                **dict(provenance or {}),
+            },
+        )
+        return self.submit_music_event(event, now_monotonic=now_monotonic)
+
     def submit_music_event(
         self,
         event: MusicEvent | dict[str, object],
