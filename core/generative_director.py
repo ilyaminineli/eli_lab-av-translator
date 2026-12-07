@@ -6,6 +6,13 @@ from collections import deque
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from core.visual_perception import (
+    PerceptualCandidate,
+    PerceptualContext,
+    PerceptualEvaluation,
+    VisualPerceptionEngine,
+)
+
 
 @dataclass(frozen=True)
 class VisualActivity:
@@ -142,6 +149,14 @@ class GenerativeVariationDirector:
         self._anchor_layer_id: str | None = None
         self._transition_revision = 0
         self._effect_transition_revision = 0
+
+    @staticmethod
+    def rank_perceptual_candidates(
+        candidates: list[PerceptualCandidate],
+        context: PerceptualContext,
+    ) -> list[PerceptualEvaluation]:
+        """Rank detached composition candidates against authored perceptual intent."""
+        return VisualPerceptionEngine.rank_candidates(candidates, context)
 
     @staticmethod
     def _eligible(layer: object) -> bool:
