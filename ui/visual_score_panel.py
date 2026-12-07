@@ -193,10 +193,13 @@ class VisualScorePanel(QWidget):
         add_row = QHBoxLayout()
         self.add_mapping_button = QPushButton("ADD MAPPING RULE")
         self.add_mapping_button.clicked.connect(self._add_mapping)
+        self.remove_mapping_button = QPushButton("REMOVE SELECTED RULE")
+        self.remove_mapping_button.clicked.connect(self._remove_mapping)
+        add_row.addWidget(self.add_mapping_button)
+        add_row.addWidget(self.remove_mapping_button)
         self.detail = QPlainTextEdit(self)
         self.detail.setReadOnly(True)
         self.detail.setMaximumHeight(120)
-        add_row.addWidget(self.add_mapping_button)
         layout.addLayout(add_row)
         layout.addWidget(self.detail, 1)
         self.status = QLabel("No mappings yet")
@@ -379,6 +382,20 @@ class VisualScorePanel(QWidget):
         self.composition_changed.emit()
         self.refresh()
         self.status.setText(f"Mapping rule added · {rule.mapping_id}")
+
+    def _remove_mapping(self) -> None:
+        item = self.mapping_list.currentItem()
+        data = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not isinstance(data, tuple) or data[0] != "mapping":
+            self.status.setText("Select a mapping rule to remove.")
+            return
+        mapping_id = str(data[1])
+        if not self.application.remove_music_mapping_rule(mapping_id):
+            self.status.setText("Mapping rule was not found.")
+            return
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText(f"Mapping rule removed · {mapping_id}")
 
     def _accept_music(self) -> None:
         item = self.music_hypotheses.currentItem()
