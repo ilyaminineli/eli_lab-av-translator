@@ -265,7 +265,7 @@ class MusicEvent:
     source_entity_id: str = ""
     sequence: int | None = None
     confidence: float = 1.0
-    accepted: bool = True
+    accepted: bool | None = None
     payload: dict[str, object] = field(default_factory=dict)
     provenance: dict[str, object] = field(default_factory=dict)
 
@@ -310,11 +310,10 @@ class MusicEvent:
         ):
             raise ValueError("Music event sequence must be a non-negative integer.")
         self.confidence = _confidence(self.confidence, "Music event confidence")
-        if not isinstance(self.accepted, bool):
+        if self.accepted is None:
+            self.accepted = self.source_class != "offline_analysis_hypothesis"
+        elif not isinstance(self.accepted, bool):
             raise ValueError("Music event accepted must be a boolean.")
-        if self.source_class == "offline_analysis_hypothesis" and self.accepted:
-            # An analysis result can be reviewed, but never becomes an authored fact.
-            self.accepted = True
         if not isinstance(self.payload, dict) or not isinstance(self.provenance, dict):
             raise ValueError("Music event payload and provenance must be objects.")
         self.payload = _safe_json(self.payload, "Music event payload")
@@ -362,7 +361,7 @@ class AudioObservation:
     units: str = "normalized"
     normalized_value: float | None = None
     confidence: float = 1.0
-    accepted: bool = True
+    accepted: bool | None = None
     provenance: dict[str, object] = field(default_factory=dict)
 
     def normalize(self) -> None:
@@ -428,10 +427,17 @@ class AudioObservation:
             self.confidence,
             "Audio observation confidence",
         )
-        if not isinstance(self.accepted, bool):
+        if self.accepted is None:
+            self.accepted = self.source_class != "offline_analysis_hypothesis"
+        elif not isinstance(self.accepted, bool):
             raise ValueError("Audio observation accepted must be a boolean.")
-        if self.source_class == "offline_analysis_hypothesis" and self.accepted:
-            self.accepted = True
+        if (
+            self.clock_domain == "performance_monotonic"
+            and self.timestamp_monotonic is None
+        ):
+            raise ValueError(
+                "Performance-monotonic audio observations require a timestamp."
+            )
         if not isinstance(self.provenance, dict):
             raise ValueError("Audio observation provenance must be an object.")
         self.provenance = _safe_json(
@@ -1115,6 +1121,8 @@ class MusicIntelligenceEngine:
         self._last_update_at: dict[str, float] = {}
         self._hysteresis_active: dict[str, bool] = {}
         self.rejections: list[dict[str, str]] = []
+        for cue in self.score.cues:
+            self._seen_records[cue.source_record_id] = None
 
     def _remember(self, record_id: str) -> None:
         self._seen_records[record_id] = None
@@ -1158,8 +1166,6 @@ class MusicIntelligenceEngine:
             key = (rule.target_type, rule.target_id, rule.action)
             grouped.setdefault(key, []).append(rule)
         selected: list[MappingRule] = []
-        authority = SOURCE_AUTHORITY[source_class]
-        _ = authority
         for group in grouped.values():
             ordered = sorted(
                 group,
@@ -1261,7 +1267,10 @@ class MusicIntelligenceEngine:
                 timestamp_monotonic=item.timestamp_monotonic,
                 duration_seconds=item.duration_seconds,
                 confidence=item.confidence,
-                priority=rule.priority,
+                priority=min(
+                    100,
+                    rule.priority + SOURCE_AUTHORITY[item.source_class] // 5,
+                ),
                 seed=self._cue_seed(rule, item.event_id),
                 payload={
                     **rule.target_payload,
@@ -1326,9 +1335,10 @@ class MusicIntelligenceEngine:
                 if item.timestamp_monotonic is not None
                 else 0.0
             )
-            if age > min(rule.stale_after_seconds, rule.maximum_latency_ms / 1000.0):
-                self._reject(item.observation_id, "stale_or_late_audio_observation")
-                continue
+            stale = age > min(
+                rule.stale_after_seconds,
+                rule.maximum_latency_ms / 1000.0,
+            )
             value = (
                 item.normalized_value
                 if item.normalized_value is not None
@@ -1337,17 +1347,51 @@ class MusicIntelligenceEngine:
             mapped = self._map_numeric_value(rule, float(value))
             if mapped is None:
                 continue
+            normalized_input = max(
+                0.0,
+                min(
+                    1.0,
+                    (float(value) - rule.input_range[0])
+                    / (rule.input_range[1] - rule.input_range[0]),
+                ),
+            )
             if rule.threshold is not None:
                 active = self._hysteresis_active.get(rule.mapping_id, False)
                 threshold_on = rule.threshold
                 threshold_off = threshold_on - rule.hysteresis
                 next_active = (
-                    mapped >= threshold_off if active else mapped >= threshold_on
+                    normalized_input >= threshold_off
+                    if active
+                    else normalized_input >= threshold_on
                 )
                 self._hysteresis_active[rule.mapping_id] = next_active
                 if not next_active:
                     continue
             previous = self._last_values.get(rule.mapping_id)
+            if stale:
+                if rule.missing_data_behavior == "ignore":
+                    self._reject(item.observation_id, "stale_or_late_audio_observation")
+                    continue
+                safe_value = (
+                    rule.safety_clamp[0]
+                    if rule.safety_clamp is not None
+                    else rule.output_range[0]
+                )
+                if rule.missing_data_behavior == "hold_last":
+                    if previous is None:
+                        self._reject(item.observation_id, "stale_input_without_last_value")
+                        continue
+                    mapped = previous[0]
+                elif rule.missing_data_behavior == "reset_to_default":
+                    mapped = safe_value
+                elif rule.missing_data_behavior == "decay_to_safe":
+                    if previous is None:
+                        mapped = safe_value
+                    else:
+                        decay = math.exp(
+                            -age / max(0.001, rule.smoothing_ms / 1000.0, 0.25)
+                        )
+                        mapped = safe_value + (previous[0] - safe_value) * decay
             if rule.smoothing_ms > 0.0 and previous is not None:
                 previous_value, previous_at = previous
                 elapsed = max(0.0, stamp - previous_at)
@@ -1361,8 +1405,9 @@ class MusicIntelligenceEngine:
                 and stamp - last_update < 1.0 / rule.update_rate_hz
             ):
                 continue
-            self._last_values[rule.mapping_id] = (mapped, stamp)
-            self._last_update_at[rule.mapping_id] = stamp
+            if not stale:
+                self._last_values[rule.mapping_id] = (mapped, stamp)
+                self._last_update_at[rule.mapping_id] = stamp
             cue = VisualCue(
                 source_id=item.source_id,
                 source_class=item.source_class,
@@ -1379,7 +1424,10 @@ class MusicIntelligenceEngine:
                 value=mapped,
                 units=rule.output_units,
                 confidence=item.confidence,
-                priority=rule.priority,
+                priority=min(
+                    100,
+                    rule.priority + SOURCE_AUTHORITY[item.source_class] // 5,
+                ),
                 seed=self._cue_seed(rule, item.observation_id),
                 payload={
                     **rule.target_payload,
