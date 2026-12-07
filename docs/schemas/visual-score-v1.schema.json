@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ilyaminineli/eli_lab-av-translator/blob/main/docs/schemas/visual-score-v1.schema.json",
+  "title": "AVTranslator VisualScore v1",
+  "description": "Bounded authored event history, mapping rules and reviewable offline hypotheses.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 2048,
+      "items": {
+        "$ref": "music-event-v1.schema.json"
+      }
+    },
+    "mapping_rules": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "$ref": "mapping-rule-v1.schema.json"
+      }
+    },
+    "hypotheses": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "$ref": "offline-hypothesis-v1.schema.json"
+      }
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "$comment": "Historical M7-C3 schema from m7-c3-music-intelligence-visual-score-inputs. Reconcile against the current cumulative Python dataclasses before use; this schema is retained as a producer-contract reference, not as a guarantee of current runtime compatibility."
+}

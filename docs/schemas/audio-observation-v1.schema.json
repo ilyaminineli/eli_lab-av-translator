@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ilyaminineli/eli_lab-av-translator/blob/main/docs/schemas/audio-observation-v1.schema.json",
+  "title": "AVTranslator AudioObservation v1",
+  "description": "Measured live audio features with an explicit host clock, freshness, optional musical position and confidence/provenance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_id",
+    "monotonic_timestamp_seconds",
+    "features"
+  ],
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "monotonic_timestamp_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "features": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 8,
+      "additionalProperties": false,
+      "properties": {
+        "audio.rms": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audio.peak": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audio.low": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audio.mid": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audio.high": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audio.onset": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audio.beat_confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audio.bpm_normalized": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "freshness_seconds": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 10
+    },
+    "source_class": {
+      "const": "live_audio_observation"
+    },
+    "clock_domain": {
+      "const": "monotonic"
+    },
+    "musical_time": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bar": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "beat": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 16
+        }
+      }
+    },
+    "analysis_window_seconds": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0.001,
+      "maximum": 10
+    },
+    "confidence": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "feature_confidence": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    },
+    "provenance": {
+      "type": "object"
+    }
+  },
+  "$comment": "Historical M7-C3 schema from m7-c3-music-intelligence-visual-score-inputs. Reconcile against the current cumulative Python dataclasses before use; this schema is retained as a producer-contract reference, not as a guarantee of current runtime compatibility."
+}

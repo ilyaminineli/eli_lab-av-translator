@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ilyaminineli/eli_lab-av-translator/blob/main/docs/schemas/mapping-rule-v1.schema.json",
+  "title": "AVTranslator MappingRule v1",
+  "description": "Bounded unit-aware and confidence-aware event/audio mapping rule.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rule_id",
+    "source_kind",
+    "target_kind",
+    "target_id",
+    "source_unit",
+    "target_unit"
+  ],
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source_kind": {
+      "enum": [
+        "event",
+        "audio_feature"
+      ]
+    },
+    "target_kind": {
+      "enum": [
+        "visual_motif",
+        "visual_parameter",
+        "score_cue"
+      ]
+    },
+    "target_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source_unit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "target_unit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "event_kind": {
+      "enum": [
+        "",
+        "section_enter",
+        "section_exit",
+        "phrase_enter",
+        "phrase_exit",
+        "motif_enter",
+        "motif_exit",
+        "pattern_enter",
+        "pattern_exit",
+        "tempo_change",
+        "transport_pause",
+        "transport_resume",
+        "transport_rewind",
+        "audio_feature",
+        "manual_override"
+      ]
+    },
+    "source_class": {
+      "enum": [
+        "",
+        "authored_fact",
+        "imported_structured_fact",
+        "offline_inferred_hypothesis",
+        "live_audio_observation",
+        "performer_action"
+      ]
+    },
+    "source_id": {
+      "type": "string"
+    },
+    "feature_id": {
+      "enum": [
+        "",
+        "audio.rms",
+        "audio.peak",
+        "audio.low",
+        "audio.mid",
+        "audio.high",
+        "audio.onset",
+        "audio.beat_confidence",
+        "audio.bpm_normalized"
+      ]
+    },
+    "source_field": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "minimum_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "input_min": {
+      "type": "number"
+    },
+    "input_max": {
+      "type": "number"
+    },
+    "output_min": {
+      "type": "number"
+    },
+    "output_max": {
+      "type": "number"
+    },
+    "mode": {
+      "enum": [
+        "trigger",
+        "linear",
+        "gate"
+      ]
+    },
+    "clock_domain": {
+      "enum": [
+        "immediate",
+        "performance_seconds",
+        "bar_beat",
+        "any"
+      ]
+    },
+    "latency_ms": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 5000
+    },
+    "smoothing_ms": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": -1000,
+      "maximum": 1000
+    },
+    "conflict_policy": {
+      "enum": [
+        "highest_priority",
+        "last_wins",
+        "reject",
+        "manual_override"
+      ]
+    },
+    "safety_min": {
+      "type": "number"
+    },
+    "safety_max": {
+      "type": "number"
+    },
+    "allow_inferred": {
+      "type": "boolean"
+    },
+    "enabled": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "source_kind": {
+            "const": "event"
+          }
+        },
+        "required": [
+          "source_kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "event_kind"
+        ],
+        "properties": {
+          "event_kind": {
+            "enum": [
+              "section_enter",
+              "section_exit",
+              "phrase_enter",
+              "phrase_exit",
+              "motif_enter",
+              "motif_exit",
+              "pattern_enter",
+              "pattern_exit",
+              "tempo_change",
+              "transport_pause",
+              "transport_resume",
+              "transport_rewind",
+              "audio_feature",
+              "manual_override"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_kind": {
+            "const": "audio_feature"
+          }
+        },
+        "required": [
+          "source_kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "feature_id",
+          "clock_domain"
+        ],
+        "properties": {
+          "feature_id": {
+            "enum": [
+              "audio.rms",
+              "audio.peak",
+              "audio.low",
+              "audio.mid",
+              "audio.high",
+              "audio.onset",
+              "audio.beat_confidence",
+              "audio.bpm_normalized"
+            ]
+          },
+          "target_kind": {
+            "const": "visual_parameter"
+          },
+          "clock_domain": {
+            "const": "immediate"
+          },
+          "mode": {
+            "enum": [
+              "linear",
+              "gate"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target_kind": {
+            "const": "visual_motif"
+          }
+        },
+        "required": [
+          "target_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source_kind": {
+            "const": "event"
+          },
+          "mode": {
+            "const": "trigger"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target_kind": {
+            "const": "score_cue"
+          }
+        },
+        "required": [
+          "target_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "mode": {
+            "const": "trigger"
+          }
+        }
+      }
+    }
+  ],
+  "$comment": "Historical M7-C3 schema from m7-c3-music-intelligence-visual-score-inputs. Reconcile against the current cumulative Python dataclasses before use; this schema is retained as a producer-contract reference, not as a guarantee of current runtime compatibility."
+}

@@ -57,3 +57,22 @@ Before the remaining C3 workflow is integrated, define a typed, persisted offlin
 - Application test fixture initialization matching the production worker-queue contract.
 
 The Windows Quality workflow is enabled for `integration/**`. Record its final run result separately from this design/integration decision log.
+
+
+## Final branch consolidation record
+
+The canonical retained development branch is `feature/avtranslator-evolution`. The tested consolidation tree is being merged into it with the following source tips retained as merge parents:
+
+- C1 motif grammar / visual memory: `c267527e63b5f91d0e369a31eba6579ca6066767`
+- C1 conflict reconciliation: `46afdf3d011cfe58f9918f1769907e039b58b74f`
+- C2 perceptual orchestration: `6278dcdba6b174ef54e5ba2b0c9bd60f574d6f12`
+- C3 music intelligence / visual score inputs: `a1fa449d56871c6f71281ec4e7409850c907d211`
+- Cumulative evolution baseline: `8ea46f3248b66fec75edbe0e34b96080568abdc5` (already an ancestor of the integration tree)
+
+The merge resolution retains the cumulative integration tree as authoritative for the shared application, Composition, Layer/VisualObject, VisualScore, visual audition and timeline contracts. Conflicting earlier implementations are not restored over those contracts. Their original commits remain reachable through the merge parents.
+
+The C1 target-hardware/projector runbook and the C3 music-intelligence, SONATA protocol and rehearsal documents are retained in the consolidated tree. The C3 schema files are explicitly marked as historical producer-contract references pending revalidation against the cumulative Python models. The old C3 offline-hypothesis provider and panel remain deferred because their media-relative clock and service APIs are not drop-in compatible; their source commits remain in the merged history.
+
+**Validation evidence:** Windows Quality run [#47829897584](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47829897584) passed compilation, Ruff, the full test suite (**206 passed**) and Japanese UI typography proof on `ab62e0b178ffc76cb3f148d238c2150350097afc`.
+
+`main` is not changed by this consolidation. The separate source branch refs can be removed after confirming this merge commit is present on `feature/avtranslator-evolution`.
