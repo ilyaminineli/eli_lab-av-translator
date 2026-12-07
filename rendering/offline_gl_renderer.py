@@ -211,6 +211,14 @@ class OffscreenSurfaceLease:
             raise RuntimeError("Qt could not create a valid offscreen surface.")
         return cls(surface, gui_thread_id)
 
+    @property
+    def gui_thread_id(self) -> int:
+        return self._gui_thread_id
+
+    @property
+    def is_closed(self) -> bool:
+        return self._closed
+
     def close(self) -> None:
         if self._closed:
             return
@@ -243,7 +251,7 @@ class OfflineOpenGLFrameRenderer:
         self,
         composition: Composition,
         contract: OfflineRenderContract,
-        surface: Any,
+        surface_lease: OffscreenSurfaceLease,
         effects: EffectSettings | None = None,
     ) -> None:
         self._owner_thread_id = threading.get_ident()
@@ -252,7 +260,10 @@ class OfflineOpenGLFrameRenderer:
         self.effects = EffectSettings.from_dict(
             (effects or EffectSettings()).to_dict()
         )
-        self.surface = surface
+        if not isinstance(surface_lease, OffscreenSurfaceLease) or surface_lease.is_closed:
+            raise ValueError("An active OffscreenSurfaceLease is required.")
+        self.surface_lease = surface_lease
+        self.surface = surface_lease.surface
         self._qt_context = None
         self._engine = None
         self._target_texture = None
@@ -282,9 +293,17 @@ class OfflineOpenGLFrameRenderer:
         try:
             from PySide6.QtGui import QOpenGLContext
 
+            if (
+                threading.get_ident() != surface_lease.gui_thread_id
+                and not QOpenGLContext.supportsThreadedOpenGL()
+            ):
+                raise RuntimeError(
+                    "This Qt platform/driver does not support OpenGL rendering "
+                    "outside the GUI thread."
+                )
             self._qt_context = QOpenGLContext()
-            self._qt_context.setScreen(surface.screen())
-            self._qt_context.setFormat(surface.format())
+            self._qt_context.setScreen(self.surface.screen())
+            self._qt_context.setFormat(self.surface.format())
             if not self._qt_context.create() or not self._qt_context.isValid():
                 raise RuntimeError("Could not create the dedicated offline GL context.")
             actual = self._qt_context.format()
@@ -293,7 +312,7 @@ class OfflineOpenGLFrameRenderer:
                     "Offline GL context is below OpenGL 3.3: "
                     f"{actual.majorVersion()}.{actual.minorVersion()}."
                 )
-            if not self._qt_context.makeCurrent(surface):
+            if not self._qt_context.makeCurrent(self.surface):
                 raise RuntimeError("Could not make the offline GL context current.")
 
             from core.render_engine import RenderEngine
@@ -397,7 +416,7 @@ class OfflineOpenGLFrameRenderer:
 def render_composition_sequence(
     composition: Composition,
     contract: OfflineRenderContract,
-    surface: Any,
+    surface_lease: OffscreenSurfaceLease,
     output_dir: str | Path,
     *,
     effects: EffectSettings | None = None,
@@ -411,7 +430,7 @@ def render_composition_sequence(
     with OfflineOpenGLFrameRenderer(
         composition,
         contract,
-        surface,
+        surface_lease,
         effects=effects,
     ) as renderer:
         return render_image_sequence(
