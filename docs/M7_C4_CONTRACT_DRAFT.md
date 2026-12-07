@@ -413,3 +413,8 @@ Safe override release is a separate performer-confirmed decision. It requires a 
 ## 20. Stochastic variation authorization
 
 A deterministic seed makes a stochastic choice reproducible; it does not authorize that choice. Every snapshot must carry explicit VisualBrief/performer permission. Candidate generation may use seeded stochastic variation only when that permission is true; validation and the agency/commit boundary recheck it. Decisions and memory records retain whether stochastic variation was used, the exact seed and generator version. A change in permission changes snapshot identity and invalidates the prior proposal. Manual/assisted/hybrid/automatic modes do not weaken this permission requirement.
+
+
+## 21. Planning failure and purity fallback
+
+The detached `plan_with_fallback()` experiment verifies a revision-matched value-only sandbox snapshot before planning, catches planner exceptions, and detects any accidental write to the retained composition. On failure it restores the previous values/revision and returns a bounded report that identifies the stage/error and prescribes `retain_last_valid_composition`. It uses no clock or timer; production planning budgets remain owned by the existing application scheduler.
