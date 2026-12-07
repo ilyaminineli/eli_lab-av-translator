@@ -5,6 +5,7 @@ import pytest
 from core.application import Application
 from core.composition import Composition, Layer
 from core.event_bus import EventBus
+from core.performance_environment import PerformanceScene, PerformanceSetStore
 from core.project_manager import ProjectManager
 from core.visual_model import (
     VisualIdentity,
@@ -294,6 +295,41 @@ def test_visual_operations_persist_operation_and_seed_provenance(tmp_path) -> No
         composition.get_visual_object(child.object_id).realization_parameters["radius"]
     )
     _registry_is_one_to_one(restored)
+
+    scene = PerformanceScene(
+        scene_id="operation-scene",
+        label="Operation scene",
+        snapshot={"composition": composition.to_dict(), "decks": []},
+    )
+    set_payload = PerformanceSetStore.build_payload(
+        composition=composition.to_dict(),
+        decks=[],
+        effects={},
+        automation_settings={},
+        performance_settings={},
+        scenes=[scene],
+        midi_mappings=[],
+    )
+    set_path = tmp_path / "visual-operations.eliset"
+    PerformanceSetStore.save(set_path, set_payload)
+    restored_set = PerformanceSetStore.load(set_path)
+    set_composition = Composition.from_dict(restored_set["composition"])
+    set_child = set_composition.get_visual_object(receipt.created_object_ids[0])
+    assert set_child.lineage.operation_id == receipt.operation_id
+    assert set_child.variation_id == receipt.variation_ids[0]
+
+    embedded = PerformanceScene(**restored_set["scenes"][0])
+    embedded_composition = Composition.from_dict(
+        embedded.snapshot["composition"]
+    )
+    embedded_child = embedded_composition.get_visual_object(
+        receipt.created_object_ids[0]
+    )
+    assert embedded_child.lineage.operation_id == receipt.operation_id
+    assert embedded_child.variation_id == receipt.variation_ids[0]
+    _registry_is_one_to_one(set_composition)
+    _registry_is_one_to_one(embedded_composition)
+
 
 def test_visual_operations_reject_application_owned_overlay_runtime_without_mutation() -> None:
     composition = Composition()
