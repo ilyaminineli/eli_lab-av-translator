@@ -209,7 +209,17 @@ Before a SONATA producer is declared accepted, capture and retain a trace showin
 
 Unit fixtures do not substitute for a real SONATA patch trace, a long rehearsal or target-machine performance validation.
 
-## 9. Implementation boundaries
+## 9. Current companion-producer audit
+
+The companion patch is maintained in the separate repository [`ilyaminineli/sonicpi_eli_lab`](https://github.com/ilyaminineli/sonicpi_eli_lab), file [`04_LIVE/SEULPIRLEAMBACY/SONATA_expanded.rb`](https://github.com/ilyaminineli/sonicpi_eli_lab/blob/main/04_LIVE/SEULPIRLEAMBACY/SONATA_expanded.rb). The audited source revision is `1b559eb9c186d5ea36671e86ca917727c316c8e4`.
+
+That patch currently emits legacy `transport/start`, `transport/tempo`, `clock/bar`, `scene/select`, `source/heartbeat` and `cue/trigger` messages. It does not yet emit `/eli_lab/v1/music/event`. Its current section/scene identifiers are authored inside `sp_scene`, but the producer does not send them as semantic `section_enter` facts. No motif identity is authored in the patch.
+
+The checked-in `tests/fixtures/music_intelligence/sonata_expanded_semantic_trace.json` is explicitly a synthetic protocol fixture, not a packet capture. It verifies adapter shape, additive legacy compatibility and deterministic event identity behaviour; it is not evidence that the current live patch emits the new route.
+
+**Required companion-patch follow-up:** add a JSON event helper using the same session ID and monotonically increasing OSC sequence; emit section events only at explicit `sp_scene` arrangement boundaries; add phrase/motif events only where their identities and positions are deliberately authored; preserve all legacy sends; then capture a real packet trace and perform the pause/resume, tempo-change, rewind/replay, duplicate and stale-event rehearsal. Do not infer motif or section identity from live audio features. The companion repository was inspected but not modified by this AVTranslator branch.
+
+## 10. Implementation boundaries
 
 - One ingress adapter, one bounded control queue, one internal/external transport authority and one timeline cursor.
 - Immediate and bar/beat event execution are implemented; live performance-seconds scheduling is not.
