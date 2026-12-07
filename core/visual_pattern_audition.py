@@ -21,6 +21,7 @@ class VisualPatternControlState:
     frozen: bool = False
     active_layer_id: str | None = None
     restore_values: dict[str, object] = field(default_factory=dict)
+    expected_values: dict[str, object] = field(default_factory=dict)
     last_result: str = ""
 
 
@@ -159,9 +160,16 @@ class VisualPatternAuditionService:
             if layer.locked:
                 raise PermissionError(f"Layer {layer.id!r} is locked.")
 
+        # A later operator edit supersedes the old audition snapshot for that
+        # field. Re-auditioning then uses the operator's value as its new baseline.
+        for field_name, expected in list(state.expected_values.items()):
+            if getattr(layer, field_name) != expected:
+                state.restore_values.pop(field_name, None)
+                state.expected_values.pop(field_name, None)
+
         changes = self._gesture_changes(gesture, layer, step.intensity)
         baseline = {
-            name: getattr(layer, name)
+            name: deepcopy(getattr(layer, name))
             for name in changes
             if name not in state.restore_values
         }
@@ -178,6 +186,10 @@ class VisualPatternAuditionService:
         if state.active_layer_id is None:
             state.active_layer_id = layer.id
         state.restore_values.update(baseline)
+        for field_name in changes:
+            state.expected_values[field_name] = deepcopy(
+                getattr(updated, field_name)
+            )
         state.last_result = f"auditioned {gesture.name}"
         return updated
 
@@ -199,16 +211,36 @@ class VisualPatternAuditionService:
             )
         if self.on_manual_override is not None:
             self.on_manual_override(layer_id, set(state.restore_values))
-        restored = self.layer_manager.update_layer(
-            layer_id,
-            operation="pattern_audition_restore",
-            respect_lock=True,
-            **dict(state.restore_values),
-        )
+        restore_changes: dict[str, object] = {}
+        preserved_fields: list[str] = []
+        for field_name, baseline in state.restore_values.items():
+            expected = state.expected_values.get(field_name)
+            if expected is not None and getattr(layer, field_name) == expected:
+                restore_changes[field_name] = deepcopy(baseline)
+            else:
+                preserved_fields.append(field_name)
+
+        restored = None
+        if restore_changes:
+            if self.on_manual_override is not None:
+                self.on_manual_override(layer_id, set(restore_changes))
+            restored = self.layer_manager.update_layer(
+                layer_id,
+                operation="pattern_audition_restore",
+                respect_lock=True,
+                **restore_changes,
+            )
         state.restore_values.clear()
+        state.expected_values.clear()
         state.active_layer_id = None
-        state.last_result = "cancelled and restored"
-        return restored is not None
+        state.last_result = (
+            "cancelled; preserved later operator changes"
+            if preserved_fields
+            else "cancelled and restored"
+        )
+        return bool(restore_changes or preserved_fields) and (
+            restored is not None or not restore_changes
+        )
 
     @staticmethod
     def _gesture_changes(
