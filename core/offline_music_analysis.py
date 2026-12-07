@@ -74,7 +74,7 @@ class FeatureNoveltyHypothesisProvider:
             self.maximum_confidence,
             "Maximum hypothesis confidence",
             0.0,
-            0.75,
+            0.68,
         )
         if (
             isinstance(self.beats_per_bar, bool)
