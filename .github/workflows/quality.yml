@@ -39,7 +39,9 @@ jobs:
           core/performance_modifiers.py
           core/performance_timeline.py
           core/visual_model.py
+          core/perceptual_intelligence.py
           core/music_intelligence.py
+          core/wav_feature_extraction.py
           core/visual_operations.py
           core/visual_audition.py
           core/visual_perception.py
