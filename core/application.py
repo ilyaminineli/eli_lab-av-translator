@@ -1600,7 +1600,12 @@ class Application:
             dispatch_error=dispatch_error,
         )
 
-    def _publish_music_mapping_results(self, results: list[object]) -> None:
+    def _publish_music_mapping_results(
+        self,
+        results: list[object],
+        *,
+        event_kind: str = "",
+    ) -> None:
         for result in results:
             status = "resolved"
             message = ""
@@ -1608,7 +1613,7 @@ class Application:
                 if result.target_id not in self.composition.visual_motifs:
                     status = "rejected"
                     message = "Visual motif is not present in this composition."
-                else:
+                elif event_kind != "motif_exit":
                     self.events.publish(
                         "visual.motif.activated",
                         motif_id=result.target_id,
@@ -1745,6 +1750,16 @@ class Application:
         if prepared is None:
             return False, "Suppressed by event replay policy."
         self._apply_music_transport_semantics(prepared, now)
+        if prepared.event_kind == "motif_exit":
+            motif_id = prepared.payload["motif_id"]
+            if self.music_intelligence.active_motif_id == motif_id:
+                self.music_intelligence.active_motif_id = ""
+            self.events.publish(
+                "visual.motif.deactivated",
+                motif_id=motif_id,
+                source_event_id=prepared.event_id,
+                confidence=prepared.confidence,
+            )
         if prepared.event_kind == "manual_override":
             self._apply_music_manual_override_state(
                 prepared.payload["target_id"],
@@ -1757,7 +1772,10 @@ class Application:
                 visual_motif_ids=set(self.composition.visual_motifs),
                 now=now,
             )
-        self._publish_music_mapping_results(results)
+        self._publish_music_mapping_results(
+            results,
+            event_kind=prepared.event_kind,
+        )
         self.events.publish(
             "music.event.applied",
             event=prepared.to_dict(),
