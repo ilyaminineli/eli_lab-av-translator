@@ -11,6 +11,7 @@ from core.music_intelligence import (
     MappingRule,
     MusicEvent,
     MusicIntelligenceEngine,
+    VisualCue,
 )
 from core.performance_timeline import PerformanceTimeline
 from core.visual_audition import build_visual_pattern_audition
@@ -332,3 +333,29 @@ def test_application_accepts_music_hypothesis_without_promoting_its_source_class
     event = app.performance_timeline.list_events()[0]
     assert event.event_type == "visual_cue"
     assert event.payload["cue"]["source_class"] == "offline_analysis_hypothesis"
+
+def test_axis_mapped_move_cue_updates_only_the_authored_axis_with_bounds() -> None:
+    app, object_id = _app_with_target()
+    layer = app.composition.get_layer("mapped-object-layer")
+    layer.position = (0.2, 0.7)
+    cue = VisualCue(
+        source_id="sonata",
+        source_class="authored",
+        source_record_id="move-event",
+        mapping_id="mapping-x",
+        target_type="visual_object",
+        target_id=object_id,
+        target_object_ids=[object_id],
+        action="move",
+        mode="continuous",
+        time_basis="performance_monotonic",
+        timestamp_monotonic=800.0,
+        value=0.82,
+        units="normalized_position",
+        payload={"axis": "x"},
+    )
+
+    success, _message = app._execute_visual_cue(cue)
+
+    assert success is True
+    assert layer.position == (0.82, 0.7)
