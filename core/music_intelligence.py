@@ -129,6 +129,26 @@ def _json_value(value: object, depth: int = 0) -> object:
     raise ValueError("Music event data must contain JSON-compatible values.")
 
 
+def _bounded_object(value: object, label: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be an object.")
+    normalized = _json_value(value)
+    if not isinstance(normalized, dict):
+        raise ValueError(f"{label} must be an object.")
+    try:
+        encoded = json.dumps(
+            normalized,
+            ensure_ascii=False,
+            allow_nan=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    except (TypeError, UnicodeError, ValueError) as exc:
+        raise ValueError(f"{label} must be valid UTF-8 JSON.") from exc
+    if len(encoded) > MAX_EVENT_JSON_BYTES:
+        raise ValueError(f"{label} exceeds the 8 KiB limit.")
+    return normalized
+
+
 def _read_path(values: dict[str, Any], path: str) -> object:
     current: object = values
     for part in str(path).split("."):
@@ -241,10 +261,14 @@ class MusicEvent:
                 "Transport rewind events must use replay_policy='never' to prevent "
                 "self-triggering rewind loops."
             )
-        if not isinstance(self.payload, dict) or not isinstance(self.provenance, dict):
-            raise ValueError("Music event payload and provenance must be objects.")
-        self.payload = dict(_json_value(self.payload))
-        self.provenance = dict(_json_value(self.provenance))
+        self.payload = _bounded_object(self.payload, "Music event payload")
+        self.provenance = _bounded_object(
+            self.provenance, "Music event provenance"
+        )
+        _bounded_object(
+            {"payload": self.payload, "provenance": self.provenance},
+            "Music event metadata",
+        )
         if self.event_kind == "tempo_change":
             _finite_number(self.payload.get("bpm"), "Tempo", 20.0, 300.0)
         if self.event_kind == "audio_feature":
@@ -318,14 +342,23 @@ class OfflineHypothesis:
         if self.clock_domain not in {"bar_beat", "performance_seconds"}:
             raise ValueError("Offline hypotheses need a musical or performance clock.")
         self.confidence = _finite_number(self.confidence, "Hypothesis confidence", 0.0, 1.0)
-        if not all(
-            isinstance(item, dict)
-            for item in (self.payload, self.evidence, self.provenance)
-        ):
-            raise ValueError("Hypothesis payload, evidence and provenance must be objects.")
-        self.payload = dict(_json_value(self.payload))
-        self.evidence = dict(_json_value(self.evidence))
-        self.provenance = dict(_json_value(self.provenance))
+        self.payload = _bounded_object(
+            self.payload, "Offline hypothesis payload"
+        )
+        self.evidence = _bounded_object(
+            self.evidence, "Offline hypothesis evidence"
+        )
+        self.provenance = _bounded_object(
+            self.provenance, "Offline hypothesis provenance"
+        )
+        _bounded_object(
+            {
+                "payload": self.payload,
+                "evidence": self.evidence,
+                "provenance": self.provenance,
+            },
+            "Offline hypothesis metadata",
+        )
         if self.clock_domain == "bar_beat":
             if set(self.musical_time) != {"bar", "beat"}:
                 raise ValueError("Bar/beat hypothesis requires bar and beat.")
@@ -852,8 +885,12 @@ class MusicIntelligenceService:
             getattr(provider, "provider_id", ""),
             "Offline analysis provider ID",
         )
-        supplied_provenance = dict(provenance or {})
-        _json_value(supplied_provenance)
+        if provenance is not None and not isinstance(provenance, dict):
+            raise ValueError("Offline analysis provenance must be an object.")
+        supplied_provenance = _bounded_object(
+            provenance or {},
+            "Offline analysis provenance",
+        )
         generated = provider.analyze(source, provenance=supplied_provenance)
         if not isinstance(generated, list):
             raise ValueError("Offline analysis providers must return a list of hypotheses.")
@@ -863,11 +900,10 @@ class MusicIntelligenceService:
         candidates: list[OfflineHypothesis] = []
         for raw in generated:
             item = (
-                raw
+                OfflineHypothesis.from_dict(raw.to_dict())
                 if isinstance(raw, OfflineHypothesis)
                 else OfflineHypothesis.from_dict(raw)
             )
-            item.normalize()
             if item.status != "pending":
                 raise ValueError(
                     "Offline analysis providers may only create pending hypotheses."
