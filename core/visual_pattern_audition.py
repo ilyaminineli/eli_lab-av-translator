@@ -223,6 +223,10 @@ class VisualPatternAuditionService:
         if gesture.kind == "translate":
             dx = VisualPatternAuditionService._number(values.get("dx", 0.0), "dx")
             dy = VisualPatternAuditionService._number(values.get("dy", 0.0), "dy")
+            if abs(dx) > 0.25 or abs(dy) > 0.25:
+                raise ValueError(
+                    "One-shot audition translation is limited to 0.25 per axis."
+                )
             return {
                 "position": (
                     max(0.0, min(1.0, layer.position[0] + dx * amount)),
@@ -233,6 +237,10 @@ class VisualPatternAuditionService:
             angle = VisualPatternAuditionService._number(
                 values.get("degrees", values.get("angle", 0.0)), "rotation"
             )
+            if abs(angle) > 180.0:
+                raise ValueError(
+                    "One-shot audition rotation is limited to 180 degrees."
+                )
             rotation = layer.rotation + angle * amount
             if not -3600.0 <= rotation <= 3600.0:
                 raise ValueError("Audition rotation exceeds the permitted range.")
@@ -241,6 +249,10 @@ class VisualPatternAuditionService:
             factor = VisualPatternAuditionService._number(
                 values.get("factor", 1.0), "scale factor"
             )
+            if not 0.5 <= factor <= 2.0:
+                raise ValueError(
+                    "One-shot audition scale factor must be between 0.5 and 2.0."
+                )
             factor = 1.0 + (factor - 1.0) * amount
             result = (layer.scale[0] * factor, layer.scale[1] * factor)
             if not all(0.001 <= item <= 100.0 for item in result):
