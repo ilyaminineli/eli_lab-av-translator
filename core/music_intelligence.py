@@ -269,6 +269,10 @@ class MusicEvent:
     payload: dict[str, object] = field(default_factory=dict)
     provenance: dict[str, object] = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        if self.accepted is None:
+            self.accepted = self.source_class != "offline_analysis_hypothesis"
+
     def normalize(self) -> None:
         self.event_id = _identifier(self.event_id, "Music event ID")
         self.source_id = _identifier(self.source_id, "Music event source ID")
@@ -363,6 +367,10 @@ class AudioObservation:
     confidence: float = 1.0
     accepted: bool | None = None
     provenance: dict[str, object] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.accepted is None:
+            self.accepted = self.source_class != "offline_analysis_hypothesis"
 
     def normalize(self) -> None:
         self.observation_id = _identifier(self.observation_id, "Audio observation ID")
@@ -570,7 +578,7 @@ class MappingRule:
             self.hysteresis,
             "Mapping hysteresis",
             minimum=0.0,
-            maximum=1_000_000_000.0,
+            maximum=1.0,
         )
         self.update_rate_hz = _number(
             self.update_rate_hz,
@@ -1392,7 +1400,7 @@ class MusicIntelligenceEngine:
                             -age / max(0.001, rule.smoothing_ms / 1000.0, 0.25)
                         )
                         mapped = safe_value + (previous[0] - safe_value) * decay
-            if rule.smoothing_ms > 0.0 and previous is not None:
+            if rule.smoothing_ms > 0.0 and previous is not None and not stale:
                 previous_value, previous_at = previous
                 elapsed = max(0.0, stamp - previous_at)
                 alpha = (
@@ -1438,6 +1446,7 @@ class MusicIntelligenceEngine:
                     "window_seconds": item.window_seconds,
                     "hop_seconds": item.hop_seconds,
                     "missing_data_behavior": rule.missing_data_behavior,
+                    "stale_input": stale,
                 },
                 provenance={
                     **item.provenance,
