@@ -1211,10 +1211,16 @@ class MusicIntelligenceEngine:
             return None
         if rule.seed_policy == "fixed":
             return rule.seed
-        seed_material = (
-            f"{self.score.score_id}|{rule.mapping_id}|{source_record_id}|"
-            f"{rule.seed if rule.seed is not None else ''}"
-        )
+        if rule.seed_policy == "composition_seed_plus_mapping_id":
+            seed_material = (
+                f"{self.score.score_id}|{rule.mapping_id}|"
+                f"{rule.seed if rule.seed is not None else ''}"
+            )
+        else:
+            seed_material = (
+                f"{self.score.score_id}|{rule.mapping_id}|{source_record_id}|"
+                f"{rule.seed if rule.seed is not None else ''}"
+            )
         digest = hashlib.sha256(seed_material.encode("utf-8")).digest()
         return int.from_bytes(digest[:8], "big", signed=False)
 
