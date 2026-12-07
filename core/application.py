@@ -1639,6 +1639,18 @@ class Application:
             self.performance_control.transport_running = True
             self.performance_control.transport_paused = False
             self.performance_control.revision += 1
+            if self.performance_timeline.armed:
+                self.performance_timeline.reset_playback()
+                self.performance_timeline.arm(
+                    current_bar=position[0],
+                    current_beat=position[1],
+                    transport_running=True,
+                )
+                self.performance_timeline.synchronize_position(
+                    position[0],
+                    position[1],
+                    self.performance_control.beats_per_bar,
+                )
             self._tick_performance_timeline(
                 position[0], position[1], self.performance_control.beats_per_bar
             )
