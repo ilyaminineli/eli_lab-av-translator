@@ -97,7 +97,13 @@ class VisualScorePanel(QWidget):
         self.source_key = QLineEdit("motif_entry", self)
         self.source_class = QComboBox(self)
         self.source_class.addItems(
-            ["authored", "imported_structured", "offline_analysis_hypothesis", "live_audio_observation"]
+            [
+                "authored",
+                "imported_structured",
+                "offline_analysis_hypothesis",
+                "live_audio_observation",
+                "performer",
+            ]
         )
         self.target_type = QComboBox(self)
         self.target_type.addItems(sorted(MAPPING_TARGET_TYPES))
@@ -227,42 +233,36 @@ class VisualScorePanel(QWidget):
         )
 
     def _show_selected(self, *_args) -> None:
-        for widget in (
-            self.mapping_list,
-            self.cue_list,
-            self.music_hypotheses,
-            self.audio_hypotheses,
-        ):
-            item = widget.currentItem()
-            if item is None:
-                continue
-            data = item.data(Qt.ItemDataRole.UserRole)
-            if not isinstance(data, tuple) or len(data) != 2:
-                continue
-            kind, record_id = data
-            score = self.application.composition.visual_score
-            records = {
-                "mapping": score.mapping_rules,
-                "cue": score.cues,
-                "music_hypothesis": score.music_hypotheses,
-                "audio_hypothesis": score.audio_hypotheses,
-            }.get(kind, [])
-            identifier = {
-                "mapping": "mapping_id",
-                "cue": "cue_id",
-                "music_hypothesis": "event_id",
-                "audio_hypothesis": "observation_id",
-            }.get(kind)
-            selected = next(
-                (record for record in records if getattr(record, identifier, None) == record_id),
-                None,
-            )
-            if selected is not None:
-                payload = selected.to_dict()
-                self.detail.setPlainText(
-                    json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
-                )
+        widget = self.sender()
+        item = widget.currentItem() if widget is not None else None
+        if item is None:
             return
+        data = item.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(data, tuple) or len(data) != 2:
+            return
+        kind, record_id = data
+        score = self.application.composition.visual_score
+        records = {
+            "mapping": score.mapping_rules,
+            "cue": score.cues,
+            "music_hypothesis": score.music_hypotheses,
+            "audio_hypothesis": score.audio_hypotheses,
+        }.get(kind, [])
+        identifier = {
+            "mapping": "mapping_id",
+            "cue": "cue_id",
+            "music_hypothesis": "event_id",
+            "audio_hypothesis": "observation_id",
+        }.get(kind)
+        selected = next(
+            (record for record in records if getattr(record, identifier, None) == record_id),
+            None,
+        )
+        if selected is not None:
+            payload = selected.to_dict()
+            self.detail.setPlainText(
+                json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
+            )
 
     def _add_mapping(self) -> None:
         target_objects = [
