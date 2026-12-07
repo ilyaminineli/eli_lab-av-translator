@@ -359,3 +359,10 @@ C4-specific unresolved points visible in the inspected C3 code:
 The C1 branch has also advanced to 37 commits ahead of main. Its C1.6/C1.7 implementation checklist is mostly checked, but execution of focused tests/Ruff/Windows Quality remains unchecked, as does target GPU/projector, long-session and venue-safety acceptance. The latest inspected C1 Quality run failed its formatting/lint step and skipped regression tests. C2 remains unaccepted and no dedicated C2 branch was found in the refreshed search.
 
 These observations sharpen the dependency review but do not change the gate: C4 consumes the accepted C1/C2/C3 versions only after their owners record acceptance and supporting CI/acceptance evidence.
+
+
+## 14. Detached memory and replay prototype status
+
+The isolated experiment now has a provisional `VisualMemory` in `prototypes/m7_c4_detached/memory.py`. It stores immediate (work/track/phrase), track and work records, each with an independent capacity and stable ID. Records are derived only from a committed CandidateSession matching the DirectorDecision and complete planning snapshot fingerprint. Previewed, rejected and merely accepted-but-uncommitted candidates are excluded. A schema-versioned dictionary round trip and deterministic eviction tests cover this boundary.
+
+The planning snapshot fingerprint includes intent proposition, all prototype intent target values, operating mode, composition revision, trigger/source/confidence, work/track/scene/phrase IDs, seed, density/resource estimates and ordered object state. Candidate seeds record the actual per-target PRNG seed used by generation. These are testable prototype semantics, not finalized production schema or persistence decisions.
