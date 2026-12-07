@@ -905,7 +905,7 @@ def test_rgba_sampler_rejects_mismatched_or_unbounded_input():
             captured_at_monotonic_seconds=1.0,
             confidence=0.8,
         )
-    with pytest.raises(ValueError, match="sample budget"):
+    with pytest.raises(ValueError, match="grid width"):
         sample_rgba_frame(
             source_id="oversized-grid",
             rgba_bytes=bytes(4 * 4 * 4),
@@ -913,6 +913,6 @@ def test_rgba_sampler_rejects_mismatched_or_unbounded_input():
             source_height=4,
             captured_at_monotonic_seconds=1.0,
             confidence=0.8,
-            grid_width=64,
+            grid_width=65,
             grid_height=64,
         )
