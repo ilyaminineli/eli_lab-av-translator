@@ -28,6 +28,7 @@ class MusicIntelligencePanel(QWidget):
         self.application = application
         self._selected_hypothesis_id = ""
         self._loading = False
+        self._editor_dirty = False
         self.setMinimumWidth(0)
 
         root = QVBoxLayout(self)
@@ -68,6 +69,7 @@ class MusicIntelligencePanel(QWidget):
         )
         self.hypothesis_editor.setMinimumHeight(120)
         self.hypothesis_editor.setTabChangesFocus(True)
+        self.hypothesis_editor.textChanged.connect(self._mark_editor_dirty)
         root.addWidget(self.hypothesis_editor, 2)
 
         actions = QHBoxLayout()
@@ -117,17 +119,40 @@ class MusicIntelligencePanel(QWidget):
         self.hypothesis_list.currentItemChanged.connect(self._select_hypothesis)
         self.refresh(force=True)
 
+    def _mark_editor_dirty(self) -> None:
+        if not self._loading:
+            self._editor_dirty = True
+
     def _select_hypothesis(
         self,
         current: QListWidgetItem | None,
         previous: QListWidgetItem | None = None,
     ) -> None:
-        del previous
+        identity = (
+            str(current.data(Qt.ItemDataRole.UserRole) or "")
+            if current is not None
+            else ""
+        )
+        if self._editor_dirty and identity != self._selected_hypothesis_id:
+            answer = QMessageBox.question(
+                self,
+                "Discard hypothesis edits?",
+                "The selected hypothesis has unsaved edits. Discard them and switch?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                self.hypothesis_list.blockSignals(True)
+                self.hypothesis_list.setCurrentItem(previous)
+                self.hypothesis_list.blockSignals(False)
+                return
         if current is None:
             self._selected_hypothesis_id = ""
+            self._loading = True
             self.hypothesis_editor.clear()
+            self._loading = False
+            self._editor_dirty = False
             return
-        identity = str(current.data(Qt.ItemDataRole.UserRole) or "")
         self._selected_hypothesis_id = identity
         snapshot = self.application.music_intelligence_snapshot()
         item = next(
@@ -139,13 +164,17 @@ class MusicIntelligencePanel(QWidget):
             None,
         )
         if item is None:
+            self._loading = True
             self.hypothesis_editor.clear()
+            self._loading = False
+            self._editor_dirty = False
             return
         self._loading = True
         self.hypothesis_editor.setPlainText(
             json.dumps(item, ensure_ascii=False, indent=2)
         )
         self._loading = False
+        self._editor_dirty = False
 
     def _set_manual_override(self, active: bool) -> None:
         target_id = self.override_input.text().strip()
@@ -177,10 +206,18 @@ class MusicIntelligencePanel(QWidget):
         except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
             QMessageBox.warning(self, "Invalid hypothesis", str(exc))
             return
+        self._editor_dirty = False
         self.refresh(force=True)
 
     def _set_hypothesis_status(self, status: str) -> None:
         if not self._selected_hypothesis_id:
+            return
+        if self._editor_dirty:
+            QMessageBox.information(
+                self,
+                "Unsaved hypothesis edits",
+                "Save or discard the current edits before accepting or rejecting this hypothesis.",
+            )
             return
         try:
             self.application.set_music_hypothesis_status(
@@ -247,9 +284,16 @@ class MusicIntelligencePanel(QWidget):
             self.hypothesis_list.setCurrentRow(0)
         else:
             self._selected_hypothesis_id = ""
+            self._loading = True
             self.hypothesis_editor.clear()
+            self._loading = False
+            self._editor_dirty = False
         self.hypothesis_list.blockSignals(False)
-        if selected_item is not None and not self.hypothesis_editor.hasFocus():
+        if (
+            selected_item is not None
+            and not self.hypothesis_editor.hasFocus()
+            and not self._editor_dirty
+        ):
             self._select_hypothesis(selected_item)
 
         overrides = snapshot.get("manual_overrides", [])
