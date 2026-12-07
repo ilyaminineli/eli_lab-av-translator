@@ -1935,6 +1935,13 @@ class Application:
                         self._fire_due_external_scene_recall()
                     self._handle_performance_mode_event(event)
             except (TypeError, ValueError, KeyError) as exc:
+                if event.kind == "music.event":
+                    self.music_intelligence.last_error = str(exc)
+                    self.events.publish(
+                        "music.event.rejected",
+                        source=event.source,
+                        message=str(exc),
+                    )
                 _LOG.warning(
                     "Rejected performance control event %s from %s: %s",
                     event.kind,
