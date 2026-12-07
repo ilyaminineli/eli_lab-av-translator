@@ -1,0 +1,144 @@
+import pytest
+
+from director import (
+    CandidateCommitError,
+    CandidateSession,
+    DetachedDirector,
+    ObjectSnapshot,
+    PlanningSnapshot,
+    SandboxObject,
+    SandboxState,
+    VisualIntent,
+)
+
+
+def _edge_snapshot(
+    *,
+    objects=None,
+    confidence=0.95,
+    density=0.72,
+    density_target=0.45,
+    resource_budget=0.6,
+):
+    return PlanningSnapshot(
+        composition_revision=11,
+        trigger_id="section-A/phrase-04",
+        source_class="authored_music",
+        source_confidence=confidence,
+        intent=VisualIntent(
+            trigger_id="section-A/phrase-04",
+            proposition="Keep the anchor clear and preserve deliberate negative space.",
+            target_activity=0.42,
+            target_density=density_target,
+            variation_target=0.12,
+        ),
+        current_density=density,
+        resource_budget=resource_budget,
+        seed=4096,
+        mode="assisted",
+        objects=tuple(objects or [
+            ObjectSnapshot("anchor", 0.42, role="anchor"),
+            ObjectSnapshot("fragment-field", 0.82, role="support"),
+            ObjectSnapshot("trace", 0.69, role="support"),
+        ]),
+    )
+
+
+def _sandbox(snapshot):
+    return SandboxState(
+        revision=snapshot.composition_revision,
+        objects={
+            item.object_id: SandboxObject(
+                activity=item.activity,
+                locked=item.locked,
+                manual_override_fields=set(item.manual_override_fields),
+            )
+            for item in snapshot.objects
+        },
+    )
+
+
+def _session_for_kind(snapshot, kind):
+    director = DetachedDirector()
+    plan = director.plan(snapshot)
+    candidate = next(item for item in plan.candidates if item.kind == kind)
+    validation = next(
+        item for item in plan.validations
+        if item.candidate_id == candidate.candidate_id
+    )
+    return CandidateSession(candidate, validation)
+
+
+def test_hold_wins_when_authored_visual_target_is_already_satisfied():
+    snapshot = _edge_snapshot(
+        objects=[ObjectSnapshot("anchor", 0.42, role="anchor")],
+        density=0.45,
+        density_target=0.45,
+    )
+    result = DetachedDirector().plan(snapshot)
+    assert result.decision.selected_action == "hold"
+    assert "Hold selected" in result.decision.reason
+
+
+def test_resource_budget_is_a_hard_gate_before_candidate_evaluation():
+    snapshot = _edge_snapshot(resource_budget=0.02)
+    result = DetachedDirector().plan(snapshot)
+    candidate_kinds = {item.candidate_id: item.kind for item in result.candidates}
+    assert [candidate_kinds[item.candidate_id] for item in result.evaluations] == ["hold"]
+    assert result.decision.selected_action == "hold"
+    rejected = [
+        item for item in result.validations
+        if not item.valid
+    ]
+    assert rejected
+    assert any(
+        "resource estimate exceeds" in reason
+        for item in rejected
+        for reason in item.reasons
+    )
+
+
+def test_commit_rechecks_a_lock_added_after_acceptance():
+    snapshot = _edge_snapshot()
+    session = _session_for_kind(snapshot, "adjust")
+    state = _sandbox(snapshot)
+    session.accept()
+    state.objects[session.candidate.changes[0].object_id].locked = True
+
+    with pytest.raises(CandidateCommitError, match="became locked"):
+        session.commit(state)
+    assert state.revision == snapshot.composition_revision
+    assert all(
+        state.objects[change.object_id].activity == change.before
+        for change in session.candidate.changes
+    )
+
+
+def test_candidate_generation_has_a_stable_upper_bound():
+    objects = [
+        ObjectSnapshot(f"support-{index:02d}", 0.2 + index / 100.0)
+        for index in range(32)
+    ]
+    snapshot = _edge_snapshot(objects=objects)
+    first = DetachedDirector().generate_candidates(snapshot)
+    second = DetachedDirector().generate_candidates(snapshot)
+    assert len(first) <= 8
+    assert first == second
+    assert first[0].kind == "hold"
+
+
+def test_snapshot_rejects_duplicate_object_identity():
+    with pytest.raises(ValueError, match="unique"):
+        _edge_snapshot(objects=[
+            ObjectSnapshot("duplicate", 0.4),
+            ObjectSnapshot("duplicate", 0.5),
+        ])
+
+
+def test_snapshot_rejects_excessive_object_count():
+    objects = [
+        ObjectSnapshot(f"object-{index:03d}", 0.4)
+        for index in range(129)
+    ]
+    with pytest.raises(ValueError, match="limited to 128"):
+        _edge_snapshot(objects=objects)
