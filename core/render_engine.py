@@ -155,6 +155,31 @@ class RenderEngine:
                 self._rejected_generator_fingerprints.pop(layer.id, None)
                 continue
 
+            if layer.generator_type == "spatial_mesh":
+                # This source is rendered by a compositor-owned, context-local 3D
+                # renderer. Keep a cached 2D geometry plate ready as a safe fallback.
+                try:
+                    from generators.catalog import default_generator_settings
+                    from generators.rasterizer import GeneratorRasterizer
+
+                    if self._fallback_rasterizer is None:
+                        self._fallback_rasterizer = GeneratorRasterizer()
+                    fallback_settings = default_generator_settings("geometry")
+                    fallback_settings["pattern"] = "rings"
+                    fallback_settings["density"] = 9
+                    fingerprint, pixels = self._fallback_rasterizer.render_settings(
+                        layer.id, "geometry", fallback_settings
+                    )
+                    fallback_signature = f"spatial-fallback:{fingerprint}"
+                    if self._generator_signatures.get(layer.id) != fallback_signature:
+                        self.compositor.update_texture(source_id, pixels)
+                        uploaded_bytes += int(pixels.nbytes)
+                        self._generator_signatures[layer.id] = fallback_signature
+                        self._generator_sources[layer.id] = source_id
+                except Exception as exc:
+                    self._generator_errors[layer.id] = str(exc)
+                continue
+
             if layer.id in self._pending_generator_errors:
                 self._generator_errors[layer.id] = self._pending_generator_errors.pop(
                     layer.id

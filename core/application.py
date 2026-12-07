@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from config import RESOURCE_DIR, VID_DECK_IDS
 from core.audio_analysis import AudioAnalysisFrame, AudioAnalysisSettings
-from core.audio_capture import AudioCaptureService
+from core.audio_capture import AudioBlock, AudioCaptureService
 from core.automation import AutomationDirector, AutomationSettings
 from core.composition import Composition, Layer
 from core.event_bus import EventBus
@@ -204,6 +204,7 @@ class Application:
         self.audio_capture = AudioCaptureService()
         self._audio_sources: dict[str, float] = {}
         self._latest_audio_frame: AudioAnalysisFrame | None = None
+        self._latest_audio_block: AudioBlock | None = None
         self._audio_last_received_at = 0.0
         self._selected_layer_id: str | None = None
         self._modulation_base_values: dict[str, float] = {}
@@ -333,6 +334,7 @@ class Application:
             "waveform": "Waveform Generator",
             "particles": "Particle Field",
             "particle_system_2": "Particle System 2.0",
+            "spatial_mesh": "Spatial Mesh",
         }
         blend_modes = {
             "geometry": "screen",
@@ -340,6 +342,7 @@ class Application:
             "waveform": "screen",
             "particles": "screen",
             "particle_system_2": "screen",
+            "spatial_mesh": "screen",
         }
         layer = self.layer_manager.create_layer(
             name=labels[generator_type],
@@ -528,6 +531,7 @@ class Application:
         self.audio_capture.update_settings(AudioAnalysisSettings())
         self._audio_sources.clear()
         self._latest_audio_frame = None
+        self._latest_audio_block = None
         self._external_clock_bar_at = None
         self._modulation_base_values.clear()
         self._selected_layer_id = None
@@ -1064,6 +1068,7 @@ class Application:
         if previous.audio_owned:
             self._audio_sources.clear()
             self._latest_audio_frame = None
+            self._latest_audio_block = None
             self._audio_last_received_at = 0.0
         if self.performance_mode.plan.install_default_mappings:
             set_default_routing_enabled(
@@ -1804,6 +1809,7 @@ class Application:
             raise ValueError("Select an audio input or system-loopback device first.")
         self._audio_sources.clear()
         self._latest_audio_frame = None
+        self._latest_audio_block = None
         self._audio_last_received_at = 0.0
         self.events.publish(
             "audio.capture.started",
@@ -1820,12 +1826,14 @@ class Application:
         self.audio_capture.start_replay(samples, sample_rate, repeat=repeat)
         self._audio_sources.clear()
         self._latest_audio_frame = None
+        self._latest_audio_block = None
         self._audio_last_received_at = 0.0
 
     def stop_audio_capture(self) -> bool:
         stopped = self.audio_capture.stop()
         self._audio_sources.clear()
         self._latest_audio_frame = None
+        self._latest_audio_block = None
         self._audio_last_received_at = 0.0
         self.events.publish("audio.capture.stopped", stopped=stopped)
         return stopped
@@ -1836,11 +1844,13 @@ class Application:
 
     def process_audio_frames(self, max_frames: int = 4) -> int:
         frames = self.audio_capture.drain_frames(max_frames)
+        signal_blocks = self.audio_capture.drain_audio_blocks(max_frames)
+        if signal_blocks:
+            self._latest_audio_block = signal_blocks[-1]
         if not frames:
-            return 0
+            return len(signal_blocks)
         self._latest_audio_frame = frames[-1]
         self._audio_sources = self._latest_audio_frame.sources()
-        self._audio_last_received_at = time.monotonic()
         self._audio_last_received_at = time.monotonic()
         self.events.publish(
             "audio.analysis.updated",
@@ -1870,6 +1880,10 @@ class Application:
             "bpm": frame.bpm,
             "beat_confidence": frame.beat_confidence,
         }
+
+    def audio_signal_block(self) -> AudioBlock | None:
+        """Latest bounded raw sample window for signal-material consumers."""
+        return self._latest_audio_block
 
     def _modulation_sources(self) -> dict[str, float]:
         values = dict(self._audio_sources)
@@ -3863,6 +3877,7 @@ class Application:
         self.audio_capture.stop()
         self._audio_sources.clear()
         self._latest_audio_frame = None
+        self._latest_audio_block = None
         self.modulation.reset_runtime()
         self.modulator_bank = ModulatorBank()
         self.modulator_bank_engine.reset()

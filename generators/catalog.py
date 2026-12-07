@@ -3,7 +3,14 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-GEN_TYPES = ("geometry", "text", "waveform", "particles", "particle_system_2")
+GEN_TYPES = (
+    "geometry",
+    "text",
+    "waveform",
+    "particles",
+    "particle_system_2",
+    "spatial_mesh",
+)
 
 _DEFAULTS: dict[str, dict[str, Any]] = {
     "geometry": {
@@ -17,6 +24,8 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "animation": "rotate",
         "animation_speed": 0.18,
         "animation_amount": 12.0,
+        "seed": 731,
+        "motif_id": "",
     },
     "text": {
         "text": "THE SHAPE OF\nA VANISHING\nSIGNAL",
@@ -75,6 +84,24 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "spread": 0.42,
         "trail": 0.18,
         "mode": "drift",
+        "animation": "none",
+        "animation_speed": 0.0,
+        "animation_amount": 0.0,
+    },
+    "spatial_mesh": {
+        "mesh": "displaced_plane",
+        "resolution": 32,
+        "displacement": 0.16,
+        "frequency": 3.2,
+        "camera_distance": 3.4,
+        "rotation": 0.0,
+        "rotation_speed": 7.0,
+        "instance_count": 1,
+        "instance_spacing": 0.82,
+        "seed": 1138,
+        "phase": 0.0,
+        "primary_color": "#E8E4DA",
+        "secondary_color": "#7863A0",
         "animation": "none",
         "animation_speed": 0.0,
         "animation_amount": 0.0,
@@ -145,8 +172,14 @@ def normalize_settings(
             "spiral",
             "moire",
             "hexgrid",
+            "bezier",
+            "contours",
+            "recursive",
+            "hatching",
         }:
             result["pattern"] = "rings"
+        result["seed"] = max(0, min(2**31 - 1, int(result.get("seed", 731))))
+        result["motif_id"] = str(result.get("motif_id", "") or "").strip()[:96]
         result["density"] = max(2, min(80, int(result["density"])))
         result["line_width"] = max(0.5, min(24.0, float(result["line_width"])))
         result["rotation"] = max(-360.0, min(360.0, float(result["rotation"])))
@@ -297,6 +330,19 @@ def normalize_settings(
         result["text_animation_columns"] = max(
             2, min(80, int(result["text_animation_columns"]))
         )
+    elif generator_type == "spatial_mesh":
+        if result.get("mesh") not in {"displaced_plane"}:
+            result["mesh"] = "displaced_plane"
+        result["resolution"] = max(8, min(64, int(result["resolution"])))
+        result["displacement"] = max(0.0, min(0.6, float(result["displacement"])))
+        result["frequency"] = max(0.1, min(12.0, float(result["frequency"])))
+        result["camera_distance"] = max(1.5, min(8.0, float(result["camera_distance"])))
+        result["rotation"] = max(-360.0, min(360.0, float(result["rotation"])))
+        result["rotation_speed"] = max(-90.0, min(90.0, float(result["rotation_speed"])))
+        result["instance_count"] = max(1, min(16, int(result["instance_count"])))
+        result["instance_spacing"] = max(0.55, min(1.1, float(result["instance_spacing"])))
+        result["seed"] = max(0, min(2**31 - 1, int(result["seed"])))
+        result["phase"] = max(-360.0, min(360.0, float(result["phase"])))
     elif generator_type == "waveform":
         if result["pattern"] not in {"sine", "lissajous", "orbit", "radial", "rose"}:
             result["pattern"] = "sine"

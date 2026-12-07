@@ -86,7 +86,9 @@ class GeneratorsPanel(QWidget):
         row_three = QHBoxLayout()
         row_three.setSpacing(8)
         self.add_particle_system_button = QPushButton("+ PARTICLE SYSTEM")
+        self.add_spatial_button = QPushButton("+ SPATIAL MESH")
         row_three.addWidget(self.add_particle_system_button)
+        row_three.addWidget(self.add_spatial_button)
         row_four = QHBoxLayout()
         row_four.setSpacing(8)
         self.add_overlay_button = QPushButton("+ OVERLAY")
@@ -104,6 +106,9 @@ class GeneratorsPanel(QWidget):
         self.add_particle_system_button.setToolTip(
             "Add Particle System 2.0 with GPU simulation"
         )
+        self.add_spatial_button.setToolTip(
+            "Add a displaced 3D material through the existing compositor"
+        )
         self.add_overlay_button.setToolTip("Add an image or video overlay")
         for action_button in (
             self.add_geometry_button,
@@ -111,6 +116,7 @@ class GeneratorsPanel(QWidget):
             self.add_waveform_button,
             self.add_particles_button,
             self.add_particle_system_button,
+            self.add_spatial_button,
             self.add_overlay_button,
         ):
             action_button.setMinimumHeight(32)
@@ -415,6 +421,10 @@ class GeneratorsPanel(QWidget):
                 "spiral",
                 "moire",
                 "hexgrid",
+                "bezier",
+                "contours",
+                "recursive",
+                "hatching",
             ]
         )
         geometry_form.addRow("PATTERN", self.geometry_pattern_combo)
@@ -424,6 +434,13 @@ class GeneratorsPanel(QWidget):
         self.geometry_width_slider, self.geometry_width_value = self._slider(
             geometry_form, "LINE WIDTH", 1, 48, 4
         )
+        self.geometry_seed_spin = QSpinBox()
+        self.geometry_seed_spin.setRange(0, 2**31 - 1)
+        self.geometry_seed_spin.setValue(731)
+        geometry_form.addRow("MOTIF SEED", self.geometry_seed_spin)
+        self.geometry_motif_id = QLineEdit()
+        self.geometry_motif_id.setPlaceholderText("optional stable motif identity")
+        geometry_form.addRow("MOTIF ID", self.geometry_motif_id)
         root.addWidget(self.geometry_group)
 
         self.waveform_group = QGroupBox("WAVEFORM")
@@ -623,6 +640,35 @@ class GeneratorsPanel(QWidget):
         root.addWidget(self.particle_system_group)
         self.particle_system_group.setVisible(False)
 
+        self.spatial_group = QGroupBox("SPATIAL MESH · OPENGL 3.3")
+        spatial_form = QFormLayout(self.spatial_group)
+        configure_inspector_form(spatial_form)
+        spatial_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        spatial_form.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow
+        )
+        self.spatial_resolution_slider, self.spatial_resolution_value = self._slider(
+            spatial_form, "MESH RESOLUTION", 8, 64, 32
+        )
+        self.spatial_displacement_slider, self.spatial_displacement_value = self._slider(
+            spatial_form, "DISPLACEMENT", 0, 60, 16
+        )
+        self.spatial_frequency_slider, self.spatial_frequency_value = self._slider(
+            spatial_form, "FIELD FREQUENCY", 1, 120, 32
+        )
+        self.spatial_camera_slider, self.spatial_camera_value = self._slider(
+            spatial_form, "CAMERA DISTANCE", 15, 80, 34
+        )
+        self.spatial_instances_slider, self.spatial_instances_value = self._slider(
+            spatial_form, "INSTANCES", 1, 16, 1
+        )
+        self.spatial_seed_spin = QSpinBox()
+        self.spatial_seed_spin.setRange(0, 2**31 - 1)
+        self.spatial_seed_spin.setValue(1138)
+        spatial_form.addRow("MOTIF SEED", self.spatial_seed_spin)
+        root.addWidget(self.spatial_group)
+        self.spatial_group.setVisible(False)
+
         self.style_group = QGroupBox("COLOUR AND ANIMATION")
         style_form = QFormLayout(self.style_group)
         configure_inspector_form(style_form)
@@ -739,6 +785,9 @@ class GeneratorsPanel(QWidget):
         self.add_particle_system_button.clicked.connect(
             lambda: self.add_generator("particle_system_2")
         )
+        self.add_spatial_button.clicked.connect(
+            lambda: self.add_generator("spatial_mesh")
+        )
         self.add_overlay_button.clicked.connect(self.add_overlay_media)
         self.remove_button.clicked.connect(self.remove_selected)
         self.layer_combo.currentIndexChanged.connect(self.load_selected)
@@ -838,6 +887,7 @@ class GeneratorsPanel(QWidget):
             self.background_color,
             self.animation_combo,
             self.geometry_pattern_combo,
+            self.geometry_motif_id,
             self.waveform_pattern_combo,
             self.particle_mode_combo,
             self.particle_emitter_combo,
@@ -894,6 +944,11 @@ class GeneratorsPanel(QWidget):
             self.particle_drag_slider,
             self.particle_system_trail_slider,
             self.particle_system_size_slider,
+            self.spatial_resolution_slider,
+            self.spatial_displacement_slider,
+            self.spatial_frequency_slider,
+            self.spatial_camera_slider,
+            self.spatial_instances_slider,
             self.speed_slider,
             self.amount_slider,
         ):
@@ -914,6 +969,8 @@ class GeneratorsPanel(QWidget):
             self.particle_acceleration_x_spin,
             self.particle_acceleration_y_spin,
             self.particle_seed_spin,
+            self.geometry_seed_spin,
+            self.spatial_seed_spin,
         ):
             spin_box.valueChanged.connect(self._schedule_apply)
         self.particle_random_seed_button.clicked.connect(self._randomize_particle_seed)
@@ -1329,6 +1386,7 @@ class GeneratorsPanel(QWidget):
             "waveform": "WAVEFORM",
             "particles": "PARTICLE FIELD",
             "particle_system_2": "PARTICLE SYSTEM 2.0",
+            "spatial_mesh": "SPATIAL MESH",
         }
         self._loading = True
         self.layer_combo.blockSignals(True)
@@ -1381,6 +1439,7 @@ class GeneratorsPanel(QWidget):
         self.text_group.setVisible(generator_type == "text")
         self.apply_text_now_button.setVisible(generator_type == "text")
         self.geometry_group.setVisible(generator_type == "geometry")
+        self.spatial_group.setVisible(generator_type == "spatial_mesh")
         self.waveform_group.setVisible(generator_type == "waveform")
         self.particles_group.setVisible(generator_type == "particles")
         self.particle_system_group.setVisible(generator_type == "particle_system_2")
@@ -1585,8 +1644,17 @@ class GeneratorsPanel(QWidget):
             self.shadow_check.setChecked(bool(values["shadow"]))
         elif generator_type == "geometry":
             self.geometry_pattern_combo.setCurrentText(str(values["pattern"]))
+            self.geometry_seed_spin.setValue(int(values.get("seed", 731)))
+            self.geometry_motif_id.setText(str(values.get("motif_id", "")))
             self.geometry_density_slider.setValue(int(values["density"]))
             self.geometry_width_slider.setValue(round(float(values["line_width"]) * 2))
+        elif generator_type == "spatial_mesh":
+            self.spatial_resolution_slider.setValue(int(values["resolution"]))
+            self.spatial_displacement_slider.setValue(round(float(values["displacement"]) * 100))
+            self.spatial_frequency_slider.setValue(round(float(values["frequency"]) * 10))
+            self.spatial_camera_slider.setValue(round(float(values["camera_distance"]) * 10))
+            self.spatial_instances_slider.setValue(int(values["instance_count"]))
+            self.spatial_seed_spin.setValue(int(values["seed"]))
         elif generator_type == "waveform":
             self.waveform_pattern_combo.setCurrentText(str(values["pattern"]))
             self.waveform_density_slider.setValue(int(values["density"]))
@@ -1718,6 +1786,14 @@ class GeneratorsPanel(QWidget):
             self.text_size_slider,
             self.tracking_slider,
             self.geometry_density_slider,
+            self.geometry_seed_spin,
+            self.geometry_motif_id,
+            self.spatial_seed_spin,
+            self.spatial_resolution_slider,
+            self.spatial_displacement_slider,
+            self.spatial_frequency_slider,
+            self.spatial_camera_slider,
+            self.spatial_instances_slider,
             self.amplitude_slider,
             self.frequency_slider,
             self.waveform_density_slider,
@@ -1801,6 +1877,16 @@ class GeneratorsPanel(QWidget):
                     self.geometry_density_slider,
                     self.geometry_density_value,
                     int(values["density"]),
+                )
+            )
+        elif layer.generator_type == "spatial_mesh":
+            updates.extend(
+                (
+                    (self.spatial_resolution_slider, self.spatial_resolution_value, int(values["resolution"])),
+                    (self.spatial_displacement_slider, self.spatial_displacement_value, round(values["displacement"] * 100)),
+                    (self.spatial_frequency_slider, self.spatial_frequency_value, round(values["frequency"] * 10)),
+                    (self.spatial_camera_slider, self.spatial_camera_value, round(values["camera_distance"] * 10)),
+                    (self.spatial_instances_slider, self.spatial_instances_value, int(values["instance_count"])),
                 )
             )
         elif layer.generator_type == "waveform":
@@ -2165,8 +2251,21 @@ class GeneratorsPanel(QWidget):
             settings.update(
                 {
                     "pattern": self.geometry_pattern_combo.currentText(),
+                    "seed": self.geometry_seed_spin.value(),
+                    "motif_id": self.geometry_motif_id.text().strip(),
                     "density": self.geometry_density_slider.value(),
                     "line_width": self.geometry_width_slider.value() / 2.0,
+                }
+            )
+        elif generator_type == "spatial_mesh":
+            settings.update(
+                {
+                    "resolution": self.spatial_resolution_slider.value(),
+                    "displacement": self.spatial_displacement_slider.value() / 100.0,
+                    "frequency": self.spatial_frequency_slider.value() / 10.0,
+                    "camera_distance": self.spatial_camera_slider.value() / 10.0,
+                    "instance_count": self.spatial_instances_slider.value(),
+                    "seed": self.spatial_seed_spin.value(),
                 }
             )
         elif generator_type == "waveform":

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from copy import deepcopy
 from typing import Any
 
@@ -120,6 +121,10 @@ EFFECT_STAGE_TYPES = {
     "contrast": "Contrast",
     "saturation": "Saturation",
     "brightness": "Brightness",
+    "halftone": "Halftone screen",
+    "grain": "Seeded grain",
+    "erosion": "Plate erosion",
+    "displacement": "Seeded displacement",
 }
 
 
@@ -136,12 +141,23 @@ def normalize_effect_stages(stages: object) -> list[dict[str, Any]]:
             continue
         try:
             amount = float(item.get("amount", 1.0))
-        except (TypeError, ValueError):
+            if not math.isfinite(amount):
+                amount = 1.0
+        except (TypeError, ValueError, OverflowError):
             amount = 1.0
+        stage_id = str(item.get("stage_id", f"{kind}-{len(normalized) + 1}")).strip()[:64]
+        if not stage_id or any(existing["stage_id"] == stage_id for existing in normalized):
+            stage_id = f"{kind}-{len(normalized) + 1}"
+        try:
+            seed = int(item.get("seed", 0))
+        except (TypeError, ValueError, OverflowError):
+            seed = 0
         normalized.append(
             {
+                "stage_id": stage_id,
                 "type": kind,
                 "amount": max(0.0, min(1.0, amount)),
+                "seed": max(0, min(2**31 - 1, seed)),
                 "enabled": bool(item.get("enabled", True)),
             }
         )
@@ -165,6 +181,16 @@ def apply_effect_chain_preset(name: str) -> dict[str, Any]:
         "Signal Scan": [
             {"type": "hue", "amount": 0.22, "enabled": True},
             {"type": "scanlines", "amount": 0.7, "enabled": True},
+        ],
+        "Riso Plate": [
+            {"type": "monochrome", "amount": 0.82, "enabled": True, "stage_id": "plate-mono"},
+            {"type": "halftone", "amount": 0.72, "seed": 241, "enabled": True, "stage_id": "plate-screen"},
+            {"type": "grain", "amount": 0.18, "seed": 71, "enabled": True, "stage_id": "paper-grain"},
+        ],
+        "Worn Master": [
+            {"type": "erosion", "amount": 0.52, "seed": 19, "enabled": True, "stage_id": "edge-wear"},
+            {"type": "threshold", "amount": 0.66, "enabled": True, "stage_id": "ink-threshold"},
+            {"type": "grain", "amount": 0.28, "seed": 113, "enabled": True, "stage_id": "paper-noise"},
         ],
         "Clean": [],
     }

@@ -11,6 +11,7 @@ from effects.settings import EffectSettings
 from generators.catalog import animation_code, normalize_settings, text_animation_code
 from rendering.feedback import FeedbackEngine
 from rendering.particle_system import ParticleSystem2
+from rendering.spatial import SpatialRendererRegistry
 
 _LOG = logging.getLogger(__name__)
 
@@ -68,6 +69,7 @@ uniform float u_layer_fx_chromatic;
 uniform int u_fx_stage_count;
 uniform int u_fx_stage_type[8];
 uniform float u_fx_stage_amount[8];
+uniform int u_fx_stage_seed[8];
 
 in vec2 v_uv;
 out vec4 frag_color;
@@ -172,6 +174,30 @@ vec3 layer_color_effects(vec3 color, vec2 uv) {
                 color = mix(vec3(luma), color, mix(1.0, 2.5, amount));
             } else if (stage_type == 9) {
                 color += (amount - 0.5) * 0.5;
+            } else if (stage_type == 10) {
+                float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+                vec2 cell = fract(uv * vec2(180.0, 101.25)) - 0.5;
+                float radius = sqrt(max(0.0, 1.0 - luma)) * 0.5;
+                float ink = 1.0 - smoothstep(radius - 0.035, radius + 0.035, length(cell));
+                color = mix(color, vec3(ink), amount);
+            } else if (stage_type == 11) {
+                vec2 grain_key = floor(uv * vec2(1920.0, 1080.0));
+                float noise = hash21(grain_key + vec2(float(u_fx_stage_seed[i]), 37.0)) - 0.5;
+                color += noise * amount * 0.28;
+            } else if (stage_type == 12) {
+                vec2 texel = 1.0 / max(vec2(textureSize(u_layer, 0)), vec2(1.0));
+                float eroded = 1.0;
+                eroded = min(eroded, dot(texture(u_layer, clamp(uv + vec2(texel.x, 0.0), vec2(0.001), vec2(0.999))).rgb, vec3(0.2126, 0.7152, 0.0722)));
+                eroded = min(eroded, dot(texture(u_layer, clamp(uv - vec2(texel.x, 0.0), vec2(0.001), vec2(0.999))).rgb, vec3(0.2126, 0.7152, 0.0722)));
+                eroded = min(eroded, dot(texture(u_layer, clamp(uv + vec2(0.0, texel.y), vec2(0.001), vec2(0.999))).rgb, vec3(0.2126, 0.7152, 0.0722)));
+                eroded = min(eroded, dot(texture(u_layer, clamp(uv - vec2(0.0, texel.y), vec2(0.001), vec2(0.999))).rgb, vec3(0.2126, 0.7152, 0.0722)));
+                float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+                color *= mix(1.0, min(1.0, eroded / max(luma, 0.001)), amount);
+            } else if (stage_type == 13) {
+                float stage_seed = float(u_fx_stage_seed[i]);
+                vec2 shift = vec2(hash21(vec2(stage_seed, 1.0)), hash21(vec2(stage_seed, 2.0))) - 0.5;
+                vec3 shifted = texture(u_layer, clamp(uv + shift * amount * 0.035, vec2(0.001), vec2(0.999))).rgb;
+                color = mix(color, shifted, amount);
             }
         }
     }
@@ -650,6 +676,7 @@ class Compositor:
 
     MAX_PRTL_SYSS = 4
     MAX_TOTAL_PRTLS = 16384
+    MAX_SPATIAL_LAYERS = 4
     PRTL_RETENTION_SECONDS = 6.0
 
     def __init__(self, context: moderngl.Context) -> None:
@@ -719,6 +746,11 @@ class Compositor:
         self.post_target: moderngl.Texture | None = None
         self.post_framebuffer: moderngl.Framebuffer | None = None
         self.feedback_engine = FeedbackEngine(context, self.vertex_buffer)
+        # Each spatial Layer owns a renderer/target within this output's GL context.
+        # Preview and projector Compositors therefore never share spatial textures.
+        self.spatial_renderers = SpatialRendererRegistry(
+            context, max_renderers=self.MAX_SPATIAL_LAYERS
+        )
         self.particle_systems: dict[str, ParticleSystem2] = {}
         self.particle_system_last_active: dict[str, float] = {}
         self.size = (0, 0)
@@ -987,6 +1019,52 @@ class Compositor:
                 self.particle_systems.pop(layer_id).release()
                 self.particle_system_last_active.pop(layer_id, None)
 
+        spatial_outputs: dict[str, moderngl.Texture] = {}
+        retained_spatial_ids: set[str] = set()
+        seen_spatial_ids: set[str] = set()
+        active_spatial_layers = 0
+        for spatial_layer in ordered_layers:
+            if (
+                spatial_layer.source_type != "generator"
+                or spatial_layer.generator_type != "spatial_mesh"
+                or not spatial_layer.visible
+                or spatial_layer.opacity <= 0.0
+            ):
+                continue
+            seen_spatial_ids.add(spatial_layer.id)
+            if active_spatial_layers >= self.MAX_SPATIAL_LAYERS:
+                continue
+            try:
+                spatial_renderer = self.spatial_renderers.acquire(spatial_layer.id)
+                if spatial_renderer is None:
+                    continue
+                retained_spatial_ids.add(spatial_layer.id)
+                spatial_settings = normalize_settings(
+                    "spatial_mesh", spatial_layer.generator_settings
+                )
+                spatial_texture = spatial_renderer.render(
+                    spatial_settings, width, height, time_seconds
+                )
+                if spatial_texture is not None:
+                    spatial_outputs[spatial_layer.id] = spatial_texture
+                    active_spatial_layers += 1
+                elif spatial_renderer.last_error:
+                    self.spatial_renderers.mark_failed(spatial_layer.id)
+                    retained_spatial_ids.discard(spatial_layer.id)
+                    _LOG.warning(
+                        "Spatial rendering disabled for layer %s: %s",
+                        spatial_layer.name,
+                        spatial_renderer.last_error,
+                    )
+            except Exception:
+                self.spatial_renderers.mark_failed(spatial_layer.id)
+                retained_spatial_ids.discard(spatial_layer.id)
+                _LOG.exception(
+                    "Spatial renderer unavailable for layer %s; using 2D fallback.",
+                    spatial_layer.name,
+                )
+        self.spatial_renderers.prune(retained_spatial_ids, seen_spatial_ids)
+
         current = 0
         for layer in ordered_layers:
             if not layer.visible or layer.opacity <= 0.0:
@@ -998,11 +1076,16 @@ class Compositor:
                 layer.source_type == "generator"
                 and layer.generator_type == "particle_system_2"
             )
-            layer_texture = (
-                particle_outputs.get(layer.id)
-                if is_particle_system
-                else self.source_textures.get(layer.source_id)
+            is_spatial_mesh = (
+                layer.source_type == "generator"
+                and layer.generator_type == "spatial_mesh"
             )
+            if is_particle_system:
+                layer_texture = particle_outputs.get(layer.id)
+            elif is_spatial_mesh:
+                layer_texture = spatial_outputs.get(layer.id) or self.source_textures.get(layer.source_id)
+            else:
+                layer_texture = self.source_textures.get(layer.source_id)
             if layer_texture is None and not is_particle_layer:
                 continue
 
@@ -1060,6 +1143,7 @@ class Compositor:
                 "text": 2,
                 "geometry": 3,
                 "particle_system_2": 4,
+                "spatial_mesh": 5,
             }.get(generator_kind, 0)
             self.composite_program["u_text_animation"].value = (
                 text_animation_code(animation) if generator_kind == "text" else 0
@@ -1115,16 +1199,24 @@ class Compositor:
                 "contrast": 7,
                 "saturation": 8,
                 "brightness": 9,
+                "halftone": 10,
+                "grain": 11,
+                "erosion": 12,
+                "displacement": 13,
             }
             active_stages = [stage for stage in layer_fx["stages"] if stage["enabled"]]
             stage_types = [stage_codes[stage["type"]] for stage in active_stages]
             stage_amounts = [float(stage["amount"]) for stage in active_stages]
+            stage_seeds = [int(stage.get("seed", 0)) for stage in active_stages]
             self.composite_program["u_fx_stage_count"].value = len(stage_types)
             self.composite_program["u_fx_stage_type"].value = tuple(
                 stage_types + [0] * (8 - len(stage_types))
             )
             self.composite_program["u_fx_stage_amount"].value = tuple(
                 stage_amounts + [0.0] * (8 - len(stage_amounts))
+            )
+            self.composite_program["u_fx_stage_seed"].value = tuple(
+                stage_seeds + [0] * (8 - len(stage_seeds))
             )
             self.composite_program["u_layer_fx_enabled"].value = int(
                 layer_fx["enabled"]
@@ -1196,6 +1288,7 @@ class Compositor:
     def release(self) -> None:
         self._release_targets()
         self.feedback_engine.release()
+        self.spatial_renderers.release()
         for system in self.particle_systems.values():
             system.release()
         self.particle_systems.clear()

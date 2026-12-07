@@ -32,7 +32,10 @@ jobs:
       - name: Check formatting and lint for M7 changes
         run: >-
           python -m ruff check
+          effects/layer_settings.py
           core/application.py
+          core/audio_capture.py
+          core/render_engine.py
           core/composition.py
           core/layer_manager.py
           core/performance_modifiers.py
@@ -45,6 +48,11 @@ jobs:
           core/performance_manager.py
           generators/catalog.py
           generators/rasterizer.py
+          generators/materials.py
+          rendering/compositor.py
+          rendering/feedback.py
+          rendering/signal_visuals.py
+          rendering/spatial.py
           generators/text_pools.py
           media/library.py
           ui/asset_library_panel.py

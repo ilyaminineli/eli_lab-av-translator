@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import time
+from uuid import uuid4
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -195,6 +196,7 @@ class LayerPanel(QWidget):
         self.fx_stage_remove = QPushButton("REMOVE")
         self.fx_stage_up = QPushButton("UP")
         self.fx_stage_down = QPushButton("DOWN")
+        self.fx_stage_seed = QPushButton("SET SEED")
         self.fx_stage_add.setToolTip("Add the selected effect stage")
         self.fx_stage_remove.setToolTip("Remove the selected effect stage")
         self.fx_stage_up.setToolTip(
@@ -202,6 +204,9 @@ class LayerPanel(QWidget):
         )
         self.fx_stage_down.setToolTip(
             "Move the selected effect stage later in the stack"
+        )
+        self.fx_stage_seed.setToolTip(
+            "Set the deterministic seed used by grain and displacement stages"
         )
         for index, button in enumerate(
             (
@@ -212,6 +217,7 @@ class LayerPanel(QWidget):
             )
         ):
             stage_actions.addWidget(button, index // 2, index % 2)
+        stage_actions.addWidget(self.fx_stage_seed, 2, 0, 1, 2)
         stage_actions.setColumnStretch(0, 1)
         stage_actions.setColumnStretch(1, 1)
         layer_fx_layout.addLayout(stage_actions)
@@ -309,6 +315,7 @@ class LayerPanel(QWidget):
         self.fx_stage_remove.clicked.connect(self._remove_fx_stage)
         self.fx_stage_up.clicked.connect(lambda: self._move_fx_stage(-1))
         self.fx_stage_down.clicked.connect(lambda: self._move_fx_stage(1))
+        self.fx_stage_seed.clicked.connect(self._edit_fx_stage_seed)
         self.fx_chain_save.clicked.connect(self._save_fx_chain)
         self.fx_chain_export.clicked.connect(self._export_fx_presets)
         self.fx_chain_import.clicked.connect(self._import_fx_presets)
@@ -897,7 +904,7 @@ class LayerPanel(QWidget):
         imported = self.application.composition.metadata.get("layer_fx_presets", {})
         known_names = (
             list(LY_EFFECT_PSETS)
-            + ["Xerox Stack", "Negative Print", "Signal Scan"]
+            + ["Xerox Stack", "Negative Print", "Signal Scan", "Riso Plate", "Worn Master"]
             + (list(imported) if isinstance(imported, dict) else [])
         )
         self.layer_fx_preset.clear()
@@ -915,7 +922,7 @@ class LayerPanel(QWidget):
             ):
                 self.layer_fx_preset.setCurrentText(name)
                 break
-        for name in ("Xerox Stack", "Negative Print", "Signal Scan"):
+        for name in ("Xerox Stack", "Negative Print", "Signal Scan", "Riso Plate", "Worn Master"):
             if apply_effect_chain_preset(name)["stages"] == values["stages"]:
                 self.layer_fx_preset.setCurrentText(name)
                 break
@@ -931,7 +938,8 @@ class LayerPanel(QWidget):
         self.fx_stage_list.clear()
         for stage in values["stages"]:
             title = EFFECT_STAGE_TYPES[stage["type"]]
-            item = QListWidgetItem(f'{title} · {stage["amount"]:.2f}')
+            seed_label = f' · SEED {int(stage.get("seed", 0))}' if stage["type"] in {"grain", "displacement"} else ""
+            item = QListWidgetItem(f'{title} · {stage["amount"]:.2f}{seed_label}')
             item.setData(Qt.ItemDataRole.UserRole, dict(stage))
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(
@@ -964,7 +972,8 @@ class LayerPanel(QWidget):
             return
         stage["amount"] = value
         item.setData(Qt.ItemDataRole.UserRole, stage)
-        item.setText(f'{EFFECT_STAGE_TYPES[stage["type"]]} · {value:.2f}')
+        seed_label = f' · SEED {int(stage.get("seed", 0))}' if stage["type"] in {"grain", "displacement"} else ""
+        item.setText(f'{EFFECT_STAGE_TYPES[stage["type"]]} · {value:.2f}{seed_label}')
         self._commit_fx_stages()
 
     def _add_fx_stage(self) -> None:
@@ -972,10 +981,45 @@ class LayerPanel(QWidget):
         amount = {"contrast": 0.0, "saturation": 0.0, "brightness": 0.5}.get(kind, 1.0)
         item = QListWidgetItem(f"{EFFECT_STAGE_TYPES[kind]} · {amount:.2f}")
         item.setData(
-            Qt.ItemDataRole.UserRole, {"type": kind, "amount": amount, "enabled": True}
+            Qt.ItemDataRole.UserRole,
+            {
+                "stage_id": uuid4().hex,
+                "type": kind,
+                "amount": amount,
+                "seed": 0,
+                "enabled": True,
+            },
         )
         item.setCheckState(Qt.CheckState.Checked)
         self.fx_stage_list.addItem(item)
+        self._commit_fx_stages()
+
+    def _edit_fx_stage_seed(self) -> None:
+        item = self.fx_stage_list.currentItem()
+        if item is None:
+            return
+        stage = dict(item.data(Qt.ItemDataRole.UserRole) or {})
+        if stage.get("type") not in {"grain", "displacement"}:
+            QMessageBox.information(
+                self, "Stage seed", "A seed is used by Grain and Displacement stages."
+            )
+            return
+        seed, accepted = QInputDialog.getInt(
+            self,
+            "Material stage seed",
+            "Unsigned 31-bit seed",
+            max(0, min(2**31 - 1, int(stage.get("seed", 0)))),
+            0,
+            2**31 - 1,
+            1,
+        )
+        if not accepted:
+            return
+        stage["seed"] = seed
+        item.setData(Qt.ItemDataRole.UserRole, stage)
+        item.setText(
+            f'{EFFECT_STAGE_TYPES[stage["type"]]} · {float(stage["amount"]):.2f} · SEED {seed}'
+        )
         self._commit_fx_stages()
 
     def _remove_fx_stage(self) -> None:
@@ -1044,6 +1088,16 @@ class LayerPanel(QWidget):
             "Signal Scan": [
                 {"type": "hue", "amount": 0.22, "enabled": True},
                 {"type": "scanlines", "amount": 0.7, "enabled": True},
+            ],
+            "Riso Plate": [
+                {"type": "monochrome", "amount": 0.82, "enabled": True, "stage_id": "plate-mono"},
+                {"type": "halftone", "amount": 0.72, "seed": 241, "enabled": True, "stage_id": "plate-screen"},
+                {"type": "grain", "amount": 0.18, "seed": 71, "enabled": True, "stage_id": "paper-grain"},
+            ],
+            "Worn Master": [
+                {"type": "erosion", "amount": 0.52, "seed": 19, "enabled": True, "stage_id": "edge-wear"},
+                {"type": "threshold", "amount": 0.66, "enabled": True, "stage_id": "ink-threshold"},
+                {"type": "grain", "amount": 0.28, "seed": 113, "enabled": True, "stage_id": "paper-noise"},
             ],
         }
         imported = self.application.composition.metadata.get("layer_fx_presets", {})
@@ -1134,7 +1188,7 @@ class LayerPanel(QWidget):
             values = normalize_layer_effects(
                 {"enabled": bool(stages), "stages": stages}
             )
-        elif name in {"Xerox Stack", "Negative Print", "Signal Scan"}:
+        elif name in {"Xerox Stack", "Negative Print", "Signal Scan", "Riso Plate", "Worn Master"}:
             values = apply_effect_chain_preset(name)
         else:
             values = apply_layer_effect_preset(name)
