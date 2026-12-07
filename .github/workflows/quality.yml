@@ -38,6 +38,8 @@ jobs:
           core/performance_modifiers.py
           core/performance_timeline.py
           core/visual_model.py
+          core/visual_operations.py
+          core/visual_audition.py
           core/visual_mutation_adapter.py
           core/automation.py
           core/generative_director.py
@@ -63,6 +65,7 @@ jobs:
           ui/performance_view.py
           ui/theme.py
           ui/transport_bar.py
+          ui/visual_grammar_panel.py
           main.py
           tests
           scripts/build_pyinstaller.py
