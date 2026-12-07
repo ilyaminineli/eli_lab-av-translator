@@ -387,7 +387,10 @@ class MusicEvent:
                 "Music event contains unknown fields: "
                 + ", ".join(sorted(str(key) for key in unknown))
             )
-        result = cls(**values)
+        try:
+            result = cls(**values)
+        except TypeError as exc:
+            raise ValueError("Music event is missing required fields or has invalid types.") from exc
         result.normalize()
         return result
 
@@ -395,12 +398,15 @@ class MusicEvent:
     def from_json(cls, raw: str) -> MusicEvent:
         if not isinstance(raw, str):
             raise ValueError("Music event OSC payload must be a JSON string.")
-        if len(raw.encode("utf-8")) > MAX_EVENT_JSON_BYTES:
-            raise ValueError("Music event OSC payload exceeds the 8 KiB limit.")
         try:
+            encoded = raw.encode("utf-8")
+            if len(encoded) > MAX_EVENT_JSON_BYTES:
+                raise ValueError("Music event OSC payload exceeds the 8 KiB limit.")
             value = json.loads(raw)
+        except ValueError:
+            raise
         except (json.JSONDecodeError, UnicodeError) as exc:
-            raise ValueError("Music event OSC payload is not valid JSON.") from exc
+            raise ValueError("Music event OSC payload is not valid UTF-8 JSON.") from exc
         return cls.from_dict(value)
 
 
@@ -504,7 +510,10 @@ class OfflineHypothesis:
                 "Offline hypothesis contains unknown fields: "
                 + ", ".join(sorted(str(key) for key in unknown))
             )
-        result = cls(**values)
+        try:
+            result = cls(**values)
+        except TypeError as exc:
+            raise ValueError("Offline hypothesis has invalid fields or types.") from exc
         result.normalize()
         return result
 
@@ -733,7 +742,10 @@ class MappingRule:
                 "Mapping rule contains unknown fields: "
                 + ", ".join(sorted(str(key) for key in unknown))
             )
-        result = cls(**values)
+        try:
+            result = cls(**values)
+        except TypeError as exc:
+            raise ValueError("Mapping rule is missing required fields or has invalid types.") from exc
         result.normalize()
         return result
 
@@ -812,25 +824,51 @@ class VisualScore:
             or self.schema_version > VISUAL_SCORE_SCHEMA_VERSION
         ):
             raise ValueError(f"Unsupported VisualScore schema: {self.schema_version}.")
-        self.name = str(self.name).strip()[:128] or "Untitled Visual Score"
-        if (
-            len(self.events) > MAX_SCORE_EVENTS
-            or len(self.mapping_rules) > MAX_MAPPING_RULES
-            or len(self.hypotheses) > MAX_HYPOTHESES
+        if not isinstance(self.name, str):
+            raise ValueError("VisualScore name must be a string.")
+        self.name = self.name.strip()[:128] or "Untitled Visual Score"
+        for key, collection, limit in (
+            ("events", self.events, MAX_SCORE_EVENTS),
+            ("mapping_rules", self.mapping_rules, MAX_MAPPING_RULES),
+            ("hypotheses", self.hypotheses, MAX_HYPOTHESES),
         ):
-            raise ValueError("VisualScore exceeds its bounded collection limits.")
-        self.events = [
-            item if isinstance(item, MusicEvent) else MusicEvent.from_dict(item)
-            for item in self.events
-        ]
-        self.mapping_rules = [
-            item if isinstance(item, MappingRule) else MappingRule.from_dict(item)
-            for item in self.mapping_rules
-        ]
-        self.hypotheses = [
-            item if isinstance(item, OfflineHypothesis) else OfflineHypothesis.from_dict(item)
-            for item in self.hypotheses
-        ]
+            if not isinstance(collection, list):
+                raise ValueError(f"VisualScore {key} must be a list.")
+            if len(collection) > limit:
+                raise ValueError(f"VisualScore {key} exceeds its collection limit.")
+
+        normalized_events: list[MusicEvent] = []
+        for item in self.events:
+            event = (
+                item
+                if isinstance(item, MusicEvent)
+                else MusicEvent.from_dict(item)
+            )
+            event.normalize()
+            normalized_events.append(event)
+        self.events = normalized_events
+
+        normalized_rules: list[MappingRule] = []
+        for item in self.mapping_rules:
+            rule = (
+                item
+                if isinstance(item, MappingRule)
+                else MappingRule.from_dict(item)
+            )
+            rule.normalize()
+            normalized_rules.append(rule)
+        self.mapping_rules = normalized_rules
+
+        normalized_hypotheses: list[OfflineHypothesis] = []
+        for item in self.hypotheses:
+            hypothesis = (
+                item
+                if isinstance(item, OfflineHypothesis)
+                else OfflineHypothesis.from_dict(item)
+            )
+            hypothesis.normalize()
+            normalized_hypotheses.append(hypothesis)
+        self.hypotheses = normalized_hypotheses
         event_identities = [
             (item.source_id, item.event_id)
             for item in self.events
@@ -859,6 +897,13 @@ class VisualScore:
     def from_dict(cls, values: object) -> VisualScore:
         if not isinstance(values, dict):
             raise ValueError("VisualScore must be an object.")
+        allowed = {"schema_version", "name", "events", "mapping_rules", "hypotheses"}
+        unknown = set(values).difference(allowed)
+        if unknown:
+            raise ValueError(
+                "VisualScore contains unknown fields: "
+                + ", ".join(sorted(str(key) for key in unknown))
+            )
         collections: dict[str, list[object]] = {}
         for key in ("events", "mapping_rules", "hypotheses"):
             value = values.get(key, [])
@@ -868,8 +913,11 @@ class VisualScore:
         version = values.get("schema_version", VISUAL_SCORE_SCHEMA_VERSION)
         if isinstance(version, bool) or not isinstance(version, int):
             raise ValueError("VisualScore schema_version must be an integer.")
+        name = values.get("name", "Untitled Visual Score")
+        if not isinstance(name, str):
+            raise ValueError("VisualScore name must be a string.")
         result = cls(
-            name=str(values.get("name", "Untitled Visual Score")),
+            name=name,
             events=collections["events"],
             mapping_rules=collections["mapping_rules"],
             hypotheses=collections["hypotheses"],
