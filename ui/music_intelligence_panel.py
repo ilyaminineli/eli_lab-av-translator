@@ -44,6 +44,10 @@ class MusicIntelligencePanel(QWidget):
         self.clock_label.setWordWrap(True)
         root.addWidget(self.clock_label)
 
+        self.rejection_label = QLabel("LAST REJECTION · none")
+        self.rejection_label.setWordWrap(True)
+        root.addWidget(self.rejection_label)
+
         split = QSplitter(Qt.Orientation.Vertical, self)
         self.event_list = QListWidget(split)
         self.event_list.setAlternatingRowColors(True)
@@ -237,6 +241,10 @@ class MusicIntelligencePanel(QWidget):
             f"{snapshot.get('event_count', 0)} EVENTS · "
             f"{snapshot.get('pending_hypothesis_count', 0)} PENDING · "
             f"{snapshot.get('mapping_rule_count', 0)} RULES"
+        )
+        last_error = str(snapshot.get("last_error", "") or "")
+        self.rejection_label.setText(
+            "LAST REJECTION · " + (last_error if last_error else "none")
         )
         event = snapshot.get("latest_event")
         if isinstance(event, dict):
