@@ -61,7 +61,7 @@ EVENT_TYPES = frozenset(
     }
 )
 MUSIC_CLOCK_DOMAINS = frozenset(
-    {"authored_music_bar_beat", "performance_monotonic", "audio_sample"}
+    {"authored_music_bar_beat", "performance_monotonic"}
 )
 AUDIO_CLOCK_DOMAINS = frozenset({"audio_sample", "performance_monotonic"})
 AUDIO_SOURCE_CLASSES = frozenset(
@@ -290,6 +290,13 @@ class MusicEvent:
             and self.musical_position is None
         ):
             raise ValueError("Authored music events require a musical bar/beat position.")
+        if (
+            self.clock_domain == "performance_monotonic"
+            and self.timestamp_monotonic is None
+        ):
+            raise ValueError(
+                "Performance-monotonic music events require a timestamp."
+            )
         if self.timestamp_monotonic is not None:
             self.timestamp_monotonic = _number(
                 self.timestamp_monotonic,
@@ -1330,6 +1337,12 @@ class MusicIntelligenceEngine:
             minimum=0.0,
             maximum=1e12,
         )
+        if (
+            item.clock_domain == "audio_sample"
+            and item.timestamp_monotonic is None
+        ):
+            self._reject(item.observation_id, "audio_sample_clock_has_no_monotonic_anchor")
+            return []
         if item.timestamp_monotonic is not None and item.timestamp_monotonic > stamp:
             self._reject(item.observation_id, "future_monotonic_timestamp")
             return []
