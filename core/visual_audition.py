@@ -4,10 +4,9 @@ import math
 from dataclasses import dataclass
 from uuid import uuid4
 
-from core.performance_timeline import MAX_TMLN_BR, PerformanceTimelineEvent
-from core.visual_grammar import VisualPattern
-from core.visual_model import VisualEvent
 from core.composition import Composition
+from core.performance_timeline import MAX_TMLN_BR, PerformanceTimelineEvent
+from core.visual_model import VisualEvent
 
 
 @dataclass(frozen=True)
