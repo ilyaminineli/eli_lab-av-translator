@@ -146,7 +146,18 @@ def build_visual_pattern_audition(
                         state["position"][1] + float(dy) * step.intensity,
                     )
                 if not all(-4.0 <= value <= 4.0 for value in next_position):
-                    raise ValueError("Translate audition coordinates must remain within [-4, 4].")
+                    raise ValueError(
+                        "Translate audition coordinates must remain within [-4, 4]."
+                    )
+                if any(
+                    abs(next_value - current_value) > 0.25
+                    for next_value, current_value in zip(
+                        next_position, state["position"], strict=True
+                    )
+                ):
+                    raise ValueError(
+                        "One-shot audition translation is limited to 0.25 per axis."
+                    )
                 state["position"] = next_position
                 payload["position"] = list(next_position)
                 event_type = "move"
@@ -165,6 +176,10 @@ def build_visual_pattern_audition(
                 next_rotation = state["rotation"] + delta * step.intensity
             if not -3600.0 <= next_rotation <= 3600.0:
                 raise ValueError("Rotate audition must remain within ±3600 degrees.")
+            if abs(next_rotation - state["rotation"]) > 180.0:
+                raise ValueError(
+                    "One-shot audition rotation is limited to 180 degrees."
+                )
             state["rotation"] = next_rotation
             payload["rotation"] = next_rotation
             event_type = "rotate"
