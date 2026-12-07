@@ -911,6 +911,18 @@ def test_visual_score_sections_and_motif_relationships_are_typed_and_source_awar
             )
         )
 
+    payload = score.to_dict()
+    payload["motif_relationships"].append(
+        MotifRelationship(
+            relationship_id="orphan-load",
+            music_motif_id="music-motif-C",
+            visual_motif_id="visual-motif-orphan",
+            section_id="not-in-score",
+        ).to_dict()
+    )
+    with pytest.raises(ValueError, match="reference unknown sections"):
+        VisualScore.from_dict(payload)
+
     with pytest.raises(ValueError, match="end must follow"):
         ScoreSection(
             section_id="reversed-section",
