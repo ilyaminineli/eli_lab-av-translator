@@ -54,10 +54,10 @@ def test_real_offscreen_composition_rerender_is_pixel_identical(tmp_path) -> Non
     surface = OffscreenSurfaceLease.create()
     try:
         first = render_composition_sequence(
-            composition, contract, surface.surface, tmp_path / "first"
+            composition, contract, surface, tmp_path / "first"
         )
         second = render_composition_sequence(
-            composition, contract, surface.surface, tmp_path / "second"
+            composition, contract, surface, tmp_path / "second"
         )
 
         assert first.complete
