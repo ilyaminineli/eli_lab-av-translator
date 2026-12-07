@@ -159,3 +159,35 @@ def test_stale_hold_expires_instead_of_recording_a_decision_for_old_state():
         session.commit(state)
     assert session.status == CandidateStatus.EXPIRED
     assert state.revision == snapshot.composition_revision + 1
+
+
+def test_decision_contains_stable_snapshot_intent_target_override_and_undo_provenance():
+    snapshot = _edge_snapshot(
+        objects=[
+            ObjectSnapshot("Anchor", 0.6, role="anchor", locked=True),
+            ObjectSnapshot(
+                "FragmentField",
+                0.8,
+                role="support",
+                manual_override_fields=frozenset({"rotation"}),
+            ),
+        ]
+    )
+    first = DetachedDirector().plan(snapshot).decision
+    second = DetachedDirector().plan(snapshot).decision
+
+    assert first == second
+    assert first.decision_id
+    assert first.snapshot_id == second.snapshot_id
+    assert first.intent_id == snapshot.intent.intent_id
+    assert first.intent_proposition == snapshot.intent.proposition
+    assert first.work_id == snapshot.work_id
+    assert first.track_id == snapshot.track_id
+    assert first.scene_id == snapshot.scene_id
+    assert first.object_ids == ("Anchor", "FragmentField")
+    assert "locked:Anchor" in first.override_state
+    assert "override:FragmentField.rotation" in first.override_state
+    assert first.target_object_ids == ("FragmentField",)
+    assert len(first.parameter_changes) == 1
+    assert first.undo_payload == first.parameter_changes
+    assert first.replay_fingerprint == second.replay_fingerprint
