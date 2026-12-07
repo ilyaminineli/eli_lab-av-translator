@@ -174,14 +174,18 @@ class PerformanceTimelineEvent:
         # deferred-validation boundary for other staged event types.
         if str(self.event_type).strip() == "visual_cue":
             payload = self.payload if isinstance(self.payload, dict) else {}
-            cue_id = _identifier(
-                payload.get("cue_id", ""),
-                "Visual cue ID",
-            )
-            score_id = _identifier(
-                payload.get("score_id", ""),
-                "Visual score ID",
-            )
+            raw_cue_id = str(payload.get("cue_id", "")).strip()
+            if not raw_cue_id:
+                raise ValueError(
+                    "Performance Timeline visual cue requires a cue ID."
+                )
+            raw_score_id = str(payload.get("score_id", "")).strip()
+            if not raw_score_id:
+                raise ValueError(
+                    "Performance Timeline visual cue requires a score ID."
+                )
+            cue_id = _identifier(raw_cue_id, "Visual cue ID")
+            score_id = _identifier(raw_score_id, "Visual score ID")
             self.payload = {"score_id": score_id, "cue_id": cue_id}
 
     def normalize(self) -> None:
