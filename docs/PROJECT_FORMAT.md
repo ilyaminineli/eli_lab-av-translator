@@ -142,7 +142,8 @@ The current project schema remains version 2 and performance-set format remains 
 - ordered `mapping_rules` with source class filters, target/action/mode, units/ranges, bounds, smoothing, latency, priority/conflict/seed policies and missing/stale behaviour;
 - `cues` with source and mapping IDs, source class, target, action, time basis, musical or monotonic position, confidence, priority, seed, intent and provenance;
 - `music_hypotheses` and `audio_hypotheses`, separate accepted-hypothesis collections, and a bounded rejected-hypothesis review log;
-- authored section and motif-relationship records.
+- versioned `ScoreSection` records with section function, start/end musical position, source class, confidence and provenance;
+- versioned `MotifRelationship` records linking a music-motif ID to a visual-motif ID with relationship type, optional position/section, source class, confidence, intent and provenance.
 
 Offline hypotheses retain `source_class=offline_analysis_hypothesis` even after acceptance; acceptance/rejection is separately recorded with reviewer provenance. Imported structured events remain imported and do not silently become authored composition facts. Live audio observations retain their own sample or monotonic clock domain and units.
 
