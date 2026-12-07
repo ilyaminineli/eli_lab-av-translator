@@ -344,6 +344,47 @@ def test_feature_novelty_provider_creates_reviewable_phrase_hypotheses_only() ->
     assert second[0].hypothesis_id == hypothesis.hypothesis_id
 
 
+def test_application_offline_analysis_api_publishes_reviewable_hypothesis_ids() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    provider = FeatureNoveltyHypothesisProvider(
+        window_size=3,
+        novelty_threshold=0.2,
+        minimum_interval_beats=0.0,
+    )
+    frames = []
+    for index in range(8):
+        value = 0.1 if index < 4 else 0.9
+        frames.append(
+            {
+                "musical_time": {
+                    "bar": (index // 4) + 1,
+                    "beat": (index % 4) + 1,
+                },
+                "features": {
+                    "audio.rms": value,
+                    "audio.onset": value,
+                },
+            }
+        )
+
+    observed: list[dict[str, object]] = []
+    app.events.subscribe(
+        "music.offline.analysis.completed",
+        lambda **payload: observed.append(payload),
+    )
+    identities = app.analyze_offline_music(
+        provider,
+        frames,
+        provenance={"analysis_id": "application-analysis"},
+    )
+    assert identities == [app.music_intelligence.score.hypotheses[0].hypothesis_id]
+    assert observed[-1]["provider_id"] == provider.provider_id
+    assert observed[-1]["hypothesis_ids"] == identities
+    assert app.music_intelligence.score.events == []
+
+
 def test_feature_novelty_provider_supports_performance_seconds_without_fabricating_bars() -> None:
     provider = FeatureNoveltyHypothesisProvider(
         window_size=3,
