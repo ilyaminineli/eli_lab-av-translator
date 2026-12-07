@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
@@ -80,6 +81,23 @@ def motif_mapping(
         allow_inferred=allow_inferred,
         minimum_confidence=minimum_confidence,
     )
+
+
+def test_versioned_json_schemas_track_python_dataclass_fields() -> None:
+    schema_dir = Path(__file__).parents[1] / "docs" / "schemas"
+    contracts = (
+        ("music-event-v1.schema.json", MusicEvent),
+        ("offline-hypothesis-v1.schema.json", OfflineHypothesis),
+        ("mapping-rule-v1.schema.json", MappingRule),
+        ("visual-score-v1.schema.json", VisualScore),
+    )
+    for file_name, model in contracts:
+        schema = json.loads((schema_dir / file_name).read_text(encoding="utf-8"))
+        assert schema["type"] == "object"
+        assert schema["additionalProperties"] is False
+        assert set(schema["properties"]) == {
+            item.name for item in fields(model)
+        }
 
 
 def test_music_event_requires_explicit_clock_and_bounded_confidence() -> None:
