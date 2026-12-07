@@ -182,9 +182,14 @@ class MusicEvent:
             raise ValueError(f"Unsupported music clock domain: {self.clock_domain!r}.")
         if not isinstance(self.accepted, bool):
             raise ValueError("Music event accepted state must be true or false.")
-        if self.source_class == "offline_inferred_hypothesis" and self.accepted is False:
-            # Unaccepted hypotheses are stored in OfflineHypothesis, not the live event stream.
-            pass
+        if self.source_class == "offline_inferred_hypothesis" and not self.accepted:
+            raise ValueError(
+                "Unaccepted offline hypotheses must remain outside the MusicEvent stream."
+            )
+        if self.event_kind == "transport_rewind" and self.clock_domain != "bar_beat":
+            raise ValueError("Transport rewind events must declare a bar_beat destination.")
+        if self.event_kind == "transport_resume" and self.clock_domain != "immediate":
+            raise ValueError("Transport resume must use the immediate clock.")
         if not isinstance(self.musical_time, dict):
             raise ValueError("Music event musical_time must be an object.")
         if self.clock_domain == "immediate":
@@ -874,7 +879,14 @@ class MusicIntelligenceService:
         *,
         received_at: float | None = None,
     ) -> MusicEvent:
-        item = next((value for value in self.score.hypotheses if value.hypothesis_id == hypothesis_id), None)
+        item = next(
+            (
+                value
+                for value in self.score.hypotheses
+                if value.hypothesis_id == hypothesis_id
+            ),
+            None,
+        )
         if item is None:
             raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
         existing = next(
