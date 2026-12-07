@@ -1,0 +1,77 @@
+# M7-C3 — Visual Score and Music Mapping
+
+## Purpose
+
+M7-C3 creates an explicit semantic bridge between musical structure, measured audio observations and visual intentions. It does not equate notes with colours, RMS with scene density or every onset with a cut.
+
+The authority order is preserved in every event and cue:
+
+1. Authored composition / SONATA / transport facts.
+2. Imported structured musical facts.
+3. Offline analysis hypotheses, only after explicit operator acceptance.
+4. Live audio observations.
+
+Performer intervention and hard safety limits remain higher-priority runtime constraints than mapped automation. Accepting an offline hypothesis does not change its source class: it remains marked as inferred and carries its reviewer/provenance record.
+
+## Data contracts
+
+Implemented in `core/music_intelligence.py`:
+
+- `MusicEvent` schema v1: stable event/source IDs, source class, event type, clock domain, optional authored musical position, monotonic timestamp, duration, entity/sequence, confidence, payload and provenance.
+- `AudioObservation` schema v1: stable observation/source IDs, source class, feature, audio or monotonic clock, sample index/rate where applicable, window/hop, raw and normalized values, units, confidence and provenance.
+- `MappingRule` schema v1: source filter, explicit target, action/mode, input/output units and ranges, curve, threshold/hysteresis, smoothing, update-rate/latency/staleness bounds, confidence, priority, conflict/seed policies, safety clamp and missing-data behaviour.
+- `VisualCue` schema v1: source and record IDs, mapping revision, target/action/mode, clock basis, musical or monotonic time, value/units, confidence, priority, seed, payload, provenance and intent.
+- `VisualScore` schema v1: ordered mapping rules and cues, music/audio hypotheses, accepted records, rejected review history, section records and motif relationships.
+
+All records validate bounded JSON-safe payloads, finite numeric values, stable IDs, explicit units and supported clock domains. The mapping engine bounds source history, cue count, mapping count, target fan-out and update rate. Duplicate source-record IDs are suppressed.
+
+## Clock and source semantics
+
+Authored and imported structured musical positions use `authored_music_bar_beat`. They are never converted to wall-clock seconds for persistence; therefore tempo changes do not rewrite their bar/beat positions. Offline hypotheses can carry an estimated musical position and confidence, but remain in their own source class until accepted. Acceptance is recorded with reviewer and review time, not silently promoted to authored truth.
+
+Live observations use `performance_monotonic` or `audio_sample`. Sample-clock observations require sample index and sample rate. Monotonic observations require a timestamp. Their freshness is checked against the mapping's maximum latency and stale-after policy. Mappings may ignore stale input, hold the last value, reset to a safe default or decay toward a safe value. Continuous mappings enforce a bounded update rate and can apply smoothing and hysteresis.
+
+The existing Performance Timeline is the only live bar/beat scheduler. A cue retains its exact authored beat (including fractional beat values) in the VisualScore. The current Performance Timeline has an integer-beat grid, so the live cue is placed at the next integer beat; the original beat position remains in the cue payload. No independent clock or secondary scheduler is introduced.
+
+## Mapping and conflict rules
+
+A mapping must declare a source type/key and a visual target/action. Visual targets are not guessed from similar names or generator settings. A mapping may restrict source classes, entity IDs and target objects. Conflicting rules resolve deterministically by priority and mapping ID; explicit `allow_parallel` is required for multiple rules to act on the same target/action, while `reject` suppresses that conflict group.
+
+Deterministic seeds are derived from the score, mapping and source-record identity, or use an explicitly authored fixed seed. Input/output units and ranges are explicit. Audio features are clamped and normalized only through their declared ranges; a mapping cannot reinterpret an audio observation as an authored musical event.
+
+## Application workflow
+
+Open the **VISUAL SCORE** dock.
+
+- Add mapping rules for music events, audio observations or performer events.
+- Inspect mapping rules and the generated cue history, including each cue's source class, time basis, confidence and provenance.
+- Inspect offline music/audio hypotheses before changing project state.
+- Accept or reject each hypothesis explicitly. Acceptance records the reviewer and preserves the inferred source class.
+- Authored bar/beat cues enter the existing Performance Timeline and execute through the Application's existing layer mutation boundary.
+- Live audio observations are mapped at their observation callback and applied synchronously through the same mutation adapter. No second scheduler or wall-clock transport is created.
+- Layer locks and the current manual-override window suppress mapped changes. Unsupported actions are reported rather than guessed.
+
+The first live execution adapter supports reveal, conceal, fade, move and rotate on a single explicit VisualObject. Pattern-audition cues can schedule the existing VisualPattern audition builder. Motif-return cues use the existing lineage-preserving operation engine. Scene-selection and arbitrary macro actions remain explicit unsupported adapters until their conflicts/resource/safety policies are implemented.
+
+## Persistence
+
+`Composition.visual_score` is an additive field in the shared Composition serializer. Project schema version 2 and performance-set version 1 remain unchanged. Mapping rules, cues, accepted/unaccepted/rejected hypotheses, provenance, section records and motif relationships therefore persist through .eliav projects, .eliset sets and embedded scene snapshots.
+
+Runtime deduplication history, monotonic clocks, smoothing state, hysteresis state, audio capture buffers and device handles are not persisted. On project/session restore, the mapping engine is rebound to the restored Composition-owned VisualScore and recreates its runtime state.
+
+## Acceptance
+
+The C3 unit and Application integration tests cover:
+
+- authored motif-entry mapping to the expected VisualPattern cue with exact source/time/provenance;
+- source-class priority, deterministic conflict resolution and duplicate-event suppression;
+- unaccepted offline hypotheses remaining reviewable and unmapped until accepted;
+- acceptance/rejection provenance without changing the original inferred source class;
+- audio feature unit/range conversion, confidence, update rate, latency/staleness and missing-data fallback;
+- tempo-independent authored bar/beat positions and Performance Timeline rewind/replay;
+- project, performance-set and embedded-scene VisualScore persistence;
+- Application dispatch of authored cues through the existing Performance Timeline;
+- synchronous audio-observation mapping through the shared layer mutation adapter;
+- lock/manual-override protection and pattern audition scheduling through the existing timeline.
+
+Windows Quality is the software acceptance gate. Hardware audio-device tests, live SONATA rehearsal and physical projector validation remain part of M7-H / artistic QA. No cloud service or heavyweight offline analysis is required for live operation.
