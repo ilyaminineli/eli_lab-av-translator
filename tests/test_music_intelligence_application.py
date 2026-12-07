@@ -1,12 +1,11 @@
 from __future__ import annotations
 
+import time
 from collections import deque
-
-from types import SimpleNamespace
 from threading import Lock, Thread, get_ident
+from types import SimpleNamespace
 
 import pytest
-import time
 
 from core.application import Application
 from core.composition import Composition, Layer
