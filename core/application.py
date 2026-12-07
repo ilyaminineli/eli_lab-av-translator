@@ -1268,6 +1268,60 @@ class Application:
             )
         return cues
 
+    def submit_audio_feature_snapshot(
+        self,
+        features: dict[str, object],
+        *,
+        source_id: str = "system_loopback",
+        timestamp_monotonic: float | None = None,
+        sequence: int | str | None = None,
+        normalized_values: dict[str, float] | None = None,
+        units: dict[str, str] | None = None,
+        confidences: dict[str, float] | None = None,
+        window_seconds: float = 0.05,
+        hop_seconds: float = 0.025,
+    ) -> list[VisualCue]:
+        """Adapt one existing audio-analyser callback into bounded feature observations."""
+        if not isinstance(features, dict):
+            raise TypeError("Audio feature snapshot must be an object.")
+        stamp = time.monotonic() if timestamp_monotonic is None else float(timestamp_monotonic)
+        source = str(source_id).strip()
+        if not source:
+            raise ValueError("Audio feature snapshot source ID cannot be empty.")
+        selected_sequence = str(sequence) if sequence is not None else uuid4().hex
+        normalized = dict(normalized_values or {})
+        selected_units = dict(units or {})
+        selected_confidences = dict(confidences or {})
+        cues: list[VisualCue] = []
+        for feature, raw_value in sorted(features.items()):
+            selected_feature = str(feature).strip()
+            observation = AudioObservation(
+                observation_id=f"{source}:{selected_sequence}:{selected_feature}"[:128],
+                source_id=source,
+                source_class="live_audio_observation",
+                feature=selected_feature,
+                clock_domain="performance_monotonic",
+                timestamp_monotonic=stamp,
+                window_seconds=window_seconds,
+                hop_seconds=hop_seconds,
+                value=float(raw_value),
+                units=str(selected_units.get(selected_feature, "normalized")),
+                normalized_value=normalized.get(selected_feature),
+                confidence=float(selected_confidences.get(selected_feature, 1.0)),
+                accepted=True,
+                provenance={
+                    "adapter": "application.submit_audio_feature_snapshot",
+                    "sequence": selected_sequence,
+                },
+            )
+            cues.extend(
+                self.submit_audio_observation(
+                    observation,
+                    now_monotonic=stamp,
+                )
+            )
+        return cues
+
     def accept_music_hypothesis(
         self,
         event_id: str,
