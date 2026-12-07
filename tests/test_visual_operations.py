@@ -8,7 +8,13 @@ from core.composition import Composition, Layer
 from core.layer_manager import LayerManager
 from core.performance_environment import PerformanceScene, PerformanceSetStore
 from core.project_manager import ProjectManager
-from core.visual_model import VisualEvent, VisualIdentity, VisualMotif, VisualObject
+from core.visual_model import (
+    VisualEvent,
+    VisualIdentity,
+    VisualLineage,
+    VisualMotif,
+    VisualObject,
+)
 from core.visual_operations import VisualCompositionOperations
 from core.visual_variation import VisualVariationRule
 
@@ -401,3 +407,51 @@ def test_operation_lineage_and_variation_persist_through_project_set_and_embedde
     scene_object = scene_composition.get_visual_object(object_id)
     assert scene_object.lineage.variation_seed == result.variation.seed
     assert scene_object.lineage.transformation == "motif_return"
+
+
+def test_legacy_lineage_payload_defaults_additive_operation_fields():
+    restored = VisualLineage.from_dict(
+        {
+            "parent_object_id": None,
+            "motif_id": "historical-motif",
+            "origin": "legacy_import",
+            "source_object_ids": [],
+        }
+    )
+    assert restored.motif_id == "historical-motif"
+    assert restored.operation_id is None
+    assert restored.transformation is None
+    assert restored.variation_id is None
+    assert restored.variation_seed is None
+    assert restored.variation_values == {}
+
+
+def test_commit_rejects_source_removed_after_candidate_staging():
+    composition, source, _ = _composition_with_anchor()
+    manager = LayerManager(composition)
+    source_object = composition.visual_object_for_layer(source.id)
+    expected = {source.id: (source_object.object_id, source_object.revision)}
+    composition.remove_layer(source.id)
+
+    candidate = Layer(id="candidate-layer", visual_object_id="candidate-object")
+    candidate_object = VisualObject.from_layer(candidate)
+    with pytest.raises(KeyError, match="removed before commit"):
+        manager.create_layers_atomic(
+            [candidate],
+            [candidate_object],
+            source_expectations=expected,
+        )
+    assert composition.get_layer("candidate-layer") is None
+
+
+def test_motif_return_rejects_unresolved_source_object_layer_association():
+    composition, _, motif = _composition_with_anchor()
+    source_object = composition.get_visual_object("anchor-object")
+    source_object.layer_id = "deleted-layer"
+
+    with pytest.raises(RuntimeError, match="no longer has a Layer"):
+        _operations(composition).motif_return(
+            motif.motif_id,
+            source_object.object_id,
+            Layer(),
+        )
