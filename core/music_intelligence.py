@@ -545,6 +545,24 @@ class MappingRule:
             selected = _source_class(value)
             if selected not in normalized_classes:
                 normalized_classes.append(selected)
+        allowed_source_classes = {
+            "music_event": {
+                "authored",
+                "imported_structured",
+                "offline_analysis_hypothesis",
+            },
+            "performer_event": {"performer"},
+            "audio_observation": {
+                "live_audio_observation",
+                "offline_analysis_hypothesis",
+            },
+        }[self.source_type]
+        unsupported_classes = set(normalized_classes) - allowed_source_classes
+        if unsupported_classes:
+            raise ValueError(
+                "Mapping source classes are incompatible with source type: "
+                + ", ".join(sorted(unsupported_classes))
+            )
         self.source_classes = normalized_classes
         self.source_entity_id = _identifier(
             self.source_entity_id,
@@ -573,6 +591,21 @@ class MappingRule:
         self.action = str(self.action).strip()
         if self.action not in MAPPING_ACTIONS:
             raise ValueError(f"Unsupported mapping action: {self.action!r}.")
+        expected_target = {
+            "pattern_audition": "visual_pattern",
+            "motif_return": "visual_motif",
+            "scene_select": "scene",
+            "macro_set": "macro",
+            "reveal": "visual_object",
+            "conceal": "visual_object",
+            "fade": "visual_object",
+            "move": "visual_object",
+            "rotate": "visual_object",
+        }.get(self.action)
+        if expected_target is not None and self.target_type != expected_target:
+            raise ValueError(
+                f"Mapping action {self.action!r} requires target type {expected_target!r}."
+            )
         self.mode = str(self.mode).strip()
         if self.mode not in MAPPING_MODES:
             raise ValueError(f"Unsupported mapping mode: {self.mode!r}.")
@@ -651,6 +684,14 @@ class MappingRule:
             self.target_payload,
             "Mapping target payload",
         )
+        if self.mode == "categorical":
+            category_map = self.target_payload.get("category_map")
+            if not isinstance(category_map, dict) or not category_map:
+                raise ValueError("Categorical mappings require a non-empty category_map.")
+        if self.mode == "stochastic":
+            choices = self.target_payload.get("choices")
+            if not isinstance(choices, list) or not 2 <= len(choices) <= 32:
+                raise ValueError("Stochastic mappings require 2–32 authored choices.")
         self.intent = str(self.intent).strip()
         if len(self.intent) > 512:
             raise ValueError("Mapping intent must be at most 512 characters.")
