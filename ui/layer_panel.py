@@ -197,6 +197,9 @@ class LayerPanel(QWidget):
         self.fx_stage_up = QPushButton("UP")
         self.fx_stage_down = QPushButton("DOWN")
         self.fx_stage_seed = QPushButton("SET SEED")
+        self.fx_stage_temporal = QPushButton("SET ROUTE")
+        self.fx_stage_freeze = QPushButton("FREEZE / RESUME")
+        self.fx_history_reset = QPushButton("RESET HISTORY")
         self.fx_stage_add.setToolTip("Add the selected effect stage")
         self.fx_stage_remove.setToolTip("Remove the selected effect stage")
         self.fx_stage_up.setToolTip(
@@ -208,6 +211,15 @@ class LayerPanel(QWidget):
         self.fx_stage_seed.setToolTip(
             "Set the deterministic seed used by grain and displacement stages"
         )
+        self.fx_stage_temporal.setToolTip(
+            "Set the Layer echo/stutter delay and decay"
+        )
+        self.fx_stage_freeze.setToolTip(
+            "Freeze or resume this Layer's temporal history capture"
+        )
+        self.fx_history_reset.setToolTip(
+            "Clear this Layer's preview and projector temporal history"
+        )
         for index, button in enumerate(
             (
                 self.fx_stage_add,
@@ -218,6 +230,9 @@ class LayerPanel(QWidget):
         ):
             stage_actions.addWidget(button, index // 2, index % 2)
         stage_actions.addWidget(self.fx_stage_seed, 2, 0, 1, 2)
+        stage_actions.addWidget(self.fx_stage_temporal, 3, 0)
+        stage_actions.addWidget(self.fx_stage_freeze, 3, 1)
+        stage_actions.addWidget(self.fx_history_reset, 4, 0, 1, 2)
         stage_actions.setColumnStretch(0, 1)
         stage_actions.setColumnStretch(1, 1)
         layer_fx_layout.addLayout(stage_actions)
@@ -316,6 +331,9 @@ class LayerPanel(QWidget):
         self.fx_stage_up.clicked.connect(lambda: self._move_fx_stage(-1))
         self.fx_stage_down.clicked.connect(lambda: self._move_fx_stage(1))
         self.fx_stage_seed.clicked.connect(self._edit_fx_stage_seed)
+        self.fx_stage_temporal.clicked.connect(self._edit_temporal_stage)
+        self.fx_stage_freeze.clicked.connect(self._toggle_temporal_freeze)
+        self.fx_history_reset.clicked.connect(self._reset_layer_history)
         self.fx_chain_save.clicked.connect(self._save_fx_chain)
         self.fx_chain_export.clicked.connect(self._export_fx_presets)
         self.fx_chain_import.clicked.connect(self._import_fx_presets)
@@ -887,6 +905,21 @@ class LayerPanel(QWidget):
             meter.setValue(round(max(0.0, min(1.0, value or 0.0)) * 100))
             meter.setFormat(f"LIVE {value:.2f}" if value is not None else "IDLE")
 
+    @staticmethod
+    def _fx_stage_label(stage: dict[str, object]) -> str:
+        title = EFFECT_STAGE_TYPES[str(stage["type"])]
+        label = f'{title} · {float(stage.get("amount", 1.0)):.2f}'
+        if stage["type"] in {"grain", "displacement"}:
+            label += f' · SEED {int(stage.get("seed", 0))}'
+        elif stage["type"] in {"echo", "stutter"}:
+            label += (
+                f' · DELAY {int(stage.get("delay_frames", 1))}'
+                f' · DECAY {float(stage.get("decay", 0.82)):.2f}'
+            )
+            if bool(stage.get("freeze", False)):
+                label += " · FROZEN"
+        return label
+
     def _load_layer_effects(self, layer) -> None:
         values = normalize_layer_effects(layer.layer_effects)
         self.layer_fx_enabled.blockSignals(True)
@@ -937,13 +970,7 @@ class LayerPanel(QWidget):
         self.layer_fx_preset.blockSignals(False)
         self.fx_stage_list.clear()
         for stage in values["stages"]:
-            title = EFFECT_STAGE_TYPES[stage["type"]]
-            seed_label = (
-                f' · SEED {int(stage.get("seed", 0))}'
-                if stage["type"] in {"grain", "displacement"}
-                else ""
-            )
-            item = QListWidgetItem(f'{title} · {stage["amount"]:.2f}{seed_label}')
+            item = QListWidgetItem(self._fx_stage_label(stage))
             item.setData(Qt.ItemDataRole.UserRole, dict(stage))
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(
@@ -976,28 +1003,25 @@ class LayerPanel(QWidget):
             return
         stage["amount"] = value
         item.setData(Qt.ItemDataRole.UserRole, stage)
-        seed_label = (
-            f' · SEED {int(stage.get("seed", 0))}'
-            if stage["type"] in {"grain", "displacement"}
-            else ""
-        )
-        item.setText(f'{EFFECT_STAGE_TYPES[stage["type"]]} · {value:.2f}{seed_label}')
+        item.setText(self._fx_stage_label(stage))
         self._commit_fx_stages()
 
     def _add_fx_stage(self) -> None:
         kind = self.fx_stage_type.currentData()
         amount = {"contrast": 0.0, "saturation": 0.0, "brightness": 0.5}.get(kind, 1.0)
-        item = QListWidgetItem(f"{EFFECT_STAGE_TYPES[kind]} · {amount:.2f}")
-        item.setData(
-            Qt.ItemDataRole.UserRole,
-            {
-                "stage_id": uuid4().hex,
-                "type": kind,
-                "amount": amount,
-                "seed": 0,
-                "enabled": True,
-            },
-        )
+        stage = {
+            "stage_id": uuid4().hex,
+            "type": kind,
+            "amount": amount,
+            "seed": 0,
+            "enabled": True,
+        }
+        if kind in {"echo", "stutter"}:
+            stage.update(
+                {"delay_frames": 1, "decay": 0.82, "freeze": False}
+            )
+        item = QListWidgetItem(self._fx_stage_label(stage))
+        item.setData(Qt.ItemDataRole.UserRole, stage)
         item.setCheckState(Qt.CheckState.Checked)
         self.fx_stage_list.addItem(item)
         self._commit_fx_stages()
@@ -1025,10 +1049,73 @@ class LayerPanel(QWidget):
             return
         stage["seed"] = seed
         item.setData(Qt.ItemDataRole.UserRole, stage)
-        item.setText(
-            f'{EFFECT_STAGE_TYPES[stage["type"]]} · {float(stage["amount"]):.2f} · SEED {seed}'
-        )
+        item.setText(self._fx_stage_label(stage))
         self._commit_fx_stages()
+
+    def _edit_temporal_stage(self) -> None:
+        item = self.fx_stage_list.currentItem()
+        if item is None:
+            return
+        stage = dict(item.data(Qt.ItemDataRole.UserRole) or {})
+        if stage.get("type") not in {"echo", "stutter"}:
+            QMessageBox.information(
+                self, "Temporal route", "Select a Layer Echo or Layer Stutter stage."
+            )
+            return
+        delay, accepted = QInputDialog.getInt(
+            self,
+            "Layer temporal delay",
+            "Prior frames",
+            int(stage.get("delay_frames", 1)),
+            1,
+            5,
+            1,
+        )
+        if not accepted:
+            return
+        decay, accepted = QInputDialog.getDouble(
+            self,
+            "Layer temporal decay",
+            "Echo decay",
+            float(stage.get("decay", 0.82)),
+            0.0,
+            1.0,
+            2,
+        )
+        if not accepted:
+            return
+        stage["delay_frames"] = delay
+        stage["decay"] = decay
+        item.setData(Qt.ItemDataRole.UserRole, stage)
+        item.setText(self._fx_stage_label(stage))
+        self._commit_fx_stages()
+
+    def _toggle_temporal_freeze(self) -> None:
+        item = self.fx_stage_list.currentItem()
+        if item is None:
+            return
+        stage = dict(item.data(Qt.ItemDataRole.UserRole) or {})
+        if stage.get("type") not in {"echo", "stutter"}:
+            QMessageBox.information(
+                self, "Freeze Layer history", "Select a Layer Echo or Layer Stutter stage."
+            )
+            return
+        stage["freeze"] = not bool(stage.get("freeze", False))
+        item.setData(Qt.ItemDataRole.UserRole, stage)
+        item.setText(self._fx_stage_label(stage))
+        self._commit_fx_stages()
+
+    def _reset_layer_history(self) -> None:
+        layer = self._selected_layer()
+        if layer is None:
+            return
+        values = normalize_layer_effects(layer.layer_effects)
+        generation = min(
+            2**31 - 1, int(values.get("history_reset_generation", 0)) + 1
+        )
+        self._update_selected_layer_effects(
+            {"history_reset_generation": generation}
+        )
 
     def _remove_fx_stage(self) -> None:
         row = self.fx_stage_list.currentRow()
