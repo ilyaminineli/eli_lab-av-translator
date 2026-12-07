@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "description": "Reusable M7-C3 semantic event contract examples. The two duplicate entries intentionally share source_id/event_id.",
+  "events": [
+    {
+      "schema_version": 1,
+      "event_id": "fixture-section-intro",
+      "source_id": "fixture-sonata",
+      "source_class": "authored_fact",
+      "event_kind": "section_enter",
+      "payload": {
+        "section_id": "intro"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 1,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "m7-c3"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "per_pass"
+    },
+    {
+      "schema_version": 1,
+      "event_id": "fixture-phrase-a",
+      "source_id": "fixture-sonata",
+      "source_class": "authored_fact",
+      "event_kind": "phrase_enter",
+      "payload": {
+        "phrase_id": "phrase-a"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 2,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "m7-c3"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "per_pass"
+    },
+    {
+      "schema_version": 1,
+      "event_id": "fixture-motif-alpha",
+      "source_id": "fixture-sonata",
+      "source_class": "authored_fact",
+      "event_kind": "motif_enter",
+      "payload": {
+        "motif_id": "motif-alpha"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 3,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "m7-c3"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "per_pass"
+    },
+    {
+      "schema_version": 1,
+      "event_id": "fixture-pattern-metal",
+      "source_id": "fixture-sonata",
+      "source_class": "imported_structured_fact",
+      "event_kind": "pattern_enter",
+      "payload": {
+        "pattern_id": "metal-pattern"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 4,
+        "beat": 1
+      },
+      "confidence": 0.98,
+      "provenance": {
+        "fixture": "m7-c3",
+        "importer": "fixture-sequencer"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "per_pass"
+    },
+    {
+      "schema_version": 1,
+      "event_id": "fixture-tempo-120",
+      "source_id": "fixture-sonata",
+      "source_class": "authored_fact",
+      "event_kind": "tempo_change",
+      "payload": {
+        "bpm": 120
+      },
+      "clock_domain": "immediate",
+      "confidence": 1,
+      "provenance": {
+        "fixture": "m7-c3"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "per_pass"
+    },
+    {
+      "schema_version": 1,
+      "event_id": "fixture-pause",
+      "source_id": "fixture-performer",
+      "source_class": "performer_action",
+      "event_kind": "transport_pause",
+      "payload": {},
+      "clock_domain": "immediate",
+      "confidence": 1,
+      "provenance": {
+        "fixture": "m7-c3"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "never"
+    },
+    {
+      "schema_version": 1,
+      "event_id": "fixture-rewind",
+      "source_id": "fixture-performer",
+      "source_class": "performer_action",
+      "event_kind": "transport_rewind",
+      "payload": {},
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 8,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "m7-c3"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "never"
+    },
+    {
+      "schema_version": 1,
+      "event_id": "fixture-duplicate",
+      "source_id": "fixture-sonata",
+      "source_class": "authored_fact",
+      "event_kind": "motif_enter",
+      "payload": {
+        "motif_id": "motif-alpha"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 9,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "duplicate-first"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "per_pass"
+    },
+    {
+      "schema_version": 1,
+      "event_id": "fixture-duplicate",
+      "source_id": "fixture-sonata",
+      "source_class": "authored_fact",
+      "event_kind": "motif_enter",
+      "payload": {
+        "motif_id": "motif-beta"
+      },
+      "clock_domain": "bar_beat",
+      "musical_time": {
+        "bar": 10,
+        "beat": 1
+      },
+      "confidence": 1,
+      "provenance": {
+        "fixture": "duplicate-second"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "per_pass"
+    },
+    {
+      "schema_version": 1,
+      "event_id": "fixture-stale",
+      "source_id": "fixture-sonata",
+      "source_class": "authored_fact",
+      "event_kind": "section_enter",
+      "payload": {
+        "section_id": "stale-section"
+      },
+      "clock_domain": "immediate",
+      "freshness_seconds": 0.25,
+      "confidence": 1,
+      "provenance": {
+        "fixture": "m7-c3-stale"
+      },
+      "duplicate_policy": "reject",
+      "replay_policy": "never"
+    }
+  ]
+}
