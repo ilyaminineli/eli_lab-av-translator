@@ -392,3 +392,12 @@ This is not a production schema decision and does not import or adapt the curren
 
 
 The renderer-independent snapshot also contains a provisional `VisualMemoryContext`: stable work/track/phrase keys, bounded recent entry/decision references and per-horizon capacities. It is a read-only summary of memory references, not the mutable VisualMemory store, and must be captured against the same decision snapshot.
+
+
+## 18. CI and post-gate rehearsal status
+
+A Windows Quality run on an earlier C4 branch revision compiled and Ruff-checked successfully, then reported 127 passed and one failed in `tests/test_visual_variation.py`. The failing assertion expects a different error-message substring from the unchanged base implementation; the test and implementation Git blob SHAs are identical on main and C4. This base failure was deliberately not patched from the gated C4 branch. The later VisualMemoryContext/test additions and final acceptance rehearsal document were not included in that run, so there is no passing current-head Windows Quality result yet.
+
+The C3 current-head workflow failed Ruff on an import-order error in `tests/test_music_intelligence.py`; tests were skipped. C1's current-head Quality run succeeded, but its target-hardware/venue safety review remains open. C2 still has no accepted contract.
+
+The full Anchor/FragmentField acceptance rehearsal and evidence bundle are specified in `docs/M7_C4_ACCEPTANCE_REHEARSAL.md`. It is a plan for use only after prerequisite acceptance, not permission to integrate or execute the production director now.
