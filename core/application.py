@@ -1095,6 +1095,117 @@ class Application:
         )
         return event_id
 
+    def add_performance_timeline_events(
+        self,
+        events: list[PerformanceTimelineEvent | dict[str, object]],
+    ) -> list[str]:
+        """Atomically add a related set of authored visual-score events."""
+        event_ids = self.performance_timeline.add_events_atomic(events)
+        self.events.publish(
+            "performance.timeline.updated",
+            action="audition_added",
+            event_ids=event_ids,
+        )
+        return event_ids
+
+    def cancel_visual_pattern_audition(self, audition_id: str) -> dict[str, int]:
+        """Cancel future cues and safely restore layers changed only by this audition.
+
+        Restoration is conditional: locked layers and layers whose current values
+        no longer match the audition's last applied values are left untouched.
+        This protects later operator edits from being overwritten by cancellation.
+        """
+        selected_id = str(audition_id).strip()
+        if not selected_id or len(selected_id) > 128:
+            raise ValueError("Visual audition ID must contain 1–128 characters.")
+
+        removed = 0
+        for timeline_event in self.performance_timeline.list_events():
+            if timeline_event.event_type != "visual_event":
+                continue
+            raw = timeline_event.payload.get("event", {})
+            event_payload = raw.get("payload", {}) if isinstance(raw, dict) else {}
+            if (
+                isinstance(event_payload, dict)
+                and str(event_payload.get("audition_id", "")) == selected_id
+            ):
+                removed += int(
+                    self.performance_timeline.remove_event(timeline_event.event_id)
+                )
+
+        auditions = self.composition.metadata.get("visual_auditions", {})
+        record = auditions.pop(selected_id, {}) if isinstance(auditions, dict) else {}
+        targets = record.get("targets", {}) if isinstance(record, dict) else {}
+        restored = 0
+        skipped = 0
+        if isinstance(targets, dict):
+            for object_id, state in targets.items():
+                if not isinstance(state, dict):
+                    skipped += 1
+                    continue
+                visual_object = self.composition.get_visual_object(str(object_id))
+                layer = (
+                    self.composition.get_layer(visual_object.layer_id)
+                    if visual_object is not None
+                    else None
+                )
+                baseline = state.get("baseline", {})
+                expected = state.get("expected", {})
+                if (
+                    layer is None
+                    or layer.locked
+                    or not isinstance(baseline, dict)
+                    or not isinstance(expected, dict)
+                    or not expected
+                    or not self._visual_audition_values_match(layer, expected)
+                ):
+                    skipped += 1
+                    continue
+                try:
+                    self.layer_manager.update_layer(
+                        layer.id,
+                        operation="visual_audition_restore",
+                        **baseline,
+                    )
+                except (AttributeError, PermissionError, TypeError, ValueError):
+                    skipped += 1
+                else:
+                    restored += 1
+
+        if isinstance(auditions, dict) and not auditions:
+            self.composition.metadata.pop("visual_auditions", None)
+        self.events.publish(
+            "performance.timeline.updated",
+            action="audition_cancelled",
+            audition_id=selected_id,
+            removed_events=removed,
+            restored_layers=restored,
+            skipped_layers=skipped,
+        )
+        return {
+            "removed_events": removed,
+            "restored_layers": restored,
+            "skipped_layers": skipped,
+        }
+
+    @staticmethod
+    def _visual_audition_values_match(layer: Layer, expected: dict[str, object]) -> bool:
+        for field_name, raw_expected in expected.items():
+            if field_name not in {"position", "rotation", "opacity", "visible"}:
+                return False
+            current = getattr(layer, field_name)
+            target = (
+                tuple(raw_expected)
+                if field_name == "position" and isinstance(raw_expected, list)
+                else raw_expected
+            )
+            if isinstance(current, float) and isinstance(target, (int, float)):
+                if not math.isclose(current, float(target), rel_tol=1e-7, abs_tol=1e-7):
+                    return False
+            elif current != target:
+                return False
+        return True
+
     def update_performance_timeline_event(
         self,
         event_id: str,
@@ -1263,6 +1374,10 @@ class Application:
             return False, "visual event requires an explicit object target"
 
         payload = visual_event.payload
+        if visual_event.event_type in {"hold", "freeze"}:
+            # A hold is an authored stillness cue. It deliberately performs no
+            # renderer freeze until a layer-local freeze contract exists.
+            return True, f"HOLD · intentional no-op for {target.layer_id}"
         if visual_event.event_type == "reveal":
             changes = {"visible": True}
         elif visual_event.event_type == "conceal":
@@ -1291,13 +1406,57 @@ class Application:
         else:
             return False, f"event type {visual_event.event_type!r} is not yet executable"
         try:
-            self.layer_manager.update_layer(
+            updated = self.layer_manager.update_layer(
                 target.layer_id,
                 operation="transform",
                 **changes,
             )
         except (AttributeError, PermissionError, TypeError, ValueError) as exc:
             return False, str(exc)
+
+        audition_id = str(payload.get("audition_id", "")).strip()
+        if audition_id:
+            auditions = self.composition.metadata.setdefault("visual_auditions", {})
+            if not isinstance(auditions, dict):
+                auditions = {}
+                self.composition.metadata["visual_auditions"] = auditions
+            record = auditions.setdefault(
+                audition_id,
+                {
+                    "pattern_id": str(payload.get("pattern_id", "")),
+                    "targets": {},
+                },
+            )
+            if not isinstance(record, dict):
+                record = {"pattern_id": str(payload.get("pattern_id", "")), "targets": {}}
+                auditions[audition_id] = record
+            targets = record.setdefault("targets", {})
+            if not isinstance(targets, dict):
+                targets = {}
+                record["targets"] = targets
+            state = targets.setdefault(
+                target.object_id,
+                {"layer_id": target.layer_id, "baseline": {}, "expected": {}},
+            )
+            if not isinstance(state, dict):
+                state = {"layer_id": target.layer_id, "baseline": {}, "expected": {}}
+                targets[target.object_id] = state
+            baseline = state.setdefault("baseline", {})
+            expected = state.setdefault("expected", {})
+            for field_name in changes:
+                if field_name not in baseline:
+                    current_value = getattr(layer, field_name)
+                    baseline[field_name] = (
+                        list(current_value)
+                        if isinstance(current_value, tuple)
+                        else current_value
+                    )
+                updated_value = getattr(updated, field_name)
+                expected[field_name] = (
+                    list(updated_value)
+                    if isinstance(updated_value, tuple)
+                    else updated_value
+                )
         return True, f"{visual_event.event_type} applied to {target.layer_id}"
 
     def _execute_performance_timeline_event(
