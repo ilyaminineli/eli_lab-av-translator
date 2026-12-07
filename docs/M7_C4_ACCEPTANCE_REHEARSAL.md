@@ -213,3 +213,14 @@ The evidence should make each decision reconstructable without a remote model se
 - Inject a planner that attempts to mutate composition during candidate generation. The purity guard must detect the write, restore the retained state and report `retain_last_valid_composition`.
 - Inject a stale composition revision before planning. The planner must not be called.
 - Inject failure between composition commit and memory recording. The production atomic transaction/journal must leave neither side partially committed; the detached in-memory compensation test is not a substitute for crash-consistency evidence.
+
+
+## 10. Planning trigger rehearsal
+
+- Deliver an accepted authored section/phrase/motif event and verify one bounded planning opportunity is requested.
+- Deliver an inferred/unaccepted hypothesis and verify it is ignored as an authored trigger.
+- Deliver repeated duplicate event IDs and verify the source owner/classifier marks or rejects duplicates without producing repeated planning.
+- Deliver raw audio-frame and render-frame notifications and verify they do not invoke planning.
+- Deliver lock, override, freeze, proposal accept/reject and safety/capability changes; verify each produces only the appropriate state-change planning opportunity.
+- Deliver a bounded planning tick with owner `application_scheduler`; reject any tick claiming ownership by AV Maestro or a private timer.
+- Verify event sequence/validity is provided by the accepted upstream owner; C4 does not create a parallel event queue, transport clock or scheduler.
