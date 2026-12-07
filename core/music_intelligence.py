@@ -328,6 +328,8 @@ class MusicEvent:
                 "self-triggering rewind loops."
             )
         self.payload = _bounded_object(self.payload, "Music event payload")
+        if self.event_kind in transport_commands and self.payload:
+            raise ValueError("Transport commands must not carry a semantic payload.")
         self.provenance = _bounded_object(
             self.provenance, "Music event provenance"
         )
