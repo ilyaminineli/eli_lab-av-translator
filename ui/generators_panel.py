@@ -425,6 +425,7 @@ class GeneratorsPanel(QWidget):
                 "contours",
                 "recursive",
                 "hatching",
+                "flow",
             ]
         )
         geometry_form.addRow("PATTERN", self.geometry_pattern_combo)

@@ -138,3 +138,13 @@ The test suite does not prove shader compilation on every driver, preview/projec
 | M7-G | GL 3.3 displaced mesh renderer and 2D fallback | native driver/shader checks, dual-output lifecycle and target-GPU measurements |
 
 No milestone is marked complete by this foundation commit.
+
+## Reproducible CPU benchmark
+
+Run from the repository root on the target Windows machine:
+
+```powershell
+python benchmarks/benchmark_m7_materials.py --warmups 3 --repeats 25 --output artifacts/m7-material-benchmark.json
+```
+
+The report records median/p95 CPU timings and the runner environment for deterministic vector generation and 640×360 signal plates. It explicitly marks GPU rendering as unmeasured. M7-G acceptance still requires a live OpenGL 3.3 context, independent preview/projector render measurements, frame-time distributions, and device/driver details; do not substitute this CPU benchmark for those measurements.
