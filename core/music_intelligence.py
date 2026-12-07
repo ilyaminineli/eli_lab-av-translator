@@ -633,10 +633,12 @@ class MappingRule:
                 or self.event_kind not in MUSIC_EVENT_KINDS
             ):
                 raise ValueError("Event mapping needs a supported event_kind.")
-            if self.source_class and (
-                not isinstance(self.source_class, str)
-                or self.source_class not in MUSIC_SOURCE_CLASSES
-            ):
+            if self.source_class is None:
+                self.source_class = ""
+            if not isinstance(self.source_class, str):
+                raise ValueError("Mapping source_class must be a string.")
+            self.source_class = self.source_class.strip()
+            if self.source_class and self.source_class not in MUSIC_SOURCE_CLASSES:
                 raise ValueError("Mapping has an unsupported source_class.")
             if self.source_id is None:
                 self.source_id = ""
