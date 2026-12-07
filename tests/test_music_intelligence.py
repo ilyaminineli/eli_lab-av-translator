@@ -350,6 +350,11 @@ def test_mapping_contract_rejects_discrete_target_smoothing_and_bad_units() -> N
     optional_source.normalize()
     assert optional_source.source_id == ""
 
+    invalid_source_class = motif_mapping()
+    invalid_source_class.source_class = []
+    with pytest.raises(ValueError, match="source_class must be a string"):
+        invalid_source_class.normalize()
+
     with pytest.raises(ValueError, match="flags must be booleans"):
         MappingRule(
             rule_id="string-enabled",
