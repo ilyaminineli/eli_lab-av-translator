@@ -1,4 +1,6 @@
+import json
 from dataclasses import dataclass
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -805,3 +807,63 @@ def test_composition_adapter_uses_content_revision_token_when_no_counter_exists(
 
     assert first.composition_revision == repeated.composition_revision
     assert first.composition_revision != changed.composition_revision
+
+
+def test_example_target_profiles_load_and_preserve_authored_density_intent():
+    source = (
+        Path(__file__).resolve().parents[1]
+        / "examples"
+        / "perceptual-target-profiles.json"
+    )
+    payload = json.loads(source.read_text(encoding="utf-8"))
+    profiles = {
+        item["profile_id"]: PerceptualTargetProfile.from_dict(item)
+        for item in payload["profiles"]
+    }
+
+    sparse = profiles["sparse-breakdown"]
+    dense = profiles["dense-peak-controlled-overload"]
+    archive = profiles["archive-reading"]
+    dense_target = next(
+        item for item in dense.targets if item.metric_id == "screen_coverage"
+    )
+    archive_text_target = next(
+        item
+        for item in archive.targets
+        if item.metric_id == "text_safe_region_compliance"
+    )
+
+    assert len(profiles) == 3
+    assert next(
+        item for item in sparse.targets if item.metric_id == "screen_coverage"
+    ).preferred_maximum < dense_target.preferred_minimum
+    assert dense_target.preferred_minimum == pytest.approx(0.72)
+    assert dense_target.preferred_maximum == pytest.approx(0.98)
+    assert dense_target.hard_maximum == pytest.approx(1.0)
+    assert archive_text_target.required is True
+    assert archive_text_target.hard_minimum == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize(
+    "width,height",
+    [(1440, 1080), (1920, 1080), (2560, 1080)],
+)
+def test_geometry_estimates_use_normalized_canvas_but_report_output_resolution(
+    width, height
+):
+    profile = OutputProfile(
+        output_profile_id=f"profile-{width}x{height}",
+        width=width,
+        height=height,
+    )
+    snapshot = _snapshot(
+        [
+            _object("left", bounds=NormalizedRect(0.0, 0.0, 0.35, 0.6)),
+            _object("right", bounds=NormalizedRect(0.5, 0.2, 0.3, 0.6)),
+        ],
+        profile=profile,
+    )
+    context = estimate_perceptual_context(snapshot, now_monotonic_seconds=100.1)
+
+    assert context.get("screen_coverage").value == pytest.approx(0.33)
+    assert context.get("screen_coverage").resolution == (width, height)
