@@ -8,8 +8,6 @@ from core.application import Application
 from core.composition import Composition
 from core.event_bus import EventBus
 from core.music_intelligence import (
-    AUDIO_FEATURE_IDS,
-    AudioObservation,
     MappingRule,
     MusicEvent,
     MusicIntelligenceService,
@@ -445,7 +443,7 @@ def test_sonata_music_event_route_is_additive_and_legacy_routes_remain_valid() -
     )
     assert started.kind == "transport.start"
 
-    event = music_event(event_id="sonata-motif", source_id if False else None) if False else music_event(event_id="sonata-motif")
+    event = music_event(event_id="sonata-motif")
     event_payload = json.dumps(event.to_dict(), ensure_ascii=False)
     decoded = adapter.decode(
         "/eli_lab/v1/music/event",
