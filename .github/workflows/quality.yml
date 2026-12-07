@@ -41,6 +41,7 @@ jobs:
           core/visual_mutation_adapter.py
           core/visual_operations.py
           core/visual_pattern_audition.py
+          core/perceptual_intelligence.py
           core/automation.py
           core/generative_director.py
           core/performance_control.py
