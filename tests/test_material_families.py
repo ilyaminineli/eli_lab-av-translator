@@ -242,3 +242,61 @@ def test_geometry_material_patterns_render_deterministic_plates(pattern: str) ->
     assert first_pixels.shape == (180, 320, 4)
     assert np.count_nonzero(first_pixels[:, :, 3]) > 0
     np.testing.assert_array_equal(first_pixels, second_pixels)
+
+
+def test_layer_history_bank_is_output_local_and_bounded() -> None:
+    from rendering.layer_history import LayerHistoryBank
+
+    preview = LayerHistoryBank(max_frames=3, max_total_bytes=4096)
+    projector = LayerHistoryBank(max_frames=3, max_total_bytes=4096)
+    first = np.full((8, 8, 4), 11, dtype=np.uint8)
+    second = np.full((8, 8, 4), 22, dtype=np.uint8)
+
+    assert preview.append("layer-a", first, 1.0)
+    assert preview.append("layer-a", second, 2.0)
+    assert preview.frame("layer-a", 1) is not None
+    assert preview.frame("layer-a", 1)[0, 0, 0] == 22
+    assert preview.frame("layer-a", 2)[0, 0, 0] == 11
+    assert projector.frame("layer-a", 1) is None
+    assert preview.total_bytes == first.nbytes + second.nbytes
+
+    preview.freeze("layer-a")
+    assert not preview.append("layer-a", first, 3.0)
+    preview.freeze("layer-a", False)
+    preview.reset("layer-a")
+    assert preview.frame("layer-a", 1) is None
+    assert preview.total_bytes == 0
+
+
+def test_layer_history_bank_prunes_and_releases_removed_layers() -> None:
+    from rendering.layer_history import LayerHistoryBank
+
+    bank = LayerHistoryBank(max_frames=2, max_total_bytes=2048)
+    frame = np.zeros((8, 8, 4), dtype=np.uint8)
+    bank.append("keep", frame, 1.0)
+    bank.append("remove", frame, 2.0)
+    bank.prune({"keep"})
+
+    assert bank.layer_count == 1
+    assert bank.frame("remove", 1) is None
+    assert bank.total_bytes == frame.nbytes
+    bank.release()
+    assert bank.layer_count == 0
+    assert bank.total_bytes == 0
+
+
+def test_layer_history_bank_enforces_layer_and_frame_caps() -> None:
+    from rendering.layer_history import LayerHistoryBank
+
+    bank = LayerHistoryBank(max_layers=1, max_frames=2, max_total_bytes=2048)
+    frame = np.zeros((8, 8, 4), dtype=np.uint8)
+    bank.append("first", frame, 1.0)
+    bank.append("first", frame, 2.0)
+    bank.append("first", frame, 3.0)
+    assert bank.frame("first", 2) is not None
+    assert bank.frame("first", 3) is None
+    with pytest.raises(RuntimeError, match="Layer limit"):
+        bank.append("second", frame, 4.0)
+    with pytest.raises(ValueError, match="byte limit"):
+        tiny = LayerHistoryBank(max_frame_bytes=64, max_total_bytes=64)
+        tiny.append("too-large", frame, 1.0)
