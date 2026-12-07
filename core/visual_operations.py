@@ -9,7 +9,7 @@ from uuid import uuid4
 from core.composition import Layer
 from core.layer_manager import LayerManager
 from core.visual_grammar import VisualPattern
-from core.visual_model import VisualLineage, VisualObject
+from core.visual_model import VisualEvent, VisualLineage, VisualObject
 from core.visual_variation import (
     VisualMotifVariation,
     VisualVariationEngine,
@@ -62,6 +62,66 @@ class VisualCompositionOperations:
     def set_layer_manager(self, layer_manager: LayerManager) -> None:
         """Rebind after project/session replacement."""
         self.layer_manager = layer_manager
+
+    def execute_visual_event(self, event: VisualEvent) -> tuple[bool, str]:
+        """Execute the existing safe VisualEvent subset through LayerManager.
+
+        This is an application-tick action, not a scheduler. Timing and rewind
+        semantics remain owned by PerformanceTimeline.
+        """
+        if not isinstance(event, VisualEvent):
+            raise TypeError("Visual event execution requires a VisualEvent.")
+        event.normalize()
+        if event.time_domain != "bar_beat":
+            return False, "motif operations accept timeline-authored bar/beat events only"
+        if not event.object_id:
+            return False, "visual event requires an explicit object target"
+        target = self.composition.get_visual_object(event.object_id)
+        if target is None:
+            return False, "target visual object no longer exists"
+        layer = self.composition.get_layer(target.layer_id)
+        if layer is None:
+            return False, "target layer no longer exists"
+        if layer.locked:
+            return False, "target layer is locked"
+
+        payload = event.payload
+        if event.event_type == "reveal":
+            changes = {"visible": True}
+        elif event.event_type == "conceal":
+            changes = {"visible": False}
+        elif event.event_type == "fade":
+            opacity = self._bounded_range(payload.get("opacity", 0.0), 0.0, 1.0, "fade opacity")
+            changes = {"opacity": opacity}
+        elif event.event_type == "move":
+            position = payload.get("position")
+            if not isinstance(position, (list, tuple)) or len(position) != 2:
+                return False, "move event requires a two-value position"
+            changes = {
+                "position": (
+                    self._bounded_range(position[0], 0.0, 1.0, "move x"),
+                    self._bounded_range(position[1], 0.0, 1.0, "move y"),
+                )
+            }
+        elif event.event_type == "rotate":
+            rotation = payload.get("rotation", 0.0)
+            changes = {
+                "rotation": self._bounded_range(
+                    rotation, -3600.0, 3600.0, "rotation"
+                )
+            }
+        else:
+            return False, f"event type {event.event_type!r} is not yet executable"
+        try:
+            self.layer_manager.update_layer(
+                target.layer_id,
+                operation="transform",
+                respect_lock=True,
+                **changes,
+            )
+        except (AttributeError, PermissionError, TypeError, ValueError) as exc:
+            return False, str(exc)
+        return True, f"{event.event_type} applied to {target.layer_id}"
 
     def duplicate(
         self,
