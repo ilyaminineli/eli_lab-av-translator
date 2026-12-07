@@ -373,3 +373,12 @@ The planning snapshot fingerprint includes intent proposition, all prototype int
 The sandbox adds a transaction rehearsal that snapshots the detached composition state and memory horizons, commits an accepted candidate, then appends the matching decision at all horizons. If validation or memory recording fails, both stores are restored and a structured failure says `retain_last_valid_composition`.
 
 For production, this is not permission to implement two sequential persistent writes and compensate after the fact. C4 still requires one authoritative transaction/commit receipt or a durable journal/recovery protocol owned with the C0/C1 mutation boundary. Crash consistency, filesystem/project-save failure, undo durability, external performer edits and persistence schema migration remain outside this sandbox.
+
+
+## 16. Latest prerequisite status — 7 December 2026
+
+The C1 work branch has advanced to 74 commits ahead of main. Its current-head Windows Quality workflow `47741601327` completed successfully, including compile, lint, unit/regression tests and typography proof. The current C1 checklist marks C1.6/C1.7 software acceptance complete, while target-GPU/projector, long-session and venue-safety validation remains open. C4 should wait for a recorded C1 owner acceptance decision rather than infer one from software CI alone.
+
+The C3 work branch has advanced to 60 commits ahead and now contains `docs/M7_C3_MUSIC_INTELLIGENCE.md`. That document explicitly leaves Windows Quality and representative rehearsal evaluation open; the current-head workflow `47741748561` was still in progress at the refresh. Its replay `once` policy is now documented as initial execution plus one replay, and `performance_seconds` events are explicitly offline-only with the existing timeline. The missing C3 questions are now narrowed to AudioObservation analysis-window/confidence/provenance, MappingRule seed and missing/stale policy, the synthetic audio event's confidence/feature attribution, and the formal VisualCue/score-cue type contract.
+
+C2 remains unaccepted with no matching branch found and all six checklist items unchecked. The C4 gate therefore stays closed regardless of C1's software CI result.
