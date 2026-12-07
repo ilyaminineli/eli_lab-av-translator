@@ -1,7 +1,7 @@
 # eli_lab AVTranslator — Product Roadmap
 
-**Roadmap snapshot:** 27 November 2026  
-**Current priority:** M7-C1 — Visual Motif and Motion Grammar. M7-C0 is complete on `main`; its acceptance checklist and exit review are recorded in [docs/M7.md](M7.md). The governing creative and architectural reference is the [IDM Visual Instrument manual](guides/IDM_Visual_Instrument_Visual_Composition_Generative_Art_and_Live_Concert_Architecture.md). M5/M6 hardware acceptance and the independent Video Mixer release gate remain open; master-output recording/audio muxing is a separate deferred deliverable.
+**Roadmap snapshot:** 7 December 2026  
+**Current priority:** Close M7-C1.6/C1.7, then advance M7-C2 through M7-C4 in dependency order. M7-C0 is complete on `main`; C1.1–C1.5 have implementation/acceptance entries. See [AVTranslator Evolution Strategy](AVTRANSLATOR_EVOLUTION_STRATEGY.md) and [focused agent prompts](prompts/). The governing creative and architectural reference is the [IDM Visual Instrument manual](guides/IDM_Visual_Instrument_Visual_Composition_Generative_Art_and_Live_Concert_Architecture.md). M5/M6 hardware acceptance and the independent Video Mixer release gate remain open; master-output recording/audio muxing is a separate deferred deliverable.
 
 ## Product goal
 
@@ -53,9 +53,10 @@ The November 4 RTX 4060 screenshot showed approximately 18.9 FPS. The new counte
 | M7-A — Unified Visual Director                                  | Composition-aware variation, cross-source spatial relationships, visual activity, adaptive per-layer cooldowns and manual-override precedence. Renderer-side telemetry and operator-authored priorities remain open. | Foundation implemented; refinement open      |
 | M7-B — Operator Workspace                                       | Perform / Compose / Prepare workspaces, central canvas and macro strip. Context-sensitive inspector, quick/advanced control separation, timeline visibility and target-Windows UI acceptance remain open.            | Foundation implemented; refinement open      |
 | M7-C0 — Visual Ontology, Object Identity and Mutation Contracts | Renderer-independent visual models, persistent layer/object association, identity, lineage, mutation contracts, event time domains and backward-compatible serialization.                                            | Complete — Windows Quality passed (34 tests) |
-| M7-C1 — Visual Motif and Motion Grammar                         | Recurring visual motifs, pattern cycles, motion gestures, motif returns and lineage-preserving seeded variation.                                                                                                     | In progress                                  |
+| M7-C1 — Visual Motif and Motion Grammar                         | C1.1–C1.5 have implementation/acceptance entries; C1.6 lineage operations and C1.7 integration remain open.                                                                                                          | In progress                                  |
 | M7-C2 — Perceptual Orchestration                                | Figure/ground, salience, visual density, attention distribution, contrast, legibility and hierarchy.                                                                                                                 | Planned                                      |
-| M7-C3 — Visual Score and Music Mapping                          | Explicit mappings between supplied musical facts, audio observations, visual intentions and performer actions, with independent clock domains.                                                                       | Planned                                      |
+| M7-C3 — Visual Score and Music Mapping                          | Explicit mappings between structured musical facts, confidence-aware audio observations, visual intentions and performer actions, with independent clock domains.                                                  | Planned                                      |
+| M7-C4 — AV Maestro: Hierarchical Director and Memory             | Candidate generation/evaluation, visual memory, inspectable decisions, proposal/audition/commit/undo and reproducible direction.                                                                                      | Planned                                      |
 | M7-D — Generative Drawing Engine                                | GPU/vector paths, Bézier curves, animated strokes, accumulation, hatching, contours, recursive and field-driven geometry.                                                                                            | Planned                                      |
 | M7-E — Temporal and Printmaking Engine                          | Routed temporal echoes/stutter, erosion, procedural printmaking, grain, halftone and reorderable material stages.                                                                                                    | Planned                                      |
 | M7-F — Advanced Signal Visualizer                               | Phase scope, spectrogram, frequency geometry, spectral particles, signal fields and waveform deformation.                                                                                                            | Planned                                      |
@@ -504,12 +505,33 @@ See [M6 Advanced Performance Controls — C: Live Performance Timeline](M6_LIVE_
 7. **Test the seams.** Cover worker replacement, device changes, project compatibility, timing boundaries and preview/output synchronization.
 8. **Optimize from measurements.** Add diagnostics before choosing frame dropping, resolution scaling or decoder concurrency policies.
 
-## Immediate next implementation order
+## Updated implementation order — 7 December 2026
 
-1. Validate M6-C1 geometry/feedback on the target Windows GPU, including resize, freeze/reset, delay and dual-output independence.
-2. Validate M6-D1/D2 simulation on the target GPU: determinism, source/path emitters, reformation against live footage, resource ceilings, particle/trail quality, resize, layer removal and dual-output independence.
-3. Continue M6-A2/A3: named media bins, explicit deck routing, atomic multi-trigger and quantization.
-4. Continue M6-B2: dual-scene transition engine, then scene sequences and parameter locks.
-5. Continue M5 target-machine validation and the independent Video Mixer Completion Gate. Keep recording/audio muxing separately scoped.
+1. Close M7-C1.6 and C1.7 with lineage, deterministic return, performer controls and the Anchor / FragmentField vertical slice.
+2. Implement M7-C2 with measurable, explainable perceptual baselines.
+3. Implement M7-C3 music facts, audio observations, time domains, mappings and VisualScore contracts.
+4. Implement M7-C4 AV Maestro's candidate lifecycle, memory, explainability and performer-controlled commit.
+5. Continue M7-D/E/F/G as coherent visual material families, each with tests and resource budgets.
+6. Complete M7-H safety, integration and target-Windows/GPU/projector validation.
+7. Start M8 offline MV production from the shared composition/score model, beginning with exact frame evaluation and the render manifest.
 
-See [M6 Advanced VJ Environment](M6_ADVANCED_VJ_ENVIRONMENT.md) for the current M6-A scope and acceptance criteria.
+M5/M6 target hardware validation and the independent Video Mixer Completion Gate continue as separate release obligations. Do not report them as complete because M7 documentation or static CI passes.
+
+See [AVTranslator Evolution Strategy](AVTRANSLATOR_EVOLUTION_STRATEGY.md) for dependencies, acceptance criteria and the rationale for this sequence.
+
+
+---
+
+# M8 — Offline Music-Video Production
+
+**Status:** Planned strategic workstream. M8 is built on the shared M7 composition and VisualScore model; it is not a separate visual ontology or a general-purpose nonlinear editor.
+
+| Workstream | Scope | Exit condition |
+| --- | --- | --- |
+| M8-A — Project-time and render contract | Exact frame/time evaluation, timebase, frame rate, resolution, output profile, assets, seeds, generator versions and render manifest | A composition can be evaluated deterministically at a declared project time |
+| M8-B — Offline renderer | Dedicated offscreen context/service, frame/image-sequence output, bounded worker, cancellation/resume and progress | A short score can render without window capture or interfering with live mode |
+| M8-C — Shot and camera authoring | Scene sequence, shot duration, camera/framing keyframes, transitions and per-shot overrides | Artist can author and preview a short MV sequence |
+| M8-D — Export and audio synchronization | Video encoding, selected audio master, muxing, output settings and integrity checks | Exported video has validated frame count, duration and audio alignment |
+| M8-E — Production QA | Missing-asset preflight, deterministic rerender, continuity checks, memory stability and target hardware profiles | Reproducible export acceptance is recorded |
+
+**Core rule:** live and offline modes share authored visual intent and composition state, but may use different schedulers, resource policies and rendering contexts. Do not destabilise the live compositor to implement M8.

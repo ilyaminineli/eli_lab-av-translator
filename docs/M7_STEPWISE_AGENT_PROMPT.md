@@ -33,6 +33,8 @@ Its artistic vocabulary, distinctions, safety requirements, feature-specificatio
 
 Do not reduce this project to a collection of audio-reactive shader effects. The target is a compositional instrument with visual identity, memory, lineage, recurring grammar, perceptual hierarchy, performer agency, reproducibility and live reliability.
 
+Also read docs/AVTRANSLATOR_EVOLUTION_STRATEGY.md and select the relevant focused prompt in docs/prompts/ before starting a specialist workstream.
+
 Also inspect the current versions of:
 
 - docs/M7.md — M7 sequence, checklist, architecture audit and exit gates.

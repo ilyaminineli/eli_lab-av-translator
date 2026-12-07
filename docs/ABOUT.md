@@ -15,6 +15,9 @@ The software is open source. The source code, issue tracker and current releases
 
 ## Project boundaries
 
-AVTranslator is a live visual instrument. It is not a general-purpose non-linear video editor, digital audio workstation or full 3D authoring environment. Sonic Pi remains an external music/playback system; original video and image files remain external to `.eliav` project files.
+AVTranslator is primarily a live visual instrument, not a general-purpose non-linear video editor, digital audio workstation or full 3D authoring environment. The roadmap also includes a focused offline music-video production path that will reuse the same visual composition and score model without turning live mode into an editor. Sonic Pi remains an external music/playback system; original video and image files remain external to `.eliav` project files.
 
 See the [Product overview](PRODUCT_OVERVIEW.md) for audience fit and capability boundaries.
+
+
+See the [AVTranslator Evolution Strategy](AVTRANSLATOR_EVOLUTION_STRATEGY.md), [M7 milestones](M7.md), [product roadmap](ROADMAP.md) and [Volume 11 agent prompt pack](prompts/) for the current development direction.
