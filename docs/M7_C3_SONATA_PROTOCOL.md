@@ -34,7 +34,7 @@ The OSC adapter enforces the existing session and sequence rules before the even
 
 ## 2. MusicEvent identity and provenance
 
-A MusicEvent v1 contains stable `event_id` and `source_id` values, `source_class`, `event_kind`, a bounded object payload, an explicit clock domain and clock-specific position, confidence, provenance, duplicate policy and replay policy.
+Every semantic event JSON received through the SONATA route must explicitly contain `event_id`, `source_id`, `source_class`, `event_kind`, `payload`, `clock_domain`, `confidence`, `provenance`, `duplicate_policy`, `replay_policy` and `schema_version`. Clock-specific position is required by the selected clock domain. `monotonic_timestamp_seconds` is assigned by the receiver, not copied from a remote sender.
 
 The five source classes are intentionally non-interchangeable:
 
@@ -82,7 +82,7 @@ Other event kinds:
 - `tempo_change`: payload contains `bpm` in the inclusive range 20–300. It is a declared musical fact or imported structured fact, not a conclusion drawn from a live audio BPM estimate.
 - `transport_pause` and `transport_resume`: immediate `performer_action` commands. Both require `replay_policy: "never"`.
 - `transport_rewind`: a `performer_action` with a bar/beat destination and `replay_policy: "never"`. The rewind command itself must never be replayed by the timeline.
-- `audio_feature`: an immediate `live_audio_observation` with a supported `feature_id` and a normalized `value` in [0, 1]. It can drive only a bounded numeric visual-parameter mapping.
+- `audio_feature`: an immediate `live_audio_observation` with a supported `feature_id` and a normalized `value` in [0, 1]. It can drive only a bounded numeric visual-parameter mapping. A `live_audio_observation` cannot assert section, phrase, motif, pattern or tempo facts.
 - `manual_override`: immediate `performer_action` with `target_id` and boolean `active`; it is never replayed.
 
 All events must pass runtime schema, type, finite-number, payload-size, provenance-size and cross-field clock validation. Unknown fields, unsupported classes/kinds, malformed positions and invalid ranges are rejected.
@@ -189,7 +189,7 @@ Do not rename, remove or reinterpret a legacy route when adding semantic events.
 
 ## 7. Mapping and visual authority
 
-Semantic events may be mapped only by explicitly configured `MappingRule` records. A motif target is resolved against the current composition's registered `VisualMotif` IDs; an unknown motif is rejected. Audio-feature mappings are restricted to numeric visual parameters with declared units, ranges, confidence threshold, freshness, latency, smoothing, priority, conflict and safety settings.
+Semantic events may be mapped only by explicitly configured `MappingRule` records. A motif target is resolved against the current composition's registered `VisualMotif` IDs; an unknown motif is rejected. A mapped `motif_enter` publishes `visual.motif.activated`; an authored `motif_exit` clears the matching active motif and publishes `visual.motif.deactivated`. Audio-feature mappings are restricted to numeric visual parameters with declared units, ranges, confidence threshold, freshness, latency, smoothing, priority, conflict and safety settings.
 
 An offline-inferred hypothesis is never a live event while pending. The operator must inspect and explicitly accept it; a mapping must also set `allow_inferred: true`. Accepting a hypothesis does not change its provenance into an authored fact.
 
