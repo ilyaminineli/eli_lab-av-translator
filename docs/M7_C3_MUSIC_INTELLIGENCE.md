@@ -84,7 +84,16 @@ The review panel exposes hypothesis provenance, confidence and timing, and suppo
 
 ### AudioObservation
 
-The live adapter stores only a bounded set of measured normalized values and a host-monotonic timestamp. The current feature allowlist covers RMS, peak, low/mid/high band activity, onset, beat confidence and normalized BPM. A stale observation is not mapped. Audio-feature rules can target numeric `visual_parameter` values only; they cannot directly activate motifs or assert musical structure.
+A live observation is a measurement envelope, not a semantic MusicEvent or a musical section/motif assertion. It carries:
+
+- Stable `source_id`, fixed `source_class=live_audio_observation`, and `clock_domain=monotonic`.
+- Host-local `monotonic_timestamp_seconds`; this is stamped at ingestion and is never treated as a remote device clock.
+- A bounded `features` object using normalized values from the allowlist: RMS, peak, low/mid/high band activity, onset, beat confidence and normalized BPM.
+- `freshness_seconds`, optional `analysis_window_seconds`, and optional associated `musical_time` when the host can supply a trustworthy bar/beat association. The monotonic capture time remains authoritative for age/latency even when musical position is present.
+- Optional overall `confidence` and per-feature `feature_confidence`. Unknown confidence remains unknown; it is not promoted to 1.0. A rule's `minimum_confidence` is applied to the corresponding feature confidence, falling back to overall confidence; when both are unknown the effective mapping confidence is 0.0.
+- Bounded `provenance`, including the capture adapter/source and analyser identity when known.
+
+A stale observation or a rule whose confidence threshold is not met is not mapped. Audio-feature rules can target numeric `visual_parameter` values only; they cannot directly activate motifs or assert musical structure. Mapping results preserve the confidence of the feature selected by the rule. Analysis-window duration may remain absent when the capture source does not provide it; C3 must not invent a duration.
 
 ## SONATA protocol extension
 
@@ -222,8 +231,8 @@ Windows Quality must still pass against the final branch head. A software test p
 
 ### Explicit remaining work
 
-1. Run and repair Windows Quality on the final commit.
-2. Validate the actual SONATA producer contract and one full rehearsal trace, including tempo change, pause/resume, rewind, duplicate and stale delivery.
+1. Run and repair Windows Quality on the final commit, including compile, Ruff, all tests and the typography proof.
+2. Validate the actual SONATA producer contract and one full rehearsal trace, including tempo change, pause/resume, rewind, duplicate and stale delivery. Preserve the raw OSC capture and the corresponding accepted event/timeline trace.
 3. Run a licensed IDM corpus evaluation before adding an offline analysis dependency.
 4. Extend the existing timeline for declared fractional beat subdivisions if the music generator needs them; do not add a parallel scheduler.
 5. Complete downstream director/renderer consumption for motif activations and score cues under the dependent M7-C1/C4 contracts.
