@@ -1452,6 +1452,18 @@ def test_timeline_rejects_duplicate_embedded_music_event_ids() -> None:
                 timeline.add_event(item)
 
 
+def test_live_audio_observation_cannot_assert_semantic_structure() -> None:
+    with pytest.raises(ValueError, match="cannot assert semantic music events"):
+        music_event(
+            event_id="audio-inferred-section",
+            event_kind="section_enter",
+            source_class="live_audio_observation",
+            clock_domain="bar_beat",
+            musical_time={"bar": 1, "beat": 1},
+            payload={"section_id": "guessed-section"},
+        ).normalize()
+
+
 def test_music_event_json_ingress_requires_the_full_provenance_contract() -> None:
     event = music_event().to_dict()
     assert MusicEvent.from_json(json.dumps(event)).event_id == event["event_id"]
