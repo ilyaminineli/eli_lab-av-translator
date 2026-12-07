@@ -273,6 +273,17 @@ class VisualGrammarPanel(QWidget):
         tab = self.tabs.currentIndex()
         if tab == 0:
             object_ids = self._selected_object_ids()
+            selected_object = (
+                self.application.composition.get_visual_object(object_ids[0])
+                if len(object_ids) == 1
+                else None
+            )
+            self.role_selector.blockSignals(True)
+            if selected_object is not None:
+                self.role_selector.setCurrentText(selected_object.role)
+            self.role_selector.setEnabled(selected_object is not None)
+            self.role_button.setEnabled(selected_object is not None)
+            self.role_selector.blockSignals(False)
             if not object_ids:
                 self.detail.clear()
                 return
