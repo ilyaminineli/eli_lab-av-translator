@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from config import VID_DECK_IDS
 from core.performance_macros import PERF_MACRO_IDS
+from core.music_intelligence import VisualCue
 from core.visual_model import VisualEvent
 from effects.settings import PSETS
 from generators.palettes import palette_names
@@ -26,6 +27,7 @@ TMLN_EVT_TYPES = (
     "modulation",
     "transition_cue",
     "visual_event",
+        "visual_cue",
 )
 
 TMLN_EVT_LABELS = {
@@ -471,6 +473,20 @@ class PerformanceTimeline:
         existing = self.events[index]
         if isinstance(changes, PerformanceTimelineEvent):
             item = changes
+        elif self.event_type == "visual_cue":
+            cue = VisualCue.from_dict(self.payload.get("cue"))
+            if cue.time_basis != "authored_music" or cue.musical_position is None:
+                raise ValueError(
+                    "Performance Timeline cues require authored-musical bar/beat time."
+                )
+            cue_bar = int(cue.musical_position["bar"])
+            cue_beat = float(cue.musical_position["beat"])
+            timeline_beat = int(cue_beat) + (1 if cue_beat > int(cue_beat) else 0)
+            if cue_bar != self.bar or timeline_beat != self.beat:
+                raise ValueError(
+                    "Visual cue position must map to its Performance Timeline bar/beat."
+                )
+            self.payload = {"cue": cue.to_dict()}
         else:
             values = existing.to_dict()
             values.update(dict(changes))
