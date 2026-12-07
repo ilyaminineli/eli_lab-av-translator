@@ -15,7 +15,7 @@ _LOG = logging.getLogger(__name__)
 class RenderEngine:
     """Owns per-window ModernGL resources and reports CPU-side render costs."""
 
-    def __init__(self, raster_service=None) -> None:
+    def __init__(self, raster_service=None, *, strict_generators: bool = False) -> None:
         self.context: Any | None = None
         self.compositor: Compositor | None = None
         self.initialized = False
@@ -27,6 +27,7 @@ class RenderEngine:
         self.last_composite_ms = 0.0
         self.last_upload_bytes = 0
         self.raster_service = raster_service
+        self.strict_generators = bool(strict_generators)
         self._fallback_rasterizer = None
         # Keep shader phase small and stable during long performances.
         self._time_origin = time.perf_counter()
@@ -179,6 +180,10 @@ class RenderEngine:
                     fingerprint = GeneratorRasterizer.fingerprint(layer)
             except Exception as exc:
                 self._generator_errors[layer.id] = str(exc)
+                if self.strict_generators:
+                    raise RuntimeError(
+                        f"Offline generator validation failed for {layer.name}: {exc}"
+                    ) from exc
                 continue
 
             # Ignore queued results for a settings revision that is no longer
