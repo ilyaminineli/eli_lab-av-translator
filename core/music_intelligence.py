@@ -277,6 +277,10 @@ class MusicEvent:
         self.event_id = _identifier(self.event_id, "Music event ID")
         self.source_id = _identifier(self.source_id, "Music event source ID")
         self.source_class = _source_class(self.source_class)
+        if self.source_class == "live_audio_observation":
+            raise ValueError(
+                "Live audio measurements must use AudioObservation, not MusicEvent."
+            )
         self.event_type = str(self.event_type).strip()
         if self.event_type not in EVENT_TYPES:
             raise ValueError(f"Unsupported music event type: {self.event_type!r}.")
