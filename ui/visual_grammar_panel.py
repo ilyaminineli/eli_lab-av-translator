@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.visual_audition import build_visual_pattern_audition
+from core.visual_model import VISUAL_ROLES
 from core.visual_operations import VisualOperationEngine
 from core.visual_variation import VisualVariationRule
 
@@ -72,6 +73,15 @@ class VisualGrammarPanel(QWidget):
         self.detail.setMaximumBlockCount(300)
         self.detail.setMinimumHeight(110)
         layout.addWidget(self.detail, 2)
+
+        role_row = QHBoxLayout()
+        self.role_selector = QComboBox(self)
+        self.role_selector.addItems(sorted(VISUAL_ROLES))
+        self.role_button = QPushButton("SET ROLE")
+        self.role_button.clicked.connect(self._set_role)
+        role_row.addWidget(self.role_selector, 1)
+        role_row.addWidget(self.role_button)
+        layout.addLayout(role_row)
 
         operation_row = QHBoxLayout()
         self.duplicate_button = QPushButton("DUPLICATE")
@@ -220,6 +230,19 @@ class VisualGrammarPanel(QWidget):
             if pattern_id == selected_pattern:
                 self.pattern_list.setCurrentItem(item)
 
+        selected_ids = self._selected_object_ids()
+        selected_object = (
+            composition.get_visual_object(selected_ids[0])
+            if len(selected_ids) == 1
+            else None
+        )
+        self.role_selector.blockSignals(True)
+        if selected_object is not None:
+            self.role_selector.setCurrentText(selected_object.role)
+        self.role_selector.setEnabled(selected_object is not None)
+        self.role_button.setEnabled(selected_object is not None)
+        self.role_selector.blockSignals(False)
+
         self._refresh_audition_selector()
         self._selection_changed()
 
@@ -340,6 +363,23 @@ class VisualGrammarPanel(QWidget):
                 self.application.composition
             ).assemble_visual_objects(self._require_objects(2))
         )
+
+    def _set_role(self) -> None:
+        try:
+            object_ids = self._require_objects(1)
+            if len(object_ids) != 1:
+                raise ValueError("Select exactly one visual object to author its role.")
+            role = self.role_selector.currentText()
+            self.application.composition.set_visual_object_role(
+                object_ids[0],
+                role,
+            )
+        except (KeyError, PermissionError, TypeError, ValueError) as exc:
+            self.status.setText(f"Role not applied · {exc}")
+            return
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText(f"Visual role authored · {role}")
 
     def _bind(self) -> None:
         try:
