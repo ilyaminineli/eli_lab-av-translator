@@ -221,3 +221,51 @@ def test_planner_has_no_application_clock_or_rendering_dependencies():
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported.add(node.module.split(".", 1)[0])
     assert imported.isdisjoint(forbidden_roots)
+
+
+def test_candidate_seed_is_stable_and_specific_to_target_change():
+    snapshot = _edge_snapshot(objects=[
+        ObjectSnapshot("first", 0.1),
+        ObjectSnapshot("second", 0.8),
+    ])
+    director = DetachedDirector()
+    first = director.generate_candidates(snapshot)
+    second = director.generate_candidates(snapshot)
+
+    first_adjust = {
+        change.object_id: candidate.seed
+        for candidate in first
+        if candidate.kind == "adjust"
+        for change in candidate.changes
+    }
+    second_adjust = {
+        change.object_id: candidate.seed
+        for candidate in second
+        if candidate.kind == "adjust"
+        for change in candidate.changes
+    }
+    assert first_adjust == second_adjust
+    assert len(set(first_adjust.values())) == len(first_adjust)
+
+
+@pytest.mark.parametrize("ownership", ["lock", "override"])
+def test_undo_respects_late_performer_ownership(ownership):
+    snapshot = _edge_snapshot()
+    session = _session_for_kind(snapshot, "adjust")
+    state = _sandbox(snapshot)
+    session.accept()
+    session.commit(state)
+    change = session.candidate.changes[0]
+    target = state.objects[change.object_id]
+    if ownership == "lock":
+        target.locked = True
+    else:
+        target.manual_override_fields.add(change.path)
+
+    committed_value = target.activity
+    committed_revision = state.revision
+    with pytest.raises(CandidateCommitError, match="Undo is blocked"):
+        session.undo(state)
+    assert target.activity == committed_value
+    assert state.revision == committed_revision
+    assert session.status == CandidateStatus.COMMITTED
