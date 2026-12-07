@@ -221,7 +221,10 @@ class WavFeatureFrameExtractor:
                 if frame_count < self.frame_size:
                     raw = reader.readframes(frame_count)
                     actual_frames = len(raw) // bytes_per_frame
-                    if actual_frames != frame_count:
+                    if (
+                        actual_frames != frame_count
+                        or len(raw) != frame_count * bytes_per_frame
+                    ):
                         raise ValueError(
                             "WAV file ended before its declared sample count."
                         )
