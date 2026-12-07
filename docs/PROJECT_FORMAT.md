@@ -92,3 +92,29 @@ A `VisualMotifVariation` is a standalone, self-verifying candidate record, not p
 Each variation rule targets exactly one path already declared in `VisualMotif.allowed_variations`. Uniform rules declare `value_type` (`integer` or `number`) and finite bounds; choice rules declare 2–32 unique scalar values of the same type as the authored field. Invariant paths are never eligible. A SHA-256-derived root seed includes motif identity/revision, stable object identity, optional pattern identity/revision, authored seeds and seed salt. A separate hash-derived random stream per field makes output independent of rule order. Candidate deserialization validates both the rule bounds/choices and the deterministic ID.
 
 Candidate generation is pure and does not mutate the motif, Composition, VisualObject or Layer. Applying or accepting a candidate is a later explicit mutation operation.
+
+## Lineage-preserving realization extension (M7-C1.6)
+
+The project schema remains version 2 and the VisualObject record schema remains version 1. Operation and variation provenance are additive VisualObject fields:
+
+- `VisualLineage.operation_id`: optional stable ID shared by every realization committed by one duplicate, fracture, assembly or motif-return operation.
+- `variation_id`: optional deterministic VisualMotifVariation ID adopted by a motif-return realization.
+- `variation_seed`: optional unsigned 64-bit seed used for that realization.
+- `variation_pattern_id`: optional authored VisualPattern ID that contributed to the variation seed.
+- `realization_parameters`: up to 64 bounded scalar realization values. These are authored/realization metadata, not a promise that every generator-specific renderer consumes them.
+
+Operation outputs always receive new VisualObject and Layer IDs. Parent/source IDs are historical provenance references; they are not foreign keys requiring the original objects to remain live. Source layers are not destructively replaced. The current C1 fracture operation produces spatially separated layer realizations, and assembly produces coordinated non-destructive realizations; neither performs pixel/mesh cutting or destructive layer merging. Overlay layers are excluded from clone operations until their Application-owned playback runtime can be duplicated safely.
+
+All output layer/object pairs are staged and validated before `Composition.add_layers_atomic` commits the batch. The existing one-to-one Layer/VisualObject association remains authoritative. The operation receipt is transient; its stable operation ID, parent/source IDs and variation fields are stored on the resulting VisualObjects and therefore survive .eliav, .eliset and embedded scene composition snapshots.
+
+Older VisualObject records without these fields load with `operation_id`, variation IDs/seeds unset and an empty `realization_parameters` map. No project, set or object schema version bump is required.
+
+## Visual pattern audition state (M7-C1.7)
+
+Authored motion grammar continues to serialize through the Composition registries. Live audition cues are stored in the existing `app_state.performance_settings.performance_timeline` payload; no second scheduler or clock is introduced. The Performance Timeline is saved with .eliav projects and carried in .eliset performance settings.
+
+Each audition cue is a one-shot `visual_event` with an audition ID, pattern/step IDs and explicit bar/beat time basis. The current live executor supports bounded translate, rotate and opacity changes. Easing and duration are preserved as score metadata but are not interpolated by the one-shot executor; unsupported gesture kinds and explicit hold/freeze steps remain no-op markers.
+
+The Composition metadata key `visual_auditions` stores only the original and expected values of the supported transform fields for each target object. This lets cancellation remove remaining cues and restore prior values only when the layer is still unlocked and still matches the audition's last applied state. An intervening manual edit or lock wins. This metadata is serialized with Composition snapshots; it contains no clock handle, renderer resource or GPU state.
+
+The timeline payload sanitizer allows a maximum nesting depth of four levels so a bounded two-coordinate transform target can be embedded in a VisualEvent. Existing item-count, key-count, string-length and scalar validation remain in force.
