@@ -20,9 +20,47 @@ MAX_RASTER_SAMPLES = MAX_RASTER_GRID_WIDTH * MAX_RASTER_GRID_HEIGHT
 MAX_METRICS = 32
 MAX_TARGETS = 32
 
+# Match the exact VisualObject.role vocabulary in core.visual_model.
 ROLES = frozenset(
-    {"foreground", "midground", "background", "accent", "latent", "unassigned"}
+    {
+        "foreground_anchor",
+        "foreground_accent",
+        "foreground_motif",
+        "midground_motion",
+        "midground_structure",
+        "background_environment",
+        "background_memory",
+        "transition_material",
+        "spatial_boundary",
+        "latent_object",
+        "negative_space",
+        "unassigned",
+    }
 )
+ROLE_METRIC_GROUPS = {
+    "foreground": ("foreground_role_fraction", ("foreground_anchor", "foreground_motif")),
+    "midground": ("midground_role_fraction", ("midground_motion", "midground_structure")),
+    "background": ("background_role_fraction", ("background_environment", "background_memory")),
+    "accent": ("accent_role_fraction", ("foreground_accent", "transition_material")),
+    "latent": ("latent_role_fraction", ("latent_object",)),
+    "spatial_boundary": ("spatial_boundary_role_fraction", ("spatial_boundary",)),
+    "negative_space": ("negative_space_role_fraction", ("negative_space",)),
+    "unassigned": ("unassigned_role_fraction", ("unassigned",)),
+}
+ROLE_SALIENCE_WEIGHTS = {
+    "foreground_anchor": 1.0,
+    "foreground_motif": 0.95,
+    "foreground_accent": 0.9,
+    "midground_motion": 0.68,
+    "midground_structure": 0.62,
+    "background_environment": 0.4,
+    "background_memory": 0.35,
+    "transition_material": 0.75,
+    "spatial_boundary": 0.55,
+    "latent_object": 0.15,
+    "negative_space": 0.1,
+    "unassigned": 0.5,
+}
 METRIC_UNITS = {
     "screen_coverage": "normalized_screen_area",
     "approximate_overlap": "normalized_overlapping_screen_area",
@@ -40,6 +78,8 @@ METRIC_UNITS = {
     "background_role_fraction": "ratio_of_visible_objects",
     "accent_role_fraction": "ratio_of_visible_objects",
     "latent_role_fraction": "ratio_of_visible_objects",
+    "spatial_boundary_role_fraction": "ratio_of_visible_objects",
+    "negative_space_role_fraction": "ratio_of_visible_objects",
     "unassigned_role_fraction": "ratio_of_visible_objects",
     "visible_object_count": "objects",
 }
@@ -807,23 +847,21 @@ def estimate_perceptual_context(
     role_counts = {role: 0 for role in ROLES}
     for item in active:
         role_counts[item.role] += 1
-    role_metric = {
-        "foreground": "foreground_role_fraction",
-        "midground": "midground_role_fraction",
-        "background": "background_role_fraction",
-        "accent": "accent_role_fraction",
-        "latent": "latent_role_fraction",
-        "unassigned": "unassigned_role_fraction",
-    }
-    for role, metric_id in role_metric.items():
-        fraction = role_counts[role] / len(active) if active else 0.0
+    for role_group, (metric_id, source_roles) in ROLE_METRIC_GROUPS.items():
+        count = sum(role_counts[role] for role in source_roles)
+        fraction = count / len(active) if active else 0.0
         add(
             metric_id,
             fraction,
             "authored_visual_role_count_v1",
             "visual_object_role_metadata",
             1.0,
-            {"role": role, "count": role_counts[role], "denominator": len(active)},
+            {
+                "role_group": role_group,
+                "source_roles": source_roles,
+                "count": count,
+                "denominator": len(active),
+            },
         )
 
     salience_values: list[tuple[str, float]] = []
@@ -834,14 +872,7 @@ def estimate_perceptual_context(
             0.0,
             1.0 - math.sqrt((center_x - 0.5) ** 2 + (center_y - 0.5) ** 2) / math.sqrt(0.5),
         )
-        role_weight = {
-            "foreground": 1.0,
-            "accent": 0.9,
-            "midground": 0.65,
-            "background": 0.4,
-            "latent": 0.15,
-            "unassigned": 0.5,
-        }[item.role]
+        role_weight = ROLE_SALIENCE_WEIGHTS[item.role]
         salience_values.append(
             (
                 item.object_id,
