@@ -1,0 +1,239 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from core.application import Application
+from core.composition import Composition, Layer
+from core.event_bus import EventBus
+from core.layer_manager import LayerManager
+from core.music_intelligence import (
+    AudioObservation,
+    MappingRule,
+    MusicEvent,
+    MusicIntelligenceEngine,
+)
+from core.performance_timeline import PerformanceTimeline
+from core.visual_audition import build_visual_pattern_audition
+from core.visual_grammar import MotionGesture, VisualPattern, VisualPatternStep
+from core.visual_mutation_adapter import VisualMutationAdapter
+
+
+def _app_with_target() -> tuple[Application, str]:
+    composition = Composition()
+    layer = Layer(
+        id="mapped-object-layer",
+        name="Mapped target",
+        source_type="generator",
+        generator_type="geometry",
+        visible=False,
+        opacity=0.4,
+    )
+    composition.add_layer(layer)
+    visual_object = composition.visual_object_for_layer(layer.id)
+    assert visual_object is not None
+
+    app = object.__new__(Application)
+    app.composition = composition
+    app.events = EventBus()
+    app.performance_timeline = PerformanceTimeline()
+    app.layer_manager = LayerManager(composition, app.events)
+    app.visual_mutation_adapter = VisualMutationAdapter(app.layer_manager)
+    app.automation = SimpleNamespace(_manual_layer_until={})
+    app.music_intelligence = MusicIntelligenceEngine(composition.visual_score)
+    return app, visual_object.object_id
+
+
+def _event(event_id: str = "mapped-event") -> MusicEvent:
+    return MusicEvent(
+        event_id=event_id,
+        source_id="sonata",
+        source_class="authored",
+        event_type="motif_entry",
+        clock_domain="authored_music_bar_beat",
+        musical_position={"bar": 4, "beat": 2, "beats_per_bar": 4},
+        source_entity_id="motif-anchor",
+        payload={"motif_id": "motif-anchor"},
+    )
+
+
+def test_application_schedules_authored_music_cue_on_existing_timeline_and_executes_it() -> None:
+    app, object_id = _app_with_target()
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-reveal",
+            source_type="music_event",
+            source_key="motif_entry",
+            source_classes=["authored"],
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="reveal",
+            mode="event",
+            intent="Reveal the anchor on authored motif entry",
+        )
+    )
+
+    cues = app.submit_music_event(_event(), now_monotonic=100.0)
+
+    assert len(cues) == 1
+    assert cues[0].time_basis == "authored_music"
+    scheduled = app.performance_timeline.list_events()
+    assert len(scheduled) == 1
+    assert scheduled[0].event_type == "visual_cue"
+    assert scheduled[0].bar == 4
+    assert scheduled[0].beat == 2
+    success, message = app._execute_performance_timeline_event(scheduled[0])
+
+    assert success is True
+    assert "reveal applied" in message
+    assert app.composition.get_layer("mapped-object-layer").visible is True
+
+
+def test_application_applies_audio_observation_immediately_through_shared_mutation_adapter() -> None:
+    app, object_id = _app_with_target()
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-rms-opacity",
+            source_type="audio_observation",
+            source_key="rms",
+            source_classes=["live_audio_observation"],
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="fade",
+            mode="continuous",
+            input_range=(0.0, 1.0),
+            output_range=(0.0, 1.0),
+            input_units="normalized_rms",
+            output_units="opacity",
+            update_rate_hz=30.0,
+        )
+    )
+    observation = AudioObservation(
+        observation_id="rms-observation",
+        source_id="system-loopback",
+        source_class="live_audio_observation",
+        feature="rms",
+        clock_domain="performance_monotonic",
+        timestamp_monotonic=200.0,
+        value=0.73,
+        normalized_value=0.73,
+        confidence=0.9,
+    )
+
+    cues = app.submit_audio_observation(observation, now_monotonic=200.01)
+
+    assert len(cues) == 1
+    assert cues[0].time_basis == "performance_monotonic"
+    assert app.performance_timeline.list_events() == []
+    assert app.composition.get_layer("mapped-object-layer").opacity == 0.73
+
+
+def test_application_audio_cue_respects_locked_and_manual_override_layers() -> None:
+    app, object_id = _app_with_target()
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-fade",
+            source_type="audio_observation",
+            source_key="rms",
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="fade",
+            mode="continuous",
+            update_rate_hz=30,
+        )
+    )
+    layer = app.composition.get_layer("mapped-object-layer")
+    layer.locked = True
+    observation = AudioObservation(
+        observation_id="rms-locked",
+        source_id="loopback",
+        feature="rms",
+        timestamp_monotonic=300.0,
+        value=0.9,
+    )
+    cues = app.submit_audio_observation(observation, now_monotonic=300.01)
+    assert len(cues) == 1
+    assert layer.opacity == 0.4
+
+    layer.locked = False
+    app.automation._manual_layer_until[layer.id] = 400.0
+    manual_observation = AudioObservation(
+        observation_id="rms-manual",
+        source_id="loopback",
+        feature="rms",
+        timestamp_monotonic=301.0,
+        value=0.8,
+    )
+    app.submit_audio_observation(manual_observation, now_monotonic=301.01)
+    assert layer.opacity == 0.4
+
+
+def test_application_pattern_cue_reuses_existing_visual_timeline_for_audition() -> None:
+    app, object_id = _app_with_target()
+    gesture = MotionGesture(
+        gesture_id="mapped-gesture",
+        kind="translate",
+        parameters={"dx": 0.1, "dy": 0.0},
+    )
+    app.composition.add_motion_gesture(gesture)
+    pattern = VisualPattern(
+        pattern_id="mapped-pattern",
+        name="Mapped pattern",
+        family="sparse_punctuation",
+        cycle_length=4,
+        cycle_unit="beats",
+        timing_basis="authored_music",
+        steps=[
+            VisualPatternStep(
+                gesture_id=gesture.gesture_id,
+                start_fraction=0.5,
+                duration_fraction=0.25,
+                intensity=0.7,
+            )
+        ],
+    )
+    app.composition.add_visual_pattern(pattern)
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-pattern",
+            source_type="music_event",
+            source_key="motif_entry",
+            source_classes=["authored"],
+            target_type="visual_pattern",
+            target_id=pattern.pattern_id,
+            target_object_ids=[object_id],
+            action="pattern_audition",
+            mode="gesture",
+        )
+    )
+
+    app.submit_music_event(_event("event-pattern"), now_monotonic=500.0)
+    due = app.performance_timeline.list_events()[0]
+    success, message = app._execute_performance_timeline_event(due)
+
+    assert success is True
+    assert "pattern audition scheduled" in message
+    events = app.performance_timeline.list_events()
+    assert len(events) == 2
+    assert sum(item.event_type == "visual_cue" for item in events) == 1
+    assert sum(item.event_type == "visual_event" for item in events) == 1
+
+
+def test_application_engine_rebinds_to_recalled_composition_visual_score() -> None:
+    app, _object_id = _app_with_target()
+    composition = Composition()
+    composition.visual_score.add_mapping_rule(
+        MappingRule(
+            mapping_id="recalled-rule",
+            source_type="music_event",
+            source_key="motif_entry",
+            target_type="visual_object",
+            target_id="new-target",
+            action="reveal",
+        )
+    )
+    app.composition = composition
+    app._bind_music_intelligence()
+    assert app.music_intelligence.score is app.composition.visual_score
