@@ -517,3 +517,40 @@ def test_sonata_adapter_preserves_authored_bar_beat_and_provenance() -> None:
     timeline_event = app.performance_timeline.list_events()[0]
     assert timeline_event.bar == 32
     assert timeline_event.beat == 3
+
+def test_audio_feature_snapshot_adapter_maps_existing_rms_callback() -> None:
+    app, object_id = _app_with_target()
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-snapshot-rms",
+            source_type="audio_observation",
+            source_key="rms",
+            source_classes=["live_audio_observation"],
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="fade",
+            mode="continuous",
+            input_range=(0.0, 1.0),
+            output_range=(0.0, 1.0),
+            input_units="normalized",
+            output_units="opacity",
+            update_rate_hz=30.0,
+        )
+    )
+
+    cues = app.submit_audio_feature_snapshot(
+        {"rms": 0.68},
+        source_id="system-loopback",
+        timestamp_monotonic=1500.0,
+        sequence=42,
+        window_seconds=0.05,
+        hop_seconds=0.025,
+    )
+
+    assert len(cues) == 1
+    assert cues[0].source_class == "live_audio_observation"
+    assert cues[0].value == 0.68
+    assert cues[0].payload["window_seconds"] == 0.05
+    assert cues[0].payload["hop_seconds"] == 0.025
+    assert app.composition.get_layer("mapped-object-layer").opacity == 0.68
