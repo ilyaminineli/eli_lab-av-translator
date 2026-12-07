@@ -6,6 +6,8 @@ import pytest
 
 from core.composition import Composition, Layer
 from core.layer_manager import LayerManager
+from core.performance_environment import PerformanceScene, PerformanceSetStore
+from core.project_manager import ProjectManager
 from core.visual_model import VisualEvent, VisualIdentity, VisualLineage, VisualMotif, VisualObject
 from core.visual_operations import VisualCompositionOperations
 from core.visual_variation import VisualVariationRule
@@ -352,3 +354,50 @@ def test_commit_rechecks_source_lock_after_candidate_staging():
             source_expectations=expected,
         )
     assert composition.get_layer("candidate-layer") is None
+
+
+def test_operation_lineage_and_variation_persist_through_project_set_and_embedded_scene(tmp_path):
+    composition, _, motif = _composition_with_anchor()
+    result = _operations(composition).motif_return(
+        motif.motif_id,
+        "anchor-object",
+        Layer(name="return", source_type="video", source_id="return-source"),
+        rules=_variation_rule(),
+        seed_salt=808,
+    )
+    object_id = result.created_object_ids[0]
+
+    project_path = tmp_path / "motif-operations.eliav"
+    ProjectManager().save(project_path, composition)
+    restored_project, _ = ProjectManager().load(project_path)
+    project_object = restored_project.get_visual_object(object_id)
+    assert project_object.lineage.variation_id == result.variation.variation_id
+    assert project_object.lineage.operation_id == result.operation_id
+
+    scene = PerformanceScene(
+        scene_id="motif-operation-scene",
+        label="Motif operation scene",
+        snapshot={"composition": composition.to_dict(), "decks": []},
+    )
+    payload = PerformanceSetStore.build_payload(
+        composition=composition.to_dict(),
+        decks=[],
+        effects={},
+        automation_settings={},
+        performance_settings={},
+        scenes=[scene],
+        midi_mappings=[],
+    )
+    set_path = tmp_path / "motif-operations.eliset"
+    PerformanceSetStore.save(set_path, payload)
+    restored_payload = PerformanceSetStore.load(set_path)
+    restored_set = Composition.from_dict(restored_payload["composition"])
+    set_object = restored_set.get_visual_object(object_id)
+    assert set_object.lineage.variation_values == result.variation.values
+
+    restored_scene = PerformanceScene(**restored_payload["scenes"][0])
+    restored_scene.normalize()
+    scene_composition = Composition.from_dict(restored_scene.snapshot["composition"])
+    scene_object = scene_composition.get_visual_object(object_id)
+    assert scene_object.lineage.variation_seed == result.variation.seed
+    assert scene_object.lineage.transformation == "motif_return"
