@@ -1256,55 +1256,7 @@ class Application:
     ) -> tuple[bool, str]:
         raw = event.payload.get("event", {})
         visual_event = VisualEvent.from_dict(raw)
-        if visual_event.object_id:
-            target = self.composition.get_visual_object(visual_event.object_id)
-            if target is None:
-                return False, "target visual object no longer exists"
-            layer = self.composition.get_layer(target.layer_id)
-            if layer is None:
-                return False, "target layer no longer exists"
-            if layer.locked:
-                return False, "target layer is locked"
-        else:
-            return False, "visual event requires an explicit object target"
-
-        payload = visual_event.payload
-        if visual_event.event_type == "reveal":
-            changes = {"visible": True}
-        elif visual_event.event_type == "conceal":
-            changes = {"visible": False}
-        elif visual_event.event_type == "fade":
-            opacity = float(payload.get("opacity", 0.0))
-            if not math.isfinite(opacity):
-                return False, "fade opacity must be finite"
-            changes = {"opacity": max(0.0, min(1.0, opacity))}
-        elif visual_event.event_type == "move":
-            position = payload.get("position")
-            if (
-                not isinstance(position, (list, tuple))
-                or len(position) != 2
-            ):
-                return False, "move event requires a two-value position"
-            coordinates = tuple(float(value) for value in position)
-            if not all(math.isfinite(value) for value in coordinates):
-                return False, "move coordinates must be finite"
-            changes = {"position": coordinates}
-        elif visual_event.event_type == "rotate":
-            rotation = float(payload.get("rotation", 0.0))
-            if not math.isfinite(rotation):
-                return False, "rotation must be finite"
-            changes = {"rotation": rotation}
-        else:
-            return False, f"event type {visual_event.event_type!r} is not yet executable"
-        try:
-            self.layer_manager.update_layer(
-                target.layer_id,
-                operation="transform",
-                **changes,
-            )
-        except (AttributeError, PermissionError, TypeError, ValueError) as exc:
-            return False, str(exc)
-        return True, f"{visual_event.event_type} applied to {target.layer_id}"
+        return self.visual_operations.execute_visual_event(visual_event)
 
     def _execute_performance_timeline_event(
         self,
