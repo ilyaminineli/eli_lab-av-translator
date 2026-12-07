@@ -72,8 +72,7 @@ def test_audio_capture_stop_discards_queued_raw_windows() -> None:
     service.signal_blocks.push_latest(
         np.zeros((256, 2), dtype=np.float32), sample_rate=48000, timestamp=1.0
     )
-    assert service.latest_audio_block() is not None
+    assert len(service.signal_blocks) == 1
 
     assert service.stop()
-    assert service.latest_audio_block() is None
     assert len(service.signal_blocks) == 0
