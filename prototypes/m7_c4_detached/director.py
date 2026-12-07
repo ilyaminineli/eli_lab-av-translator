@@ -8,6 +8,7 @@ from enum import Enum
 
 
 GENERATOR_VERSION = "m7-c4-detached-prototype-0.1.0"
+EVALUATOR_VERSION = "m7-c4-detached-evaluator-prototype-0.1.0"
 MAX_CANDIDATES = 8
 MAX_CHANGES_PER_CANDIDATE = 16
 MAX_OBJECTS = 128
@@ -246,6 +247,8 @@ class CandidateEvaluation:
     candidate_id: str
     scores: ScoreVector
     explanation: str
+    evaluator_version: str
+    evidence: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -255,6 +258,8 @@ class CandidateSummary:
     valid: bool
     summary: str
     reasons: tuple[str, ...]
+    scores: ScoreVector | None = None
+    evaluation_evidence: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -283,6 +288,8 @@ class DirectorDecision:
     override_state: tuple[str, ...] = ()
     undo_payload: tuple[ParameterChange, ...] = ()
     replay_fingerprint: str = ""
+    evaluator_version: str = ""
+    evaluation_evidence: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -498,7 +505,25 @@ class DetachedDirector:
             if candidate.kind == "hold"
             else candidate.summary
         )
-        return CandidateEvaluation(candidate.candidate_id, scores, explanation)
+        evidence = (
+            f"Mean activity {mean_activity:.3f}; authored target "
+            f"{snapshot.intent.target_activity:.3f}.",
+            f"Estimated density {predicted_density:.3f}; authored target "
+            f"{snapshot.intent.target_density:.3f}.",
+            f"Mean absolute parameter delta {actual_variation:.3f}; "
+            f"requested variation {snapshot.intent.variation_target:.3f}.",
+            f"Estimated resource cost {candidate.estimated_resource_cost:.3f}; "
+            f"available budget {snapshot.resource_budget:.3f}.",
+            f"Source class {snapshot.source_class}; confidence "
+            f"{snapshot.source_confidence:.3f}.",
+        )
+        return CandidateEvaluation(
+            candidate_id=candidate.candidate_id,
+            scores=scores,
+            explanation=explanation,
+            evaluator_version=EVALUATOR_VERSION,
+            evidence=evidence,
+        )
 
     def plan(self, snapshot: PlanningSnapshot) -> PlanResult:
         candidates = self.generate_candidates(snapshot)
@@ -528,6 +553,16 @@ class DetachedDirector:
                 valid=next(v.valid for v in validations if v.candidate_id == item.candidate_id),
                 summary=item.summary,
                 reasons=next(v.reasons for v in validations if v.candidate_id == item.candidate_id),
+                scores=(
+                    score_by_id[item.candidate_id].scores
+                    if item.candidate_id in score_by_id
+                    else None
+                ),
+                evaluation_evidence=(
+                    score_by_id[item.candidate_id].evidence
+                    if item.candidate_id in score_by_id
+                    else ()
+                ),
             )
             for item in candidates
         )
@@ -610,6 +645,7 @@ class DetachedDirector:
                 selected.kind,
                 selected.seed,
                 selected.generator_version,
+                selected_evaluation.evaluator_version,
             ),
             snapshot_id=snapshot_fingerprint,
             intent_id=snapshot.intent.intent_id,
@@ -628,7 +664,10 @@ class DetachedDirector:
                 selected.candidate_id,
                 selected.seed,
                 selected.generator_version,
+                selected_evaluation.evaluator_version,
             ),
+            evaluator_version=selected_evaluation.evaluator_version,
+            evaluation_evidence=selected_evaluation.evidence,
         )
         return PlanResult(candidates, validations, evaluations, decision)
 
