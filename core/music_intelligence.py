@@ -214,6 +214,11 @@ class MusicEvent:
             raise ValueError("Duplicate policy must be reject or ignore.")
         if self.replay_policy not in REPLAY_POLICIES:
             raise ValueError("Unsupported event replay policy.")
+        if self.event_kind == "transport_rewind" and self.replay_policy != "never":
+            raise ValueError(
+                "Transport rewind events must use replay_policy='never' to prevent "
+                "self-triggering rewind loops."
+            )
         if not isinstance(self.payload, dict) or not isinstance(self.provenance, dict):
             raise ValueError("Music event payload and provenance must be objects.")
         self.payload = dict(_json_value(self.payload))
@@ -587,12 +592,21 @@ class VisualScore:
     def from_dict(cls, values: object) -> VisualScore:
         if not isinstance(values, dict):
             raise ValueError("VisualScore must be an object.")
+        collections: dict[str, list[object]] = {}
+        for key in ("events", "mapping_rules", "hypotheses"):
+            value = values.get(key, [])
+            if not isinstance(value, list):
+                raise ValueError(f"VisualScore {key} must be a list.")
+            collections[key] = value
+        version = values.get("schema_version", VISUAL_SCORE_SCHEMA_VERSION)
+        if isinstance(version, bool) or not isinstance(version, int):
+            raise ValueError("VisualScore schema_version must be an integer.")
         result = cls(
             name=str(values.get("name", "Untitled Visual Score")),
-            events=values.get("events", []) if isinstance(values.get("events", []), list) else [],
-            mapping_rules=values.get("mapping_rules", []) if isinstance(values.get("mapping_rules", []), list) else [],
-            hypotheses=values.get("hypotheses", []) if isinstance(values.get("hypotheses", []), list) else [],
-            schema_version=int(values.get("schema_version", VISUAL_SCORE_SCHEMA_VERSION)),
+            events=collections["events"],
+            mapping_rules=collections["mapping_rules"],
+            hypotheses=collections["hypotheses"],
+            schema_version=version,
         )
         result.normalize()
         return result
@@ -757,6 +771,8 @@ class MusicIntelligenceService:
         item = next((value for value in self.score.hypotheses if value.hypothesis_id == hypothesis_id), None)
         if item is None:
             raise KeyError(f"Unknown offline hypothesis: {hypothesis_id}")
+        if item.status != "pending" and item.status != status:
+            raise ValueError("Accepted and rejected hypothesis decisions are final.")
         item.status = status
         item.normalize()
 
