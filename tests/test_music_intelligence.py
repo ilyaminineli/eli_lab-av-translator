@@ -189,13 +189,24 @@ def test_music_event_requires_explicit_clock_and_bounded_confidence() -> None:
             payload={},
         ).normalize()
 
-    with pytest.raises(ValueError, match="bar and beat"):
+    with pytest.raises(ValueError, match="clock domain"):
         MusicEvent(
             event_id="no-time",
             source_id="sonic_pi",
             source_class="authored_fact",
             event_kind="section_enter",
         ).normalize()
+
+    with pytest.raises(ValueError, match="clock domain"):
+        MusicEvent.from_dict(
+            {
+                "event_id": "missing-clock",
+                "source_id": "sequencer",
+                "source_class": "imported_structured_fact",
+                "event_kind": "section_enter",
+                "payload": {"section_id": "A"},
+            }
+        )
 
     with pytest.raises(ValueError, match="confidence"):
         music_event().__class__(
