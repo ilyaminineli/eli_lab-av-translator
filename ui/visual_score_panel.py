@@ -1,0 +1,353 @@
+from __future__ import annotations
+
+import json
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPlainTextEdit,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from core.music_intelligence import (
+    MAPPING_ACTIONS,
+    MAPPING_MODES,
+    MAPPING_SOURCE_TYPES,
+    MAPPING_TARGET_TYPES,
+    MappingRule,
+)
+
+
+class VisualScorePanel(QWidget):
+    """Inspect mapping rules/cues and review offline music/audio hypotheses."""
+
+    composition_changed = Signal()
+
+    def __init__(self, application, parent=None) -> None:
+        super().__init__(parent)
+        self.application = application
+        self._build_ui()
+        self.refresh()
+
+    def _number(self, minimum: float, maximum: float, value: float) -> QDoubleSpinBox:
+        control = QDoubleSpinBox(self)
+        control.setRange(minimum, maximum)
+        control.setDecimals(3)
+        control.setValue(value)
+        return control
+
+    def _build_ui(self) -> None:
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(7)
+
+        intro = QLabel(
+            "AUTHORED MUSIC FACTS ARE THE PRIMARY SCORE. OFFLINE ANALYSIS REMAINS "
+            "A HYPOTHESIS UNTIL ACCEPTED; LIVE AUDIO IS A MEASURED OBSERVATION."
+        )
+        intro.setWordWrap(True)
+        intro.setObjectName("mutedLabel")
+        layout.addWidget(intro)
+
+        lists_row = QHBoxLayout()
+        self.mapping_list = QListWidget(self)
+        self.cue_list = QListWidget(self)
+        lists_row.addWidget(self.mapping_list, 1)
+        lists_row.addWidget(self.cue_list, 1)
+        layout.addLayout(lists_row, 2)
+
+        hypothesis_row = QHBoxLayout()
+        self.music_hypotheses = QListWidget(self)
+        self.audio_hypotheses = QListWidget(self)
+        hypothesis_row.addWidget(self.music_hypotheses, 1)
+        hypothesis_row.addWidget(self.audio_hypotheses, 1)
+        layout.addLayout(hypothesis_row, 2)
+
+        review_row = QHBoxLayout()
+        self.accept_music_button = QPushButton("ACCEPT MUSIC HYPOTHESIS")
+        self.reject_music_button = QPushButton("REJECT MUSIC HYPOTHESIS")
+        self.accept_audio_button = QPushButton("ACCEPT AUDIO HYPOTHESIS")
+        self.reject_audio_button = QPushButton("REJECT AUDIO HYPOTHESIS")
+        self.accept_music_button.clicked.connect(self._accept_music)
+        self.reject_music_button.clicked.connect(self._reject_music)
+        self.accept_audio_button.clicked.connect(self._accept_audio)
+        self.reject_audio_button.clicked.connect(self._reject_audio)
+        for button in (
+            self.accept_music_button,
+            self.reject_music_button,
+            self.accept_audio_button,
+            self.reject_audio_button,
+        ):
+            review_row.addWidget(button)
+        layout.addLayout(review_row)
+
+        form = QFormLayout()
+        self.source_type = QComboBox(self)
+        self.source_type.addItems(sorted(MAPPING_SOURCE_TYPES))
+        self.source_key = QLineEdit("motif_entry", self)
+        self.source_class = QComboBox(self)
+        self.source_class.addItems(
+            ["authored", "imported_structured", "offline_analysis_hypothesis", "live_audio_observation"]
+        )
+        self.target_type = QComboBox(self)
+        self.target_type.addItems(sorted(MAPPING_TARGET_TYPES))
+        self.target_id = QLineEdit(self)
+        self.target_id.setPlaceholderText("Visual object ID / motif ID / pattern ID")
+        self.target_objects = QLineEdit(self)
+        self.target_objects.setPlaceholderText("Optional comma-separated VisualObject IDs")
+        self.action = QComboBox(self)
+        self.action.addItems(sorted(MAPPING_ACTIONS))
+        self.mode = QComboBox(self)
+        self.mode.addItems(sorted(MAPPING_MODES))
+        self.input_units = QLineEdit("event", self)
+        self.output_units = QLineEdit("visual_action", self)
+        self.input_min = self._number(-1_000_000_000, 1_000_000_000, 0.0)
+        self.input_max = self._number(-1_000_000_000, 1_000_000_000, 1.0)
+        self.output_min = self._number(-1_000_000_000, 1_000_000_000, 0.0)
+        self.output_max = self._number(-1_000_000_000, 1_000_000_000, 1.0)
+        self.minimum_confidence = self._number(0.0, 1.0, 0.0)
+        self.latency = self._number(0.0, 5000.0, 100.0)
+        self.stale_after = self._number(0.0, 3600.0, 2.0)
+        self.priority = QSpinBox(self)
+        self.priority.setRange(0, 100)
+        self.priority.setValue(50)
+        self.intent = QLineEdit(self)
+        self.intent.setPlaceholderText("Why does this mapping exist?")
+
+        form.addRow("Source type", self.source_type)
+        form.addRow("Source key", self.source_key)
+        form.addRow("Source class", self.source_class)
+        form.addRow("Target type", self.target_type)
+        form.addRow("Target ID", self.target_id)
+        form.addRow("Target objects", self.target_objects)
+        form.addRow("Action", self.action)
+        form.addRow("Mapping mode", self.mode)
+        form.addRow("Input units", self.input_units)
+        form.addRow("Output units", self.output_units)
+        form.addRow("Input range min / max", self._pair_widget(self.input_min, self.input_max))
+        form.addRow("Output range min / max", self._pair_widget(self.output_min, self.output_max))
+        form.addRow("Minimum confidence", self.minimum_confidence)
+        form.addRow("Maximum latency ms", self.latency)
+        form.addRow("Stale after seconds", self.stale_after)
+        form.addRow("Priority", self.priority)
+        form.addRow("Intent", self.intent)
+        layout.addLayout(form)
+
+        add_row = QHBoxLayout()
+        self.add_mapping_button = QPushButton("ADD MAPPING RULE")
+        self.add_mapping_button.clicked.connect(self._add_mapping)
+        self.detail = QPlainTextEdit(self)
+        self.detail.setReadOnly(True)
+        self.detail.setMaximumHeight(120)
+        add_row.addWidget(self.add_mapping_button)
+        layout.addLayout(add_row)
+        layout.addWidget(self.detail, 1)
+        self.status = QLabel("No mappings yet")
+        self.status.setWordWrap(True)
+        self.status.setObjectName("mutedLabel")
+        layout.addWidget(self.status)
+
+        for widget in (
+            self.mapping_list,
+            self.cue_list,
+            self.music_hypotheses,
+            self.audio_hypotheses,
+        ):
+            widget.currentItemChanged.connect(self._show_selected)
+
+    @staticmethod
+    def _pair_widget(first, second) -> QWidget:
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(first)
+        layout.addWidget(second)
+        return row
+
+    def refresh(self) -> None:
+        score = self.application.composition.visual_score
+        self.mapping_list.clear()
+        for rule in score.mapping_rules:
+            item = QListWidgetItem(
+                f"{rule.source_type}:{rule.source_key} → "
+                f"{rule.action} → {rule.target_type}:{rule.target_id} · P{rule.priority}"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, ("mapping", rule.mapping_id))
+            self.mapping_list.addItem(item)
+
+        self.cue_list.clear()
+        for cue in score.cues[-200:]:
+            position = (
+                f"{cue.musical_position['bar']}:{cue.musical_position['beat']}"
+                if cue.musical_position
+                else f"{cue.timestamp_monotonic or 0:.3f}s"
+            )
+            item = QListWidgetItem(
+                f"{cue.action} · {cue.target_id} · {cue.source_class} · {position}"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, ("cue", cue.cue_id))
+            self.cue_list.addItem(item)
+
+        self.music_hypotheses.clear()
+        for event in score.music_hypotheses:
+            pos = event.musical_position or {}
+            item = QListWidgetItem(
+                f"{event.event_type} · {pos.get('bar', '?')}:{pos.get('beat', '?')} "
+                f"· {event.confidence:.2f} · {event.source_id}"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, ("music_hypothesis", event.event_id))
+            self.music_hypotheses.addItem(item)
+
+        self.audio_hypotheses.clear()
+        for observation in score.audio_hypotheses:
+            item = QListWidgetItem(
+                f"{observation.feature} · {observation.value:.3f} "
+                f"· {observation.confidence:.2f} · {observation.source_id}"
+            )
+            item.setData(
+                Qt.ItemDataRole.UserRole,
+                ("audio_hypothesis", observation.observation_id),
+            )
+            self.audio_hypotheses.addItem(item)
+
+        self.status.setText(
+            f"{len(score.mapping_rules)} mapping rule(s) · {len(score.cues)} cue(s) · "
+            f"{len(score.music_hypotheses)} music hypothesis/hypotheses · "
+            f"{len(score.audio_hypotheses)} audio hypothesis/hypotheses"
+        )
+
+    def _show_selected(self, *_args) -> None:
+        for widget in (
+            self.mapping_list,
+            self.cue_list,
+            self.music_hypotheses,
+            self.audio_hypotheses,
+        ):
+            item = widget.currentItem()
+            if item is None:
+                continue
+            data = item.data(Qt.ItemDataRole.UserRole)
+            if not isinstance(data, tuple) or len(data) != 2:
+                continue
+            kind, record_id = data
+            score = self.application.composition.visual_score
+            records = {
+                "mapping": score.mapping_rules,
+                "cue": score.cues,
+                "music_hypothesis": score.music_hypotheses,
+                "audio_hypothesis": score.audio_hypotheses,
+            }.get(kind, [])
+            identifier = {
+                "mapping": "mapping_id",
+                "cue": "cue_id",
+                "music_hypothesis": "event_id",
+                "audio_hypothesis": "observation_id",
+            }.get(kind)
+            selected = next(
+                (record for record in records if getattr(record, identifier, None) == record_id),
+                None,
+            )
+            if selected is not None:
+                payload = selected.to_dict()
+                self.detail.setPlainText(
+                    json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
+                )
+            return
+
+    def _add_mapping(self) -> None:
+        target_objects = [
+            value.strip()
+            for value in self.target_objects.text().split(",")
+            if value.strip()
+        ]
+        rule = MappingRule(
+            source_type=self.source_type.currentText(),
+            source_key=self.source_key.text(),
+            source_classes=[self.source_class.currentText()],
+            target_type=self.target_type.currentText(),
+            target_id=self.target_id.text(),
+            target_object_ids=target_objects,
+            action=self.action.currentText(),
+            mode=self.mode.currentText(),
+            input_units=self.input_units.text().strip() or "event",
+            output_units=self.output_units.text().strip() or "visual_action",
+            input_range=(self.input_min.value(), self.input_max.value()),
+            output_range=(self.output_min.value(), self.output_max.value()),
+            minimum_confidence=self.minimum_confidence.value(),
+            maximum_latency_ms=self.latency.value(),
+            stale_after_seconds=self.stale_after.value(),
+            priority=self.priority.value(),
+            intent=self.intent.text(),
+        )
+        try:
+            self.application.add_music_mapping_rule(rule)
+        except (TypeError, ValueError, KeyError) as exc:
+            self.status.setText(f"Mapping rule not added · {exc}")
+            return
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText(f"Mapping rule added · {rule.mapping_id}")
+
+    def _accept_music(self) -> None:
+        item = self.music_hypotheses.currentItem()
+        data = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not isinstance(data, tuple) or data[0] != "music_hypothesis":
+            self.status.setText("Select a music hypothesis to accept.")
+            return
+        try:
+            cues = self.application.accept_music_hypothesis(str(data[1]))
+        except (KeyError, TypeError, ValueError) as exc:
+            self.status.setText(f"Hypothesis not accepted · {exc}")
+            return
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText(f"Music hypothesis accepted · {len(cues)} visual cue(s) created.")
+
+    def _reject_music(self) -> None:
+        item = self.music_hypotheses.currentItem()
+        data = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not isinstance(data, tuple) or data[0] != "music_hypothesis":
+            self.status.setText("Select a music hypothesis to reject.")
+            return
+        self.application.reject_music_hypothesis(str(data[1]))
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText("Music hypothesis rejected and recorded.")
+
+    def _accept_audio(self) -> None:
+        item = self.audio_hypotheses.currentItem()
+        data = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not isinstance(data, tuple) or data[0] != "audio_hypothesis":
+            self.status.setText("Select an audio hypothesis to accept.")
+            return
+        try:
+            cues = self.application.music_intelligence.accept_audio_hypothesis(str(data[1]))
+            for cue in cues:
+                self.application._execute_visual_cue(cue)
+        except (KeyError, TypeError, ValueError) as exc:
+            self.status.setText(f"Audio hypothesis not accepted · {exc}")
+            return
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText(f"Audio hypothesis accepted · {len(cues)} visual cue(s) created.")
+
+    def _reject_audio(self) -> None:
+        item = self.audio_hypotheses.currentItem()
+        data = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not isinstance(data, tuple) or data[0] != "audio_hypothesis":
+            self.status.setText("Select an audio hypothesis to reject.")
+            return
+        self.application.music_intelligence.reject_audio_hypothesis(str(data[1]))
+        self.composition_changed.emit()
+        self.refresh()
+        self.status.setText("Audio hypothesis rejected and recorded.")
