@@ -231,11 +231,11 @@ The branch adds focused tests for:
 - VisualScore round-trip and missing-score legacy project defaults.
 - Duplicate embedded semantic event IDs on the existing timeline.
 
-Windows Quality passed on the current inspected C3 head `ca45cdc236c7c15177e50e8e61b6ff47edd858ae` (GitHub Actions run [#47806366205](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47806366205)): Python compilation, Ruff, **153 unit/regression tests**, Japanese font preparation, typography rendering and artifact upload all succeeded. A software test pass is not a sustained live-rehearsal, machine-performance or venue safety certification.
+Final Windows Quality passed on the current C3 head `7a61e03fe41fba6caa99ea87c989515cac711942` (GitHub Actions run [#47807914676](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807914676)): Python compilation, Ruff, **153 unit/regression tests**, Japanese font preparation, typography rendering and artifact upload all succeeded. A software test pass is not a sustained live-rehearsal, machine-performance or venue safety certification.
 
 ### Explicit remaining work
 
-1. Keep Windows Quality green on subsequent branch commits; run #1372 passed all 153 tests and the typography proof on 7 December 2026.
+1. Final C3 Windows Quality is green on branch head `7a61e03fe41fba6caa99ea87c989515cac711942`; run [#47807914676](https://github.com/ilyaminineli/eli_lab-av-translator/actions/runs/47807914676) passed compile, Ruff, all 153 tests and the typography proof on 7 December 2026.
 2. Run the already-implemented Sonic Pi producer bridge on `feature/m7-c3-sonata-semantic-events` (commit `6c3d9883fd24ddf229b5bb932dc1a520c44c55b9`) through a full 384-bar rehearsal. It emits authored section/phrase events while preserving the existing session/sequence and legacy routes; the default companion `main` branch remains legacy-only.
 3. Capture the real OSC trace and validate the full SONATA producer contract, including section/phrase counts, sequence integrity, tempo probe, pause/resume, rewind, duplicate and stale delivery. Preserve raw packets and the accepted event/timeline trace. The checked-in AVTranslator trace fixture is synthetic, not a live capture.
 4. Run a licensed IDM corpus evaluation before adding an offline analysis dependency.
