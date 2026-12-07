@@ -577,3 +577,28 @@ def test_visual_cue_timeline_references_round_trip_without_embedding_cue_state()
         "score_id": "score-roundtrip",
         "cue_id": "cue-roundtrip",
     }
+
+def test_missing_or_mismatched_timeline_cue_reference_fails_safely() -> None:
+    app, _object_id = _app_with_target()
+    missing = PerformanceTimelineEvent(
+        bar=2,
+        beat=1,
+        event_type="visual_cue",
+        payload={
+            "score_id": app.composition.visual_score.score_id,
+            "cue_id": "missing-cue",
+        },
+    )
+    success, message = app._execute_performance_timeline_event(missing)
+    assert success is False
+    assert "visual cue no longer exists" in message
+
+    mismatched = PerformanceTimelineEvent(
+        bar=2,
+        beat=1,
+        event_type="visual_cue",
+        payload={"score_id": "different-score", "cue_id": "missing-cue"},
+    )
+    success, message = app._execute_performance_timeline_event(mismatched)
+    assert success is False
+    assert "different visual score" in message
