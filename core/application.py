@@ -23,7 +23,11 @@ from core.modulator_bank import (
     ModulatorBankEngine,
     ModulatorDefinition,
 )
-from core.music_intelligence import MusicEvent, MusicIntelligenceService
+from core.music_intelligence import (
+    MusicEvent,
+    MusicIntelligenceService,
+    OfflineAnalysisProvider,
+)
 from core.osc_protocol import OSCReceiver
 from core.performance_control import (
     ControlEvent,
@@ -1529,7 +1533,7 @@ class Application:
 
     def analyze_offline_music(
         self,
-        provider: object,
+        provider: OfflineAnalysisProvider,
         source: object,
         *,
         provenance: dict[str, Any] | None = None,
