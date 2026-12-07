@@ -274,10 +274,16 @@ class PerceptualRasterEvidence:
     captured_at_monotonic_seconds: float = 0.0
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "source_id", _identifier(self.source_id, "Raster evidence source ID"))
+        object.__setattr__(
+            self, "source_id", _identifier(self.source_id, "Raster evidence source ID")
+        )
         for name in ("width", "height"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_RASTER_GRID_WIDTH:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or not 1 <= value <= MAX_RASTER_GRID_WIDTH
+            ):
                 raise ValueError(f"Raster grid {name} must be within 1..{MAX_RASTER_GRID_WIDTH}.")
         if self.width * self.height > MAX_RASTER_SAMPLES:
             raise ValueError("Raster evidence exceeds its sample budget.")
@@ -288,7 +294,10 @@ class PerceptualRasterEvidence:
         ):
             raise ValueError("Raster source resolution must be a positive width/height pair.")
         object.__setattr__(self, "resolution", tuple(self.resolution))
-        luminance = tuple(_unit(value, "Raster luminance sample") for value in self.luminance_samples)
+        luminance = tuple(
+            _unit(value, "Raster luminance sample")
+            for value in self.luminance_samples
+        )
         if len(luminance) != self.width * self.height:
             raise ValueError("Luminance grid sample count does not match its dimensions.")
         motion = tuple(_unit(value, "Raster motion sample") for value in self.motion_samples)
@@ -395,7 +404,13 @@ class PerceptualSceneSnapshot:
                     object_id=object_id,
                     layer_id=layer_id,
                     role=role,
-                    material=str(getattr(visual_object, "material", getattr(layer, "source_type", "unspecified"))),
+                    material=str(
+                        getattr(
+                            visual_object,
+                            "material",
+                            getattr(layer, "source_type", "unspecified"),
+                        )
+                    ),
                     bounds=bounds,
                     visible=bool(getattr(layer, "visible", True)),
                     opacity=float(getattr(layer, "opacity", 1.0)),
@@ -639,7 +654,11 @@ class PerceptualContext:
         object.__setattr__(
             self, "output_profile_id", _identifier(self.output_profile_id, "Output profile ID")
         )
-        if isinstance(self.composition_revision, bool) or not isinstance(self.composition_revision, int) or self.composition_revision < 0:
+        if (
+            isinstance(self.composition_revision, bool)
+            or not isinstance(self.composition_revision, int)
+            or self.composition_revision < 0
+        ):
             raise ValueError("Perceptual composition revision must be a non-negative integer.")
         if self.schema_version != PERCEPTUAL_CONTEXT_SCHEMA_VERSION:
             raise ValueError("Unsupported PerceptualContext schema version.")
@@ -945,7 +964,10 @@ def estimate_perceptual_context(
     text_objects = [item for item in active if item.is_text]
     if text_objects and snapshot.output_profile.safe_regions:
         contained = [
-            any(region.bounds.contains(item.bounds) for region in snapshot.output_profile.safe_regions)
+            any(
+                region.bounds.contains(item.bounds)
+                for region in snapshot.output_profile.safe_regions
+            )
             for item in text_objects
         ]
         add(
@@ -1025,11 +1047,19 @@ class PerceptualMetricTarget:
             raise ValueError("Preferred metric range is reversed.")
         object.__setattr__(self, "preferred_minimum", low)
         object.__setattr__(self, "preferred_maximum", high)
-        object.__setattr__(self, "soft_margin", _number(self.soft_margin, "Target soft margin", 0.0))
+        object.__setattr__(
+            self,
+            "soft_margin",
+            _number(self.soft_margin, "Target soft margin", 0.0),
+        )
         if self.hard_minimum is not None:
-            object.__setattr__(self, "hard_minimum", _number(self.hard_minimum, "Hard minimum", 0.0))
+            object.__setattr__(
+                self, "hard_minimum", _number(self.hard_minimum, "Hard minimum", 0.0)
+            )
         if self.hard_maximum is not None:
-            object.__setattr__(self, "hard_maximum", _number(self.hard_maximum, "Hard maximum", 0.0))
+            object.__setattr__(
+                self, "hard_maximum", _number(self.hard_maximum, "Hard maximum", 0.0)
+            )
         if (
             self.hard_minimum is not None
             and self.hard_maximum is not None
@@ -1058,9 +1088,17 @@ class PerceptualTargetProfile:
         object.__setattr__(self, "profile_id", _identifier(self.profile_id, "profile_id", 128))
         for name in ("name", "intent"):
             value = getattr(self, name)
-            if not isinstance(value, str) or not value.strip() or len(value) > 512:
+            if (
+                not isinstance(value, str)
+                or not value.strip()
+                or len(value) > 512
+            ):
                 raise ValueError(f"Perceptual profile {name} must be non-empty bounded text.")
-        if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
+        if (
+            isinstance(self.revision, bool)
+            or not isinstance(self.revision, int)
+            or self.revision < 0
+        ):
             raise ValueError("Target profile revision must be a non-negative integer.")
         if self.schema_version != PERCEPTUAL_TARGET_SCHEMA_VERSION:
             raise ValueError("Unsupported perceptual target profile schema version.")
