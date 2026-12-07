@@ -199,6 +199,7 @@ class AutomationDirector:
         self._active_variation_layer_ids: tuple[str, ...] = ()
         self._layer_last_variation_at: dict[str, float] = {}
         self._manual_layer_until: dict[str, float] = {}
+        self._manual_layer_latched: set[str] = set()
         self._last_layer_fx_variation = False
         self._last_peak_context = False
         self._director = GenerativeVariationDirector()
@@ -280,6 +281,7 @@ class AutomationDirector:
         self._active_variation_layer_ids = ()
         self._layer_last_variation_at.clear()
         self._manual_layer_until.clear()
+        self._manual_layer_latched.clear()
         self._last_layer_fx_variation = False
         self._last_peak_context = False
         self._macro_values.clear()
@@ -458,6 +460,7 @@ class AutomationDirector:
             for layer_id, stamp in self._manual_layer_until.items()
             if layer_id in valid_ids
         }
+        self._manual_layer_latched.intersection_update(valid_ids)
 
     def prepare_layer_lock(self, layer_id: str) -> bool:
         """Cancel live AUTO PERF work and restore temporary peak boost before locking."""
@@ -493,20 +496,26 @@ class AutomationDirector:
     def notify_layer_manual_override(
         self,
         layer_id: str,
-        duration_seconds: float = 3.0,
+        duration_seconds: float | None = 3.0,
         now: float | None = None,
         *,
         invalidate_peak_particle_base: bool = False,
     ) -> None:
-        """Suspend automatic changes after a direct operator edit."""
+        """Suspend automatic changes until timeout or explicit operator release."""
         stamp = time.monotonic() if now is None else float(now)
-        duration = max(0.0, min(120.0, float(duration_seconds)))
-        if duration <= 0.0:
-            return
-        self._manual_layer_until[layer_id] = max(
-            self._manual_layer_until.get(layer_id, 0.0),
-            stamp + duration,
-        )
+        if duration_seconds is None:
+            self._manual_layer_latched.add(layer_id)
+            self._manual_layer_until.pop(layer_id, None)
+        else:
+            self._manual_layer_latched.discard(layer_id)
+            duration = max(0.0, min(120.0, float(duration_seconds)))
+            if duration <= 0.0:
+                self._manual_layer_until.pop(layer_id, None)
+            else:
+                self._manual_layer_until[layer_id] = max(
+                    self._manual_layer_until.get(layer_id, 0.0),
+                    stamp + duration,
+                )
         self._layout_morphs.pop(layer_id, None)
         if invalidate_peak_particle_base:
             # Generator edits to particle density/emission supersede the cached
@@ -517,6 +526,8 @@ class AutomationDirector:
         )
 
     def _is_manual_layer_override(self, layer_id: str, now: float) -> bool:
+        if layer_id in self._manual_layer_latched:
+            return True
         deadline = self._manual_layer_until.get(layer_id, 0.0)
         if deadline <= now:
             self._manual_layer_until.pop(layer_id, None)
