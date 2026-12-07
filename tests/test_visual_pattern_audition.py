@@ -149,12 +149,13 @@ def test_manual_override_callback_runs_before_audition_snapshot_and_restore():
     )
     service.audition_step("audition-pattern", "audition-object")
 
+    assert notifications == [(layer.id, {"position"})]
+    assert composition.get_layer(layer.id).position == pytest.approx((0.5, 0.5))
+    service.cancel("audition-pattern")
     assert notifications == [
         (layer.id, {"position"}),
         (layer.id, {"position"}),
     ]
-    assert composition.get_layer(layer.id).position == pytest.approx((0.5, 0.5))
-    service.cancel("audition-pattern")
     assert composition.get_layer(layer.id).position == pytest.approx((0.4, 0.55))
 
 
