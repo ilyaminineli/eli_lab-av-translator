@@ -14,8 +14,10 @@ from core.perceptual_intelligence import (
     PerceptualTargetProfile,
     SafeRegion,
     assess_perceptual_targets,
+    compare_perceptual_candidate,
     estimate_perceptual_context,
     transformed_layer_bounds,
+    PerceptualContext,
 )
 
 
@@ -460,3 +462,247 @@ def test_context_models_do_not_import_application_qt_renderer_or_clock_owners():
         for name in imports
         for prefix in forbidden
     )
+
+
+def _manual_context(*, revision, coverage, contrast):
+    metrics = (
+        PerceptualMetricEstimate(
+            metric_id="screen_coverage",
+            value=coverage,
+            unit="normalized_screen_area",
+            method="fixture-raster-v1",
+            source="fixture-frame",
+            confidence=0.95,
+            captured_at_monotonic_seconds=20.0,
+            freshness_seconds=2.0,
+            resolution=(1920, 1080),
+        ),
+        PerceptualMetricEstimate(
+            metric_id="luminance_contrast_range",
+            value=contrast,
+            unit="normalized_luminance_range",
+            method="fixture-raster-v1",
+            source="fixture-frame",
+            confidence=0.9,
+            captured_at_monotonic_seconds=20.0,
+            freshness_seconds=2.0,
+            resolution=(1920, 1080),
+        ),
+    )
+    return PerceptualContext(
+        scene_id="candidate-scene",
+        composition_revision=revision,
+        output_profile_id="projector-1920x1080",
+        captured_at_monotonic_seconds=20.0,
+        metrics=metrics,
+    )
+
+
+def test_candidate_comparison_reports_improved_and_degraded_dimensions_separately():
+    before = _manual_context(revision=11, coverage=0.86, contrast=0.22)
+    after = _manual_context(revision=12, coverage=0.58, contrast=0.82)
+    profile = PerceptualTargetProfile(
+        profile_id="artist-authored-balance",
+        name="Dense passages with controlled contrast",
+        intent="Allow high coverage while keeping contrast within a deliberate range.",
+        revision=3,
+        targets=(
+            PerceptualMetricTarget(
+                metric_id="screen_coverage",
+                preferred_minimum=0.25,
+                preferred_maximum=0.7,
+                soft_margin=0.3,
+            ),
+            PerceptualMetricTarget(
+                metric_id="luminance_contrast_range",
+                preferred_minimum=0.1,
+                preferred_maximum=0.4,
+                soft_margin=0.2,
+            ),
+        ),
+    )
+
+    comparison = compare_perceptual_candidate(
+        "candidate-subtract-secondary",
+        before,
+        after,
+        profile,
+        now_monotonic_seconds=20.1,
+    )
+
+    assert comparison.improved_metrics == ("screen_coverage",)
+    assert comparison.degraded_metrics == ("luminance_contrast_range",)
+    assert comparison.no_new_hard_blockers is True
+    assert comparison.before_revision == 11
+    assert comparison.after_revision == 12
+    assert not hasattr(comparison, "total_score")
+
+
+def test_hold_candidate_has_zero_perceptual_delta_and_is_not_penalized_for_stillness():
+    context = _manual_context(revision=6, coverage=0.92, contrast=0.25)
+    profile = PerceptualTargetProfile(
+        profile_id="controlled-overload",
+        name="Intentional dense scene",
+        intent="The artist authored this dense state; do not apply a universal sparsity rule.",
+        revision=1,
+        targets=(
+            PerceptualMetricTarget(
+                metric_id="screen_coverage",
+                preferred_minimum=0.0,
+                preferred_maximum=1.0,
+            ),
+            PerceptualMetricTarget(
+                metric_id="luminance_contrast_range",
+                preferred_minimum=0.0,
+                preferred_maximum=1.0,
+            ),
+        ),
+    )
+
+    comparison = compare_perceptual_candidate(
+        "hold-current-scene",
+        context,
+        context,
+        profile,
+        now_monotonic_seconds=20.1,
+    )
+
+    assert comparison.improved_metrics == ()
+    assert comparison.degraded_metrics == ()
+    assert all(item.fit_delta == pytest.approx(0.0) for item in comparison.metric_deltas)
+    assert comparison.no_new_hard_blockers is True
+
+
+def test_candidate_comparison_exposes_hard_constraint_introduction():
+    before = _manual_context(revision=1, coverage=0.5, contrast=0.3)
+    after = _manual_context(revision=2, coverage=0.97, contrast=0.3)
+    profile = PerceptualTargetProfile(
+        profile_id="safe-coverage",
+        name="Maximum allowed coverage",
+        intent="Protect a clear region for the installation.",
+        revision=1,
+        targets=(
+            PerceptualMetricTarget(
+                metric_id="screen_coverage",
+                preferred_minimum=0.2,
+                preferred_maximum=0.7,
+                hard_maximum=0.9,
+            ),
+        ),
+    )
+
+    comparison = compare_perceptual_candidate(
+        "candidate-full-screen",
+        before,
+        after,
+        profile,
+        now_monotonic_seconds=20.1,
+    )
+    assert comparison.no_new_hard_blockers is False
+    assert comparison.new_hard_blockers
+    fit = comparison.metric_deltas[0]
+    assert fit.hard_constraint_introduced is True
+
+
+def test_candidate_comparison_does_not_treat_missing_after_metric_as_improvement():
+    before = _manual_context(revision=4, coverage=0.5, contrast=0.3)
+    after = PerceptualContext(
+        scene_id="candidate-scene",
+        composition_revision=5,
+        output_profile_id="projector-1920x1080",
+        captured_at_monotonic_seconds=20.0,
+        metrics=(
+            PerceptualMetricEstimate(
+                metric_id="screen_coverage",
+                value=0.5,
+                unit="normalized_screen_area",
+                method="fixture",
+                source="fixture",
+                confidence=0.95,
+                captured_at_monotonic_seconds=20.0,
+                freshness_seconds=2.0,
+                resolution=(1920, 1080),
+            ),
+        ),
+    )
+    profile = PerceptualTargetProfile(
+        profile_id="coverage-and-contrast",
+        name="Coverage and contrast",
+        intent="Both dimensions are required for this target profile.",
+        revision=1,
+        targets=(
+            PerceptualMetricTarget(
+                metric_id="screen_coverage",
+                preferred_minimum=0.0,
+                preferred_maximum=1.0,
+            ),
+            PerceptualMetricTarget(
+                metric_id="luminance_contrast_range",
+                preferred_minimum=0.1,
+                preferred_maximum=0.7,
+                required=True,
+            ),
+        ),
+    )
+
+    comparison = compare_perceptual_candidate(
+        "candidate-missing-contrast",
+        before,
+        after,
+        profile,
+        now_monotonic_seconds=20.1,
+    )
+    assert comparison.missing_after == ("luminance_contrast_range",)
+    assert comparison.new_hard_blockers
+    assert comparison.improved_metrics == ()
+
+
+def test_optional_missing_after_metric_does_not_create_hard_blocker():
+    before = _manual_context(revision=1, coverage=0.5, contrast=0.3)
+    after = PerceptualContext(
+        scene_id="candidate-scene",
+        composition_revision=2,
+        output_profile_id="projector-1920x1080",
+        captured_at_monotonic_seconds=20.0,
+        metrics=(
+            PerceptualMetricEstimate(
+                metric_id="screen_coverage",
+                value=0.5,
+                unit="normalized_screen_area",
+                method="fixture",
+                source="fixture",
+                confidence=0.95,
+                captured_at_monotonic_seconds=20.0,
+                freshness_seconds=2.0,
+                resolution=(1920, 1080),
+            ),
+        ),
+    )
+    profile = PerceptualTargetProfile(
+        profile_id="coverage-optional-contrast",
+        name="Optional contrast",
+        intent="Contrast may be unavailable for metadata-only previews.",
+        revision=1,
+        targets=(
+            PerceptualMetricTarget(
+                metric_id="screen_coverage",
+                preferred_minimum=0.0,
+                preferred_maximum=1.0,
+            ),
+            PerceptualMetricTarget(
+                metric_id="luminance_contrast_range",
+                preferred_minimum=0.1,
+                preferred_maximum=0.7,
+                required=False,
+            ),
+        ),
+    )
+    comparison = compare_perceptual_candidate(
+        "candidate-metadata-only",
+        before,
+        after,
+        profile,
+        now_monotonic_seconds=20.1,
+    )
+    assert comparison.missing_after == ("luminance_contrast_range",)
+    assert comparison.new_hard_blockers == ()
