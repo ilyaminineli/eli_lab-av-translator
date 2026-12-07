@@ -1524,6 +1524,38 @@ def test_application_dispatches_motif_entry_on_existing_timeline() -> None:
     assert app.performance_timeline.snapshot()["last_event_type"] == "music_event"
 
 
+def test_authored_motif_exit_clears_active_state_and_notifies_visual_consumer() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.music_intelligence.active_motif_id = "motif-alpha"
+    app.composition = Composition()
+    deactivations: list[dict[str, object]] = []
+    app.events.subscribe(
+        "visual.motif.deactivated",
+        lambda **payload: deactivations.append(payload),
+    )
+
+    event = music_event(
+        event_id="motif-exit",
+        event_kind="motif_exit",
+        clock_domain="immediate",
+        musical_time={},
+        payload={"motif_id": "motif-alpha"},
+    )
+    applied, _ = app._apply_music_event(event)
+
+    assert applied is True
+    assert app.music_intelligence.active_motif_id == ""
+    assert deactivations == [
+        {
+            "motif_id": "motif-alpha",
+            "source_event_id": "motif-exit",
+            "confidence": 1.0,
+        }
+    ]
+
+
 def test_timeline_rewind_and_replay_reproduce_the_same_motif_activation() -> None:
     app = Application.__new__(Application)
     app.events = EventBus()
