@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from core.application import Application
@@ -151,11 +153,9 @@ def test_anchor_fragment_field_sequence_has_lineage_seed_lock_and_persistence(
         event_type="conceal",
         object_id=selected_fragment.object_id,
     )
-    success, _message = app._execute_visual_timeline_event(conceal and type(
-        "TimelineEventAdapter",
-        (),
-        {"payload": {"event": conceal.to_dict()}},
-    )())
+    success, _message = app._execute_visual_timeline_event(
+        SimpleNamespace(payload={"event": conceal.to_dict()})
+    )
     assert success
     hidden_layer = composition.get_layer(selected_fragment.layer_id)
     assert hidden_layer.visible is False
@@ -203,8 +203,9 @@ def test_anchor_fragment_field_sequence_has_lineage_seed_lock_and_persistence(
     restored, _metadata = ProjectManager().load(path)
     assert restored.get_visual_motif("motif-anchor") is not None
     assert restored.get_visual_motif("motif-fragment-field") is not None
-    assert restored.get_visual_object(returned.created_object_ids[0]).lineage.operation_id == returned.operation_id
-    assert restored.get_visual_object(returned.created_object_ids[0]).variation_id == returned.variation_ids[0]
+    restored_return = restored.get_visual_object(returned.created_object_ids[0])
+    assert restored_return.lineage.operation_id == returned.operation_id
+    assert restored_return.variation_id == returned.variation_ids[0]
     assert restored.get_layer("layer-anchor").locked is True
     assert len(restored.layers) == len(restored.visual_objects)
     assert all(
