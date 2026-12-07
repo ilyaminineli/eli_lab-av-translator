@@ -125,6 +125,12 @@ def test_fracture_has_bounded_deterministic_child_order_and_parent_lineage():
         assert child.lineage.source_object_ids == ["anchor-object"]
         assert child.lineage.motif_id == "anchor-motif"
         assert child.lineage.transformation == "fracture"
+        assert child.lineage.operation_parameters == {
+            "seed": 77,
+            "spread": 0.2,
+            "child_index": len(one.created_layers[: one.created_layers.index(layer) + 1]),
+            "child_count": 5,
+        }
         assert max(layer.scale) < 1.0
 
 
@@ -424,6 +430,7 @@ def test_legacy_lineage_payload_defaults_additive_operation_fields():
     assert restored.variation_id is None
     assert restored.variation_seed is None
     assert restored.variation_values == {}
+    assert restored.operation_parameters == {}
 
 
 def test_commit_rejects_source_removed_after_candidate_staging():
@@ -455,3 +462,22 @@ def test_motif_return_rejects_unresolved_source_object_layer_association():
             source_object.object_id,
             Layer(),
         )
+
+
+def test_fracture_parameters_survive_composition_round_trip():
+    composition, source, _ = _composition_with_anchor()
+    result = _operations(composition).fracture(
+        source.id,
+        3,
+        spread=0.18,
+        seed=456,
+    )
+    restored = Composition.from_dict(composition.to_dict())
+    child = restored.visual_object_for_layer(result.created_layers[1].id)
+
+    assert child.lineage.operation_parameters == {
+        "seed": 456,
+        "spread": 0.18,
+        "child_index": 2,
+        "child_count": 3,
+    }
