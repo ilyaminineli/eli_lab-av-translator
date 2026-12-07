@@ -1215,8 +1215,8 @@ class Application:
             accepted=True,
             payload=dict(payload or {}),
             provenance={
-                "adapter": "application.submit_sonata_music_event",
                 **dict(provenance or {}),
+                "adapter": "application.submit_sonata_music_event",
             },
         )
         return self.submit_music_event(event, now_monotonic=now_monotonic)
