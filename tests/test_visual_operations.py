@@ -118,7 +118,7 @@ def test_fracture_has_bounded_deterministic_child_order_and_parent_lineage():
     assert [item.name.rsplit(" ", 1)[-1] for item in one.created_layers] == [
         "01/05", "02/05", "03/05", "04/05", "05/05"
     ]
-    for layer in one.created_layers:
+    for index, layer in enumerate(one.created_layers, start=1):
         child = first.visual_object_for_layer(layer.id)
         assert child is not None
         assert child.lineage.parent_object_id == "anchor-object"
@@ -128,7 +128,7 @@ def test_fracture_has_bounded_deterministic_child_order_and_parent_lineage():
         assert child.lineage.operation_parameters == {
             "seed": 77,
             "spread": 0.2,
-            "child_index": len(one.created_layers[: one.created_layers.index(layer) + 1]),
+            "child_index": index,
             "child_count": 5,
         }
         assert max(layer.scale) < 1.0
