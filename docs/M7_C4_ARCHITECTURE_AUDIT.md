@@ -377,3 +377,20 @@ C3's own verification document also leaves full SONATA producer/rehearsal valida
 | C4 | Audit, provisional contract draft and detached CPU-only prototype | Pre-gate work only |
 
 **Final gate remains closed.** Even if C1 is formally accepted after hardware review, both C2 and C3 still require accepted contracts and evidence before production AV Maestro implementation may start.
+
+
+## 13. Seven-context snapshot prototype
+
+The detached folder now also contains `context_model.py`, a renderer-independent immutable schema experiment. It defines:
+
+- `MusicalContext`: source class/ID, clock domain, musical position, section/phrase/motif references, confidence and provenance.
+- `AudioObservationContext`: source, analysis window, capture time, age/freshness, overall confidence and per-feature measurements with units/confidence/evidence references.
+- `VisualCompositionContext`: scene/composition revision, stable object/layer pairs, object revisions, roles, motif/gesture/pattern references, lineage parent IDs and bounded recent-history/transition references.
+- `PerceptualContext`: bounded metric estimates with method, unit, confidence, age/freshness and resolution.
+- `ArtistIntentContext`: brief/identity/score revisions, operating mode, locks, scoped overrides, freeze scopes, allowed strategies and stochastic permission.
+- `RuntimeContext`: frame/planning budgets, CPU/GPU/memory pressure estimates, output/safety profile references, capabilities and candidate bound.
+- `RendererIndependentPlanningSnapshot`: work/track/trigger identity, composition revision, capture timestamp, seed and all contexts.
+
+The model is immutable and computes a deterministic content fingerprint. It has no Application, Qt, renderer, GL, timer, scheduler, transport or networking imports. Its audio/perceptual fields intentionally exceed the current C3/C2 code contracts where needed; this is a proposal fixture, not an adapter or claim that those upstream types already supply the fields. In particular, do not map the current C3 AudioObservation to this richer C4 record until C3 accepts analysis-window, confidence and provenance semantics.
+
+The complete detached suite now reports **50 passing tests** with `compileall` successful. These include eleven tests for full-context serialization/fingerprinting, freshness, identity/lineage, artist authority, runtime bounds and dependency isolation. This remains detached test evidence only.
