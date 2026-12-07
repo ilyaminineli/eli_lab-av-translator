@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 
 MAX_VECTOR_PATHS = 12
-MAX_VECTOR_SEGMENTS = 256
+MAX_FLOW_SEGMENTS = 256
 MAX_VECTOR_POINTS = 2_048
 MAX_MATERIAL_STAGES = 8
 MAX_MATERIAL_PIXELS = 2_073_600
@@ -55,8 +55,8 @@ def cubic_bezier(
     """Evaluate a cubic Bézier curve as normalized XY coordinates."""
     if len(control_points) != 4:
         raise ValueError("A cubic Bézier curve requires exactly four control points.")
-    if isinstance(segments, bool) or not 2 <= int(segments) <= MAX_VECTOR_SEGMENTS:
-        raise ValueError(f"segments must be between 2 and {MAX_VECTOR_SEGMENTS}.")
+    if isinstance(segments, bool) or not 2 <= int(segments) <= MAX_FLOW_SEGMENTS:
+        raise ValueError(f"segments must be between 2 and {MAX_FLOW_SEGMENTS}.")
     points = np.asarray(control_points, dtype=np.float64)
     if points.shape != (4, 2) or not np.isfinite(points).all():
         raise ValueError("Bézier control points must be four finite XY pairs.")
