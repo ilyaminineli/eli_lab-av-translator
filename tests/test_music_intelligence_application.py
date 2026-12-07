@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from core.application import Application
 from core.composition import Composition, Layer
 from core.event_bus import EventBus
@@ -413,3 +415,22 @@ def test_explicit_performer_cue_can_override_automatic_window_and_reestablish_it
     assert success is True
     assert layer.opacity == 0.9
     assert overridden == [layer.id]
+
+def test_timeline_visual_cue_event_requires_only_a_bounded_score_reference() -> None:
+    from core.performance_timeline import PerformanceTimelineEvent
+
+    event = PerformanceTimelineEvent(
+        bar=4,
+        beat=2,
+        event_type="visual_cue",
+        payload={"score_id": "score-1", "cue_id": "cue-1"},
+    )
+    assert event.payload == {"score_id": "score-1", "cue_id": "cue-1"}
+
+    with pytest.raises(ValueError, match="requires a cue ID"):
+        PerformanceTimelineEvent(
+            bar=4,
+            beat=2,
+            event_type="visual_cue",
+            payload={"score_id": "score-1"},
+        )
