@@ -139,6 +139,18 @@ class VisualPatternAuditionService:
             state.last_result = f"{gesture.name} · hold/no-op"
             return layer
 
+        if self.on_manual_override is not None:
+            self.on_manual_override(layer.id, set(changes))
+            # The override callback may restore an automation baseline through
+            # LayerManager, replacing the live Layer instance. Re-read before
+            # computing the candidate and the cancellation snapshot.
+            layer = self.composition.get_layer(layer.id)
+            if layer is None:
+                raise KeyError("The audition target Layer was removed by its override callback.")
+            if layer.locked:
+                raise PermissionError(f"Layer {layer.id!r} is locked.")
+
+        changes = self._gesture_changes(gesture, layer, step.intensity)
         baseline = {
             name: getattr(layer, name)
             for name in changes
@@ -148,8 +160,6 @@ class VisualPatternAuditionService:
             raise ValueError(
                 f"An audition may preserve at most {MAX_AUDITION_RESTORE_FIELDS} fields."
             )
-        if self.on_manual_override is not None:
-            self.on_manual_override(layer.id, set(changes))
         updated = self.layer_manager.update_layer(
             layer.id,
             operation="pattern_audition",
