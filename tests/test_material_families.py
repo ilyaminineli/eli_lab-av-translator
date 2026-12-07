@@ -300,3 +300,29 @@ def test_layer_history_bank_enforces_layer_and_frame_caps() -> None:
     with pytest.raises(ValueError, match="byte limit"):
         tiny = LayerHistoryBank(max_frame_bytes=64, max_total_bytes=64)
         tiny.append("too-large", frame, 1.0)
+
+
+def test_layer_history_bank_enforces_global_byte_limit_and_timestamp_dedupe() -> None:
+    from rendering.layer_history import LayerHistoryBank
+
+    bank = LayerHistoryBank(
+        max_layers=2,
+        max_frames=3,
+        max_frame_bytes=64,
+        max_total_bytes=128,
+    )
+    first = np.full((4, 4, 4), 1, dtype=np.uint8)
+    second = np.full((4, 4, 4), 2, dtype=np.uint8)
+    third = np.full((4, 4, 4), 3, dtype=np.uint8)
+
+    assert bank.append("a", first, 1.0)
+    assert not bank.append("a", second, 1.0)
+    assert bank.append("b", second, 2.0)
+    assert bank.total_bytes == 128
+    assert bank.append("a", third, 3.0)
+    assert bank.total_bytes == 128
+
+    assert bank.frame("a", 1) is not None
+    assert int(bank.frame("a", 1)[0, 0, 0]) == 3
+    assert bank.frame("a", 2) is None
+    assert int(bank.frame("b", 1)[0, 0, 0]) == 2
