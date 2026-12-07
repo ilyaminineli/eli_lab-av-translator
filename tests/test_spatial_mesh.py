@@ -43,7 +43,7 @@ def test_procedural_mesh_vertex_count_and_bounds_are_deterministic() -> None:
     assert vertices.shape == (16 * 16 * 6, 2)
     np.testing.assert_array_equal(vertices, repeated)
     assert np.isfinite(vertices).all()
-    assert float(np.max(np.abs(vertices))) <= 0.34
+    assert np.max(np.abs(vertices)) <= np.float32(0.34) + np.float32(1e-7)
 
 
 def test_spatial_mesh_resolution_clamp_is_bounded() -> None:

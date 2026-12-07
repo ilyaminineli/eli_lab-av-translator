@@ -243,7 +243,10 @@ class GeneratorRasterizer:
                     else:
                         path.lineTo(position)
                 painter.setPen(
-                    QPen(primary if index % 2 == 0 else secondary, line_width)
+                    self._pen(
+                        primary if index % 2 == 0 else secondary,
+                        line_width,
+                    )
                 )
                 painter.drawPath(path)
         elif pattern == "contours":

@@ -121,7 +121,7 @@ class VisualVariationRule:
                         f"Uniform visual variation {label} must be a finite bounded number."
                     )
                 if self.value_type == "integer" and not isinstance(value, int):
-                    raise ValueError("Integer variation rules require integer bounds.")
+                    raise ValueError("Integer variation rule requires integer bounds.")
                 bounds.append(numeric)
             if bounds[0] >= bounds[1]:
                 raise ValueError("Uniform visual variation minimum must be less than maximum.")
