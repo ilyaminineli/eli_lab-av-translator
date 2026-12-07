@@ -294,6 +294,7 @@ class VisualGrammarPanel(QWidget):
     def _run_operation(self, operation) -> None:
         try:
             receipt = operation()
+            self.application.on_visual_operation_committed(receipt)
         except (
             AttributeError,
             KeyError,
