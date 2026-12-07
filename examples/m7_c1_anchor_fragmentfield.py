@@ -105,7 +105,7 @@ def build_composition() -> tuple[Composition, Layer, Layer]:
             gesture_id="gesture-fragment-dispersal",
             name="Fragment Dispersal",
             kind="translate",
-            parameters={"distance": 0.22, "radial": True},
+            parameters={"dx": 0.14, "dy": -0.04},
             easing="smoothstep",
             reversible=True,
         )
