@@ -42,6 +42,14 @@ _PAYLOAD_TEMPLATES = {
     "palette_change": '{"palette": "Fuji · 藤"}',
     "modulation": '{"macro_id": "chaos", "value": 0.8, "duration_bars": 4}',
     "transition_cue": '{"scene_id": "scene-id", "morph_seconds": 4.0}',
+    "music_event": (
+        '{"event_id": "sonata-motif-entry-01", "source_id": "sonic_pi", '
+        '"source_class": "authored_fact", "event_kind": "motif_enter", '
+        '"payload": {"motif_id": "motif-id"}, "clock_domain": "bar_beat", '
+        '"musical_time": {"bar": 1, "beat": 1}, "confidence": 1.0, '
+        '"provenance": {"patch": "SONATA"}, "duplicate_policy": "reject", '
+        '"replay_policy": "per_pass"}'
+    ),
 }
 
 _PAYLOAD_TOOLTIPS = {
@@ -80,6 +88,10 @@ _PAYLOAD_TOOLTIPS = {
     "transition_cue": (
         "Recall a saved VJ Scene with a numeric morph. Discrete media/text "
         "changes retain the scene bank's cut policy."
+    ),
+    "music_event": (
+        "A structured semantic music event. The embedded musical_time must match "
+        "this timeline row's bar and beat; audio measurements are not motif or phrase facts."
     ),
 }
 
