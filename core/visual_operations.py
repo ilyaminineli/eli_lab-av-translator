@@ -130,6 +130,9 @@ class VisualCompositionOperations:
         name: str | None = None,
     ) -> VisualOperationResult:
         layer, visual_object = self._source(source_layer_id, operation="duplicate")
+        expectations = {
+            layer.id: (visual_object.object_id, visual_object.revision)
+        }
         operation_id = uuid4().hex
         candidate_layer = self._copy_layer(layer, name=name)
         candidate_object = self._child_object(
@@ -139,9 +142,6 @@ class VisualCompositionOperations:
             operation_id=operation_id,
             sources=[visual_object.object_id],
         )
-        expectations = {
-            layer.id: (visual_object.object_id, visual_object.revision)
-        }
         return self._commit(
             "duplicate",
             operation_id,
@@ -159,6 +159,9 @@ class VisualCompositionOperations:
         seed: int = 0,
     ) -> VisualOperationResult:
         layer, visual_object = self._source(source_layer_id, operation="fracture")
+        expectations = {
+            layer.id: (visual_object.object_id, visual_object.revision)
+        }
         if isinstance(count, bool) or not isinstance(count, int):
             raise ValueError("Fracture count must be an integer.")
         if not 2 <= count <= MAX_VISUAL_OPERATION_OBJECTS:
@@ -212,9 +215,6 @@ class VisualCompositionOperations:
                 )
             )
 
-        expectations = {
-            layer.id: (visual_object.object_id, visual_object.revision)
-        }
         return self._commit(
             "fracture",
             operation_id,
@@ -232,6 +232,10 @@ class VisualCompositionOperations:
         motif_id: str | None = None,
     ) -> VisualOperationResult:
         sources = self._sources(source_layer_ids, minimum=2)
+        expectations = {
+            layer.id: (visual_object.object_id, visual_object.revision)
+            for layer, visual_object in sources
+        }
         if not isinstance(layer_template, Layer):
             raise TypeError("Assembly requires an explicit result Layer template.")
         selected_motif_id = None if motif_id is None else str(motif_id).strip()
@@ -264,10 +268,6 @@ class VisualCompositionOperations:
             )
         result_object.revision = 1
         result_object.normalize()
-        expectations = {
-            layer.id: (visual_object.object_id, visual_object.revision)
-            for layer, visual_object in sources
-        }
         return self._commit(
             "assemble",
             operation_id,
@@ -306,6 +306,9 @@ class VisualCompositionOperations:
             raise ValueError(
                 "Motif return requires a source object explicitly bound to that motif."
             )
+        expectations = {
+            source_layer.id: (source_object.object_id, source_object.revision)
+        }
         if not isinstance(layer_template, Layer):
             raise TypeError("Motif return requires an explicit result Layer template.")
 
@@ -355,9 +358,6 @@ class VisualCompositionOperations:
         result_object.mutation_contract = deepcopy(source_object.mutation_contract)
         result_object.revision = source_object.revision + 1
         result_object.normalize()
-        expectations = {
-            source_layer.id: (source_object.object_id, source_object.revision)
-        }
         return self._commit(
             "motif_return",
             operation_id,
