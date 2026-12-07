@@ -255,3 +255,19 @@ def test_memory_module_has_no_application_clock_or_rendering_dependencies():
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported.add(node.module.split(".", 1)[0])
     assert imported.isdisjoint(forbidden_roots)
+
+
+def test_memory_rejects_snapshot_with_changed_intent_even_when_intent_id_is_reused():
+    from dataclasses import replace
+
+    snapshot = _snapshot()
+    session, decision = _commit(snapshot)
+    changed_snapshot = replace(
+        snapshot,
+        intent=replace(snapshot.intent, target_activity=0.99),
+    )
+    memory = VisualMemory()
+
+    with pytest.raises(ValueError, match="fingerprint"):
+        memory.record_committed(changed_snapshot, decision, session)
+    assert memory.counts() == {"immediate": 0, "track": 0, "work": 0}
