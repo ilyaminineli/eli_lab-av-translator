@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from collections import deque
+
 from types import SimpleNamespace
+from threading import Lock, Thread, get_ident
 
 import pytest
 
@@ -602,3 +605,130 @@ def test_missing_or_mismatched_timeline_cue_reference_fails_safely() -> None:
     success, message = app._execute_performance_timeline_event(mismatched)
     assert success is False
     assert "different visual score" in message
+
+def test_worker_thread_music_input_is_queued_until_existing_application_tick_drains() -> None:
+    app, object_id = _app_with_target()
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-threaded-motif",
+            source_type="music_event",
+            source_key="motif_entry",
+            source_classes=["authored"],
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="reveal",
+            mode="event",
+        )
+    )
+    app._visual_input_thread_id = get_ident()
+    app._visual_input_lock = Lock()
+    app._pending_visual_score_inputs = deque()
+    app._dropped_visual_score_inputs = 0
+    event = MusicEvent(
+        event_id="threaded-authored-event",
+        source_id="sonata",
+        source_class="authored",
+        event_type="motif_entry",
+        clock_domain="authored_music_bar_beat",
+        musical_position={"bar": 10, "beat": 1, "beats_per_bar": 4},
+    )
+    result_holder: list[object] = []
+
+    worker = Thread(
+        target=lambda: result_holder.append(
+            app.submit_music_event(event, now_monotonic=150.0)
+        )
+    )
+    worker.start()
+    worker.join()
+
+    assert result_holder == [[]]
+    assert app.composition.visual_score.cues == []
+    assert app.performance_timeline.list_events() == []
+    assert app.drain_pending_visual_score_inputs(max_items=8) == 1
+    assert len(app.composition.visual_score.cues) == 1
+    assert len(app.performance_timeline.list_events()) == 1
+
+
+def test_worker_thread_audio_input_is_queued_and_applied_only_on_application_thread() -> None:
+    app, object_id = _app_with_target()
+    app.add_music_mapping_rule(
+        MappingRule(
+            mapping_id="mapping-threaded-rms",
+            source_type="audio_observation",
+            source_key="rms",
+            source_classes=["live_audio_observation"],
+            target_type="visual_object",
+            target_id=object_id,
+            target_object_ids=[object_id],
+            action="fade",
+            mode="continuous",
+            input_range=(0.0, 1.0),
+            output_range=(0.0, 1.0),
+            input_units="normalized",
+            output_units="opacity",
+            update_rate_hz=30.0,
+        )
+    )
+    app._visual_input_thread_id = get_ident()
+    app._visual_input_lock = Lock()
+    app._pending_visual_score_inputs = deque()
+    app._dropped_visual_score_inputs = 0
+    observation = AudioObservation(
+        observation_id="threaded-rms",
+        source_id="loopback",
+        source_class="live_audio_observation",
+        feature="rms",
+        clock_domain="performance_monotonic",
+        timestamp_monotonic=151.0,
+        value=0.81,
+        normalized_value=0.81,
+    )
+    layer = app.composition.get_layer("mapped-object-layer")
+    initial_opacity = layer.opacity
+    worker = Thread(
+        target=lambda: app.submit_audio_observation(
+            observation,
+            now_monotonic=151.01,
+        )
+    )
+    worker.start()
+    worker.join()
+
+    assert layer.opacity == initial_opacity
+    assert app.composition.visual_score.cues == []
+    assert app.drain_pending_visual_score_inputs(max_items=8) == 1
+    assert layer.opacity == 0.81
+
+
+def test_visual_score_ingress_queue_is_bounded_and_reports_dropped_inputs() -> None:
+    from core.application import MAX_PENDING_VISUAL_SCORE_INPUTS
+
+    app, _object_id = _app_with_target()
+    app._visual_input_thread_id = get_ident()
+    app._visual_input_lock = Lock()
+    app._pending_visual_score_inputs = deque()
+    app._dropped_visual_score_inputs = 0
+    for index in range(MAX_PENDING_VISUAL_SCORE_INPUTS + 3):
+        app._enqueue_visual_score_input(
+            "music_event",
+            MusicEvent(
+                event_id=f"queued-event-{index}",
+                source_id="sonata",
+                source_class="authored",
+                event_type="motif_entry",
+                clock_domain="authored_music_bar_beat",
+                musical_position={"bar": index + 1, "beat": 1, "beats_per_bar": 4},
+            ),
+        )
+
+    assert len(app._pending_visual_score_inputs) == MAX_PENDING_VISUAL_SCORE_INPUTS
+    assert app._dropped_visual_score_inputs == 3
+    assert app.drain_pending_visual_score_inputs(max_items=1) == 1
+    overflow_events = [
+        event for event in app.events.history
+        if event.event_type == "visual.score.input_overflow"
+    ]
+    assert overflow_events
+    assert overflow_events[-1].payload["dropped_count"] == 3
