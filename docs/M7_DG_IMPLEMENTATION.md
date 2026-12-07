@@ -64,7 +64,7 @@ The existing `FeedbackEngine` remains the live temporal accumulator. It owns a f
 
 ### Remaining M7-E acceptance
 
-Routed per-layer echo ownership, named history routing, explicit UI for material-stage reorder/enable/disable, and history-lifetime controls beyond the existing master feedback controls remain open. The CPU history helper is not wired to the live compositor. Confirm GLSL visual quality and GPU cost on target hardware before acceptance.
+Routed per-layer echo ownership, named history routing and independent per-Layer history-lifetime controls remain open. Ordered stage add/remove/reorder/enable controls, named Riso/Worn printmaking presets, and seeded grain/displacement editing are available in the Layer FX panel. The CPU history helper is not wired to the live compositor. Confirm GLSL visual quality and GPU cost on target hardware before acceptance.
 
 ## M7-F — Signal as visual material
 

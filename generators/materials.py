@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
 
@@ -252,7 +251,7 @@ class MaterialStage:
 
 def normalize_material_stages(raw_stages: object) -> tuple[MaterialStage, ...]:
     """Normalize at most eight ordered stages without losing authored stage IDs."""
-    if not isinstance(raw_stages, (list, tuple)):
+    if not isinstance(raw_stages, list | tuple):
         return ()
     stages: list[MaterialStage] = []
     used_ids: set[str] = set()

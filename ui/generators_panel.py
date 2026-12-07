@@ -1882,11 +1882,31 @@ class GeneratorsPanel(QWidget):
         elif layer.generator_type == "spatial_mesh":
             updates.extend(
                 (
-                    (self.spatial_resolution_slider, self.spatial_resolution_value, int(values["resolution"])),
-                    (self.spatial_displacement_slider, self.spatial_displacement_value, round(values["displacement"] * 100)),
-                    (self.spatial_frequency_slider, self.spatial_frequency_value, round(values["frequency"] * 10)),
-                    (self.spatial_camera_slider, self.spatial_camera_value, round(values["camera_distance"] * 10)),
-                    (self.spatial_instances_slider, self.spatial_instances_value, int(values["instance_count"])),
+                    (
+                        self.spatial_resolution_slider,
+                        self.spatial_resolution_value,
+                        int(values["resolution"]),
+                    ),
+                    (
+                        self.spatial_displacement_slider,
+                        self.spatial_displacement_value,
+                        round(values["displacement"] * 100),
+                    ),
+                    (
+                        self.spatial_frequency_slider,
+                        self.spatial_frequency_value,
+                        round(values["frequency"] * 10),
+                    ),
+                    (
+                        self.spatial_camera_slider,
+                        self.spatial_camera_value,
+                        round(values["camera_distance"] * 10),
+                    ),
+                    (
+                        self.spatial_instances_slider,
+                        self.spatial_instances_value,
+                        int(values["instance_count"]),
+                    ),
                 )
             )
         elif layer.generator_type == "waveform":

@@ -187,16 +187,27 @@ vec3 layer_color_effects(vec3 color, vec2 uv) {
             } else if (stage_type == 12) {
                 vec2 texel = 1.0 / max(vec2(textureSize(u_layer, 0)), vec2(1.0));
                 float eroded = 1.0;
-                eroded = min(eroded, dot(texture(u_layer, clamp(uv + vec2(texel.x, 0.0), vec2(0.001), vec2(0.999))).rgb, vec3(0.2126, 0.7152, 0.0722)));
-                eroded = min(eroded, dot(texture(u_layer, clamp(uv - vec2(texel.x, 0.0), vec2(0.001), vec2(0.999))).rgb, vec3(0.2126, 0.7152, 0.0722)));
-                eroded = min(eroded, dot(texture(u_layer, clamp(uv + vec2(0.0, texel.y), vec2(0.001), vec2(0.999))).rgb, vec3(0.2126, 0.7152, 0.0722)));
-                eroded = min(eroded, dot(texture(u_layer, clamp(uv - vec2(0.0, texel.y), vec2(0.001), vec2(0.999))).rgb, vec3(0.2126, 0.7152, 0.0722)));
+                vec2 east_uv = clamp(uv + vec2(texel.x, 0.0), vec2(0.001), vec2(0.999));
+                vec2 west_uv = clamp(uv - vec2(texel.x, 0.0), vec2(0.001), vec2(0.999));
+                vec2 north_uv = clamp(uv + vec2(0.0, texel.y), vec2(0.001), vec2(0.999));
+                vec2 south_uv = clamp(uv - vec2(0.0, texel.y), vec2(0.001), vec2(0.999));
+                vec3 luma_weights = vec3(0.2126, 0.7152, 0.0722);
+                eroded = min(eroded, dot(texture(u_layer, east_uv).rgb, luma_weights));
+                eroded = min(eroded, dot(texture(u_layer, west_uv).rgb, luma_weights));
+                eroded = min(eroded, dot(texture(u_layer, north_uv).rgb, luma_weights));
+                eroded = min(eroded, dot(texture(u_layer, south_uv).rgb, luma_weights));
                 float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
                 color *= mix(1.0, min(1.0, eroded / max(luma, 0.001)), amount);
             } else if (stage_type == 13) {
                 float stage_seed = float(u_fx_stage_seed[i]);
-                vec2 shift = vec2(hash21(vec2(stage_seed, 1.0)), hash21(vec2(stage_seed, 2.0))) - 0.5;
-                vec3 shifted = texture(u_layer, clamp(uv + shift * amount * 0.035, vec2(0.001), vec2(0.999))).rgb;
+                vec2 shift = vec2(
+                    hash21(vec2(stage_seed, 1.0)),
+                    hash21(vec2(stage_seed, 2.0))
+                ) - 0.5;
+                vec2 shifted_uv = clamp(
+                    uv + shift * amount * 0.035, vec2(0.001), vec2(0.999)
+                );
+                vec3 shifted = texture(u_layer, shifted_uv).rgb;
                 color = mix(color, shifted, amount);
             }
         }
@@ -1083,7 +1094,9 @@ class Compositor:
             if is_particle_system:
                 layer_texture = particle_outputs.get(layer.id)
             elif is_spatial_mesh:
-                layer_texture = spatial_outputs.get(layer.id) or self.source_textures.get(layer.source_id)
+                layer_texture = spatial_outputs.get(layer.id) or self.source_textures.get(
+                    layer.source_id
+                )
             else:
                 layer_texture = self.source_textures.get(layer.source_id)
             if layer_texture is None and not is_particle_layer:

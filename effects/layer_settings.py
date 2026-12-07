@@ -184,13 +184,25 @@ def apply_effect_chain_preset(name: str) -> dict[str, Any]:
         ],
         "Riso Plate": [
             {"type": "monochrome", "amount": 0.82, "enabled": True, "stage_id": "plate-mono"},
-            {"type": "halftone", "amount": 0.72, "seed": 241, "enabled": True, "stage_id": "plate-screen"},
-            {"type": "grain", "amount": 0.18, "seed": 71, "enabled": True, "stage_id": "paper-grain"},
+            {
+                "type": "halftone", "amount": 0.72, "seed": 241,
+                "enabled": True, "stage_id": "plate-screen",
+            },
+            {
+                "type": "grain", "amount": 0.18, "seed": 71,
+                "enabled": True, "stage_id": "paper-grain",
+            },
         ],
         "Worn Master": [
-            {"type": "erosion", "amount": 0.52, "seed": 19, "enabled": True, "stage_id": "edge-wear"},
+            {
+                "type": "erosion", "amount": 0.52, "seed": 19,
+                "enabled": True, "stage_id": "edge-wear",
+            },
             {"type": "threshold", "amount": 0.66, "enabled": True, "stage_id": "ink-threshold"},
-            {"type": "grain", "amount": 0.28, "seed": 113, "enabled": True, "stage_id": "paper-noise"},
+            {
+                "type": "grain", "amount": 0.28, "seed": 113,
+                "enabled": True, "stage_id": "paper-noise",
+            },
         ],
         "Clean": [],
     }

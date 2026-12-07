@@ -938,7 +938,11 @@ class LayerPanel(QWidget):
         self.fx_stage_list.clear()
         for stage in values["stages"]:
             title = EFFECT_STAGE_TYPES[stage["type"]]
-            seed_label = f' · SEED {int(stage.get("seed", 0))}' if stage["type"] in {"grain", "displacement"} else ""
+            seed_label = (
+                f' · SEED {int(stage.get("seed", 0))}'
+                if stage["type"] in {"grain", "displacement"}
+                else ""
+            )
             item = QListWidgetItem(f'{title} · {stage["amount"]:.2f}{seed_label}')
             item.setData(Qt.ItemDataRole.UserRole, dict(stage))
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
@@ -972,7 +976,11 @@ class LayerPanel(QWidget):
             return
         stage["amount"] = value
         item.setData(Qt.ItemDataRole.UserRole, stage)
-        seed_label = f' · SEED {int(stage.get("seed", 0))}' if stage["type"] in {"grain", "displacement"} else ""
+        seed_label = (
+            f' · SEED {int(stage.get("seed", 0))}'
+            if stage["type"] in {"grain", "displacement"}
+            else ""
+        )
         item.setText(f'{EFFECT_STAGE_TYPES[stage["type"]]} · {value:.2f}{seed_label}')
         self._commit_fx_stages()
 
@@ -1091,13 +1099,25 @@ class LayerPanel(QWidget):
             ],
             "Riso Plate": [
                 {"type": "monochrome", "amount": 0.82, "enabled": True, "stage_id": "plate-mono"},
-                {"type": "halftone", "amount": 0.72, "seed": 241, "enabled": True, "stage_id": "plate-screen"},
-                {"type": "grain", "amount": 0.18, "seed": 71, "enabled": True, "stage_id": "paper-grain"},
+                {
+                    "type": "halftone", "amount": 0.72, "seed": 241,
+                    "enabled": True, "stage_id": "plate-screen",
+                },
+                {
+                    "type": "grain", "amount": 0.18, "seed": 71,
+                    "enabled": True, "stage_id": "paper-grain",
+                },
             ],
             "Worn Master": [
-                {"type": "erosion", "amount": 0.52, "seed": 19, "enabled": True, "stage_id": "edge-wear"},
+                {
+                    "type": "erosion", "amount": 0.52, "seed": 19,
+                    "enabled": True, "stage_id": "edge-wear",
+                },
                 {"type": "threshold", "amount": 0.66, "enabled": True, "stage_id": "ink-threshold"},
-                {"type": "grain", "amount": 0.28, "seed": 113, "enabled": True, "stage_id": "paper-noise"},
+                {
+                    "type": "grain", "amount": 0.28, "seed": 113,
+                    "enabled": True, "stage_id": "paper-noise",
+                },
             ],
         }
         imported = self.application.composition.metadata.get("layer_fx_presets", {})

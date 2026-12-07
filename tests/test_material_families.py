@@ -5,7 +5,6 @@ import pytest
 
 from effects.layer_settings import apply_effect_chain_preset, normalize_effect_stages
 from generators.catalog import normalize_settings
-from generators.rasterizer import GeneratorRasterizer
 from generators.materials import (
     MAX_MATERIAL_STAGES,
     MaterialStage,
@@ -17,6 +16,7 @@ from generators.materials import (
     normalize_material_stages,
     transform_stroke,
 )
+from generators.rasterizer import GeneratorRasterizer
 
 
 def test_cubic_bezier_preserves_endpoints_and_is_bounded() -> None:
