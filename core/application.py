@@ -2982,7 +2982,7 @@ class Application:
     def notify_manual_override(
         self,
         target_id: str,
-        duration_seconds: float = 3.0,
+        duration_seconds: float | None = 3.0,
     ) -> None:
         targets = (
             [key for key, spec in TARGET_SPECS.items() if spec.category == "master"]
