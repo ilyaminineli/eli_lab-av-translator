@@ -159,3 +159,17 @@ def test_timeline_add_events_atomic_does_not_partially_append_invalid_batch() ->
 
     assert timeline.list_events() == []
     assert timeline.definition_revision == 0
+
+def test_audition_move_payload_is_accepted_by_bounded_timeline_serializer() -> None:
+    composition, object_id, pattern_id = _composition_with_pattern()
+    plan = build_visual_pattern_audition(composition, pattern_id, object_id)
+    timeline = PerformanceTimeline()
+
+    event_ids = timeline.add_events_atomic(list(plan.events))
+
+    assert len(event_ids) == 1
+    restored = timeline.list_events()[0]
+    assert restored.event_type == "visual_event"
+    assert restored.payload["event"]["payload"]["position"] == pytest.approx(
+        [0.35, 0.45]
+    )
