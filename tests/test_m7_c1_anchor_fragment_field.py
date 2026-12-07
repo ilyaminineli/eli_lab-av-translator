@@ -172,7 +172,7 @@ def test_anchor_fragment_field_sequence_has_lineage_seed_lock_and_persistence(
         [selected_fragment.object_id],
         "motif-fragment-field",
         rules=[variation_rule],
-        pattern=composition.get_visual_pattern("pattern-fragment-entry"),
+        pattern_id="pattern-fragment-entry",
         seed_salt=41,
     )
     replayed = engine.motif_return(
