@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import deque
+
 import hashlib
 import json
 import logging
@@ -7,6 +9,7 @@ import math
 import random
 import tempfile
 import time
+from threading import Lock, get_ident
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -175,6 +178,9 @@ _MASTER_MODULATION_FLDS = frozenset(
 )
 
 
+MAX_PENDING_VISUAL_SCORE_INPUTS = 512
+
+
 class Application:
     """Coordinates application services without depending on Qt widgets."""
 
@@ -183,6 +189,12 @@ class Application:
 
         self.generator_raster_service = GeneratorRasterService()
         self.events = EventBus()
+        self._visual_input_thread_id = get_ident()
+        self._visual_input_lock = Lock()
+        self._pending_visual_score_inputs: deque[
+            tuple[str, MusicEvent | AudioObservation]
+        ] = deque()
+        self._dropped_visual_score_inputs = 0
         self.control_events = ControlEventQueue()
         self.osc_receiver = OSCReceiver(self.submit_control_event)
         self.performance_control = PerformanceControlState()
