@@ -97,7 +97,8 @@ def test_application_schedules_authored_music_cue_on_existing_timeline_and_execu
     assert app.composition.get_layer("mapped-object-layer").visible is True
 
 
-def test_application_applies_audio_observation_immediately_through_shared_mutation_adapter():
+def test_application_applies_audio_observation_immediately_through_shared_mutation_adapter(
+) -> None:
     app, object_id = _app_with_target()
     app.add_music_mapping_rule(
         MappingRule(
