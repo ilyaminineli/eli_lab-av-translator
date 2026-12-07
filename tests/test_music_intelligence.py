@@ -429,6 +429,40 @@ def test_visual_score_round_trip_keeps_facts_hypotheses_and_rules_separate() -> 
     assert service.score.hypotheses == []
 
 
+def test_performance_seconds_events_remain_stored_without_parallel_scheduling() -> None:
+    app = Application.__new__(Application)
+    app.events = EventBus()
+    app.music_intelligence = MusicIntelligenceService()
+    app.performance_timeline = PerformanceTimeline()
+    event = MusicEvent(
+        event_id="seconds-only",
+        source_id="offline-fixture",
+        source_class="imported_structured_fact",
+        event_kind="section_enter",
+        payload={"section_id": "middle"},
+        clock_domain="performance_seconds",
+        performance_time_seconds=123.5,
+    )
+    accepted = app.music_intelligence.ingest(event, received_at=250.0, now=250.0)
+    assert accepted is not None
+    app._receive_music_event(accepted)
+    assert app.performance_timeline.list_events() == []
+    assert app.music_intelligence.score.events[0].performance_time_seconds == 123.5
+
+
+def test_unaccepted_inferred_fact_cannot_enter_music_event_stream() -> None:
+    with pytest.raises(ValueError, match="Unaccepted offline hypotheses"):
+        MusicEvent(
+            event_id="unaccepted",
+            source_id="offline-analysis",
+            source_class="offline_inferred_hypothesis",
+            event_kind="section_enter",
+            payload={"section_id": "candidate"},
+            musical_time={"bar": 8, "beat": 1},
+            accepted=False,
+        ).normalize()
+
+
 def test_timeline_music_event_uses_existing_bar_beat_cursor() -> None:
     event = music_event(
         event_id="timeline-event",
@@ -637,8 +671,7 @@ def test_rewind_rearms_timeline_and_per_pass_music_events() -> None:
         replay_policy="never",
     )
     app.music_intelligence.ingest(event, received_at=100.0, now=100.0)
-    success, _ = app._apply_music_event(event)
-    assert success is True
+    app._receive_music_event(event)
     assert app._timeline_external_anchor_bar == 1
     assert app.music_intelligence.snapshot()["pass_index"] == 1
     assert app._external_timeline_position(100.0) == (1, 1)
