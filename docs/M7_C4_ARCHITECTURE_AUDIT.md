@@ -314,3 +314,14 @@ These items are dependency questions, not C4-owned patches. C4 must consume the 
 | C4 | Audit, draft contract and detached prototype only | **Pre-gate work permitted** |
 
 No production C4 implementation is authorized by the existence of C1/C3 branches or their partial implementation. Re-evaluate only when the upstream owners record accepted contracts and passing evidence.
+
+
+## 10. Detached prototype extension — memory and replay identity
+
+The pre-gate sandbox now also contains `prototypes/m7_c4_detached/memory.py`, a separate CPU-only three-horizon memory model. It records stable semantic references at the immediate (work/track/phrase), track and work scopes. Each record carries decision/snapshot/intent IDs, trigger, selected action/reason, affected object IDs, candidate seed, generator version and replay fingerprint.
+
+Memory updates require a `CandidateSession` in `committed` state whose candidate matches the selected decision and whose complete snapshot fingerprint matches the supplied immutable snapshot. Preview, rejection and uncommitted proposal states do not create accepted composition memory. Entry IDs are deterministic; duplicate decision recording is idempotent; each horizon has an independent deterministic FIFO bound; schema-versioned dictionary serialization is round-tripped in tests. The package has no file persistence, database, UI, clock, transport, renderer, GPU or application dependency.
+
+The prototype's fingerprint now includes all authored VisualIntent values and operating mode, not merely the intent ID, so reusing an intent ID while changing its targets does not make two different planning states appear identical. Candidate seed receipts now store the exact per-target PRNG seed used to produce a candidate, rather than a trigger-wide or post-hoc seed. Undo checks late lock and manual-override ownership in addition to revision/value conflicts.
+
+The detached test suite currently reports 33 passing tests after `compileall`. These remain sandbox unit tests only. They are not C1/C2/C3 acceptance evidence and do not establish production memory persistence or atomic mutation behaviour.
