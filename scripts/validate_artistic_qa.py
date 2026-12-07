@@ -194,7 +194,9 @@ def validate_manifest(payload: dict[str, Any]) -> list[str]:
                 or isinstance(seed, bool)
                 or not 0 <= seed <= MAX_SEED
             ):
-                errors.append(f"{prefix}.visual.motifs[{motif_index}].seed is outside uint64 range.")
+                errors.append(
+                    f"{prefix}.visual.motifs[{motif_index}].seed is outside uint64 range."
+                )
         for layer_index, layer in enumerate(layers):
             if (
                 isinstance(layer, dict)
@@ -339,10 +341,12 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}")
         return 1
-    print(
-        f"Validated {len(payload['cases'])} Artistic QA cases "
-        f"from {args.manifest.relative_to(ROOT) if args.manifest.is_relative_to(ROOT) else args.manifest}."
+    manifest_path = (
+        args.manifest.relative_to(ROOT)
+        if args.manifest.is_relative_to(ROOT)
+        else args.manifest
     )
+    print(f"Validated {len(payload['cases'])} Artistic QA cases from {manifest_path}.")
     return 0
 
 
